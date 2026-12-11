@@ -10,22 +10,23 @@ const STYLE_REFS = ["assets/art/sleigh.webp", "assets/art/santa-delivery-result.
 const BASE = "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin.";
 const CHARACTER = "Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size.";
 
-const SANTA_LOOK = "A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom.";
-const SANTA_RULES = "The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder.";
+// 산타(2026-12-11 다시 정함, 설계 3절): 옷이 부풀지 않고 자세와 윤곽으로 힘이 붙는다. 단계마다 표정이 바뀐다.
+const SANTA_LOOK = "A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, plain red velvet suit with cream fur trim, black belt with a simple gold buckle, plain red mittens, black boots, red hat with fur pom-pom.";
+const SANTA_RULES = "The suit is fitted cloth, never padded, quilted, puffy or inflated; strength is never shown by making the coat or belly bigger. Strength is shown by posture and outline: a lifted chest, squared shoulders, a belt cinched at a narrowing waist, arms held a little away from the body and a wider, firmer stance. The suit stays fully on and intact, with no visible muscles, veins or abs. No gold patterns or embroidery on the coat, mittens or hem unless this stage asks for it. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder.";
+const SANTA_TIERS = [
+  ["헐렁 산타", "a gently rounded grandfather with softly sloped shoulders about 1.6 head-widths wide, a soft belly, a comfortable coat that drapes naturally, slightly rounded posture, feet close together", "a shy, gentle closed-mouth smile"],
+  ["포근 산타", "a round soft belly and rounded shoulders about 2.0 head-widths wide, relaxed upright posture, feet a little apart", "a warm closed-mouth smile with crinkled eyes"],
+  ["탄탄 산타", "the belly smaller and the back straighter, shoulders straightening to about 2.3 head-widths, the belt now marks a slightly narrower waist, sleeves starting to fill, feet hip-width apart", "determined eyes and a firm closed-mouth smile"],
+  ["힘센 산타", "chest lifted and filling the front of the coat, shoulders about 2.7 head-widths, a clearly cinched waist at the belt, thicker arms held slightly away from the body, legs a little longer and sturdier", "a confident closed-mouth grin"],
+  ["근육 산타", "the first clear V-shaped torso: square shoulders about 3.1 head-widths, a lifted chest, thick upper arms filling the sleeves, a narrow cinched waist, a wider planted stance", "a sly lopsided grin, mouth closed"],
+  ["장사 산타", "a bold storybook strongman: squared shoulders about 3.5 head-widths, proud barrel chest tapering sharply to the belt, forearms about 0.8 head-widths, long sturdy legs in a wide stance, very upright", "a proud cheerful smile with the chin up"],
+  ["거인 산타", "a dramatically broad-shouldered silhouette about 4.0 head-widths across, forearms as wide as his head, a sharply tapered waist, thick long legs in a steady wide stance", "a hearty open-mouthed laugh"],
+  ["전설의 근육산타", "the most heroic silhouette in the series: enormous square shoulders about 4.4 head-widths, the widest lifted chest tapering sharply to the belt, forearms wider than the head, legs thick and planted; only at this stage, thin gold embroidery runs along the cream fur trim and the buckle shines", "a playful wink with a big closed-mouth smile"],
+];
 // 순록(2026-12-11 다시 정함, 설계 3절): 아기 순록이 자라 단단하고 늠름한 어른 순록이 된다. 4분의 3 측면, 네 발.
 const REINDEER_LOOK = "A reindeer character with warm brown fur, a cream chest, cream neck fur and cream muzzle, an ordinary dark brown nose (never red), natural brown antlers, and a red harness strap with a row of small gold bells around the neck.";
 const REINDEER_VIEW = "Single reindeer, full body, three-quarter side view: the body is turned toward the viewer's left so the side of the torso, all four legs and all four hooves are visible, the head turned slightly toward the viewer. Natural four-legged reindeer anatomy and proportions. Hooves on an invisible baseline near the bottom of the canvas, body centered, portrait canvas.";
 const REINDEER_RULES = "Gentle closed-mouth smile, no teeth, no open mouth. Never standing on the hind legs, no human-like hands, arms, thighs or poses. Strength is shown by a deeper chest, thicker neck, shoulder hump, cream neck mane, straight sturdy legs and larger antlers, not by visible muscles or veins. Warm storybook style, rounder and friendlier than a realistic deer, but clearly a real reindeer. Not resembling any famous reindeer character.";
-const SANTA_TIERS = [
-  ["헐렁 산타", "a healthy, gently rounded grandfather with softly sloped shoulders and a comfortable red coat that drapes naturally over his body. Keep a full warm face, relaxed wrists, a soft belly, and naturally sturdy legs. He should look at ease in his clothes, without pinched limbs, a gaunt face, or an exaggeratedly baggy fit"],
-  ["포근 산타", "round soft belly and rounded shoulders about 2.0 head-widths wide, exactly like the reference sheet, warm smile"],
-  ["탄탄 산타", "belly smaller, shoulders straightening to about 2.3 head-widths, sleeves starting to fill, determined eyes"],
-  ["힘센 산타", "chest filling the suit, thick arms, waist looks narrower at the belt, shoulders about 2.7 head-widths, confident grin"],
-  ["근육 산타", "the first clear superhero-like V-shaped torso: square shoulders about 3.1 head-widths, a lifted chest, thick upper arms filling the sleeves, and a narrower waist under the belt; sly grin"],
-  ["장사 산타", "bold storybook superhero physique, squared shoulders about 3.5 head-widths and thick sleeves, proud barrel chest tapering sharply to the waist, forearms about 0.8 of the head width; cheerful and upright"],
-  ["거인 산타", "dramatically broad-shouldered superhero silhouette, about 4.0 head-widths across the squared shoulders, sleeves built around forearms as wide as his head, thick legs and a steady wide stance; hearty laugh"],
-  ["전설의 근육산타", "most heroic silhouette in the series: enormous square shoulders about 4.4 head-widths, widest lifted chest tapering sharply to the belt, forearms wider than the head, legs thick and planted to support his oversized torso; thin gold embroidery along the intact fur trim, winking with a big smile"],
-];
 const REINDEER_TIERS = [
   ["아기 순록", "a newborn fawn: small body, long slender slightly wobbly legs, soft fluffy coat, tiny velvet antler buds", "a baby face: very large round eyes, a short round muzzle, a rounded forehead, curious"],
   ["꼬마 순록", "a young calf: body filling out and rounded, short two-tined antlers", "a child face: large eyes, short muzzle, bright happy smile"],
@@ -40,19 +41,20 @@ const REINDEER_TIERS = [
 // 생성 결과 전체를 같은 비율로 줄이거나 키워 이 높이에 맞춘다. 그래서 단계가 오를수록 순록과 머리가 실제로 커진다.
 const REINDEER_HEIGHTS = [520, 600, 680, 750, 810, 860, 900, 940];
 const REINDEER_HEADS = [150, 165, 180, 195, 205, 215, 225, 235];
-const SANTA_SLEEVE_WIDTHS = [0.35, 0.42, 0.50, 0.60, 0.72, 0.85, 1.00, 1.10];
-const SILHOUETTE = "At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours.";
-const SANTA_HEIGHTS = [1360, 1370, 1380, 1390, 1400, 1410, 1420, 1430];
-const SANTA_GROWTH = "At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins.";
+// 산타 완성 크기: 1216×1664 캔버스, 발바닥 y=1540, 코끝 x=608. 눈 간격 74px(얼굴 크기)는 모든 단계에서 같고,
+// 키(장화 바닥~모자 끝)는 자세가 펴지고 다리가 길어져 단계마다 조금씩 커진다. 생성 결과 전체를 눈 간격에 맞춰 확대·축소한다.
+const SANTA_HEIGHTS = [1300, 1320, 1340, 1365, 1390, 1410, 1430, 1450];
+const santaSize = i => `Draw Santa large and comfortably filling the frame with side margins. ${i === 0 ? "" : "Compared with the previous stage reference, the head and face stay exactly the same size while he stands taller and straighter, the legs a little longer and sturdier, and the shoulders wider. "}Never shrink the head to make the body look bigger. At a 300-pixel in-game height the stage must read from the silhouette alone.`;
 const SANTA_POSE = {
   a: tier => [
-    "standing comfortably with arms casually lowered by the coat, warm smile and even weight on both feet",
+    "standing comfortably, arms hanging loosely by the coat, weight even on both feet",
     "standing relaxed, arms slightly away from the body",
-  ][tier - 1] ?? "standing relaxed and confident, arms slightly away from the body",
+    "standing upright, chest a little lifted, mittens loosely closed",
+  ][tier - 1] ?? "standing tall and proud, chest lifted, shoulders back, arms held away from the body, fists loosely closed, feet planted wide",
   b: tier => [
-    "trying a modest double-arm flex with low bent elbows and a warm amused smile, both boots planted, no drawn motion marks",
+    "trying a modest double-arm flex with low bent elbows, both boots planted",
     "trying to flex both arms but wobbling a little, cute effortful face",
-  ][tier - 1] ?? "proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out",
+  ][tier - 1] ?? "proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out, feet planted wide",
 };
 const REINDEER_POSE = {
   a: () => "standing calmly on all four hooves",
@@ -74,40 +76,24 @@ const SAME_AS_A = kind => kind === "santa"
 const items = [];
 const add = item => items.push(item);
 
-// 묶음 1 · 설정화
+// 묶음 1 · 산타 설정화(체형 2, 자세 A). 2026-12-11 다시 그린다: 금색 무늬, 입 벌린 웃음, 배경 빛이 모든 단계로 옮겨 갔다.
+const SANTA_ANCHOR = i => ({ noseX: 608, feetY: 1540, eyeSpan: 74, eyeSpanTolerance: 3, scaleWholeTo: "eyeSpan", height: SANTA_HEIGHTS[i], tolerance: "±4%" });
 add({ id: "santa-sheet", batch: 1, title: "설정화 · 정면 산타(체형 2, 자세 A)", file: `${SOURCE}/santa-sheet.png`,
-  generate: "1024x1536", final: "1024x1536", references: STYLE_REFS,
-  prompt: `${BASE} ${CHARACTER} ${SANTA_LOOK} Round soft belly and rounded shoulders, arms relaxed at his sides, warm smile. ${SANTA_RULES}` });
+  generate: "1024x1536", final: "1216x1664", references: STYLE_REFS, anchor: SANTA_ANCHOR(1),
+  prompt: `${BASE} ${CHARACTER} ${SANTA_LOOK} Growth stage 2 of 8, ${SANTA_TIERS[1][1]}. Face: ${SANTA_TIERS[1][2]}. Pose: ${SANTA_POSE.a(2)}. No glow, halo or colored light behind him. ${santaSize(0)} ${SANTA_RULES}` });
 
-// 묶음 2 · 정면 산타 체형 1~8 × 자세 A·B
-for (const [kind, batch, tiers, poses, look, rules, anchor] of [
-  ["santa", 2, SANTA_TIERS, SANTA_POSE, SANTA_LOOK, SANTA_RULES, { noseX: 608, feetY: 1540, eyeSpan: 74, eyeSpanTolerance: 3 }],
-]) {
-  tiers.forEach(([name, build], i) => {
-    const tier = i + 1;
-    for (const pose of ["a", "b"]) {
-      const same = kind === "santa"
-        ? "Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size."
-        : "Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas.";
-      const proportions = kind === "santa"
-        ? `Target sleeve width is about ${SANTA_SLEEVE_WIDTHS[i]} head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose.`
-        : `Target individual leg width is about ${REINDEER_LEG_WIDTHS[i]} head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span.`;
-      const hero = kind === "santa" && tier >= 5
-        ? `Prioritize this distinctive body silhouette over the reference's body shape: ${build}. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. `
-        : "";
-      const mid = kind === "reindeer" ? REINDEER_MID_GROWTH[tier] : undefined;
-      const growth = mid
-        ? `${mid.chest} ${mid[pose]} Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers.`
-        : "";
-      add({ id: `${kind}-t${tier}-${pose}`, batch, title: `${kind === "santa" ? "산타" : "순록"} 체형 ${tier} ${name} · 자세 ${pose.toUpperCase()}`,
-        file: `${SOURCE}/${kind}-t${tier}-${pose}.png`, generate: "1024x1536", final: kind === "santa" ? "1216x1664" : "1024x1536",
-        references: pose === "b" ? [`${SOURCE}/${kind}-t${tier}-a.png`, `${SOURCE}/${kind}-sheet.png`] : [`${SOURCE}/${kind}-sheet.png`, ...STYLE_REFS.slice(0, 1)],
-        anchor: kind === "santa" ? { ...anchor, relaxedHeight: SANTA_HEIGHTS[i], ...(pose === "b" ? { matchA: `${kind}-t${tier}-a` } : {}) } : mid
-          ? { ...anchor, nose: [512, 620 - (tier - 4) * 8], eyeSpan: 103, eyeSpanTolerance: 7 } : anchor,
-        prompt: `${pose === "b" ? SAME_AS_A(kind) + " " : ""}${hero}${BASE} ${CHARACTER} ${look} ${same} Body build: ${build}. ${proportions} Pose: ${poses[pose](tier)}. ${growth ? growth + " " : ""}${kind === "santa" ? SANTA_GROWTH : `${SILHOUETTE} ${REINDEER_FRAMING}`} ${rules}` });
-    }
-  });
-}
+// 묶음 2 · 정면 산타 체형 1~8 × 자세 A·B. 1A → 1B → 2A …의 순서(앞 단계 A가 다음 단계 A의 참고 그림).
+SANTA_TIERS.forEach(([name, body, face], i) => {
+  const tier = i + 1;
+  for (const pose of ["a", "b"]) {
+    const previous = tier > 1 ? [`${SOURCE}/santa-t${tier - 1}-a.png`] : [];
+    add({ id: `santa-t${tier}-${pose}`, batch: 2, title: `산타 체형 ${tier} ${name} · 자세 ${pose.toUpperCase()}`,
+      file: `${SOURCE}/santa-t${tier}-${pose}.png`, generate: "1024x1536", final: "1216x1664",
+      references: pose === "b" ? [`${SOURCE}/santa-t${tier}-a.png`, `${SOURCE}/santa-sheet.png`] : [`${SOURCE}/santa-sheet.png`, ...previous],
+      anchor: pose === "a" ? SANTA_ANCHOR(i) : { noseX: 608, feetY: 1540, matchA: `santa-t${tier}-a`, scaleWholeTo: "eyeSpanOfA" },
+      prompt: `${pose === "b" ? SAME_AS_A("santa") + " " : ""}${BASE} ${CHARACTER} ${SANTA_LOOK} The same Santa as the reference sheet (same face, beard, hat and suit colors), shown at growth stage ${tier} of 8, growing from a soft, slightly shy grandfather into a proud, legendary strongman. Body: ${body}. Face: ${face}. Pose: ${SANTA_POSE[pose](tier)}. ${santaSize(i)} ${SANTA_RULES}` });
+  }
+});
 
 // 묶음 3 · 순록(4분의 3 측면): 설정화 1장 + 체형 1~8 × 자세 A·B. 2026-12-11 전부 다시 그린다.
 add({ id: "reindeer-sheet", batch: 3, title: "설정화 · 순록(체형 2, 자세 A)", file: `${SOURCE}/reindeer-sheet.png`,
