@@ -44,19 +44,19 @@
       "title": "산타 체형 1 헐렁 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t1-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1360
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: thin and tired, suit loose and baggy, sleeves covering the backs of his hands, drooping shoulders about 1.6 head-widths wide, small belly, one bead of sweat but still smiling. Pose: standing relaxed, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: a healthy, gently rounded grandfather with softly sloped shoulders and a comfortable red coat that drapes naturally over his body. Keep a full warm face, relaxed wrists, a soft belly, and naturally sturdy legs. He should look at ease in his clothes, without pinched limbs, a gaunt face, or an exaggeratedly baggy fit. Target sleeve width is about 0.35 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing comfortably with arms casually lowered by the coat, warm smile and even weight on both feet. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t1-b",
@@ -64,19 +64,19 @@
       "title": "산타 체형 1 헐렁 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t1-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1360
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: thin and tired, suit loose and baggy, sleeves covering the backs of his hands, drooping shoulders about 1.6 head-widths wide, small belly, one bead of sweat but still smiling. Pose: trying to flex both arms but wobbling a little, cute effortful face. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: a healthy, gently rounded grandfather with softly sloped shoulders and a comfortable red coat that drapes naturally over his body. Keep a full warm face, relaxed wrists, a soft belly, and naturally sturdy legs. He should look at ease in his clothes, without pinched limbs, a gaunt face, or an exaggeratedly baggy fit. Target sleeve width is about 0.35 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: trying a modest double-arm flex with low bent elbows and a warm amused smile, both boots planted, no drawn motion marks. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t2-a",
@@ -84,19 +84,19 @@
       "title": "산타 체형 2 포근 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t2-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1370
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: round soft belly and rounded shoulders about 2.0 head-widths wide, exactly like the reference sheet, warm smile. Pose: standing relaxed, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: round soft belly and rounded shoulders about 2.0 head-widths wide, exactly like the reference sheet, warm smile. Target sleeve width is about 0.42 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t2-b",
@@ -104,19 +104,19 @@
       "title": "산타 체형 2 포근 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t2-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1370
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: round soft belly and rounded shoulders about 2.0 head-widths wide, exactly like the reference sheet, warm smile. Pose: trying to flex both arms but wobbling a little, cute effortful face. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: round soft belly and rounded shoulders about 2.0 head-widths wide, exactly like the reference sheet, warm smile. Target sleeve width is about 0.42 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: trying to flex both arms but wobbling a little, cute effortful face. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t3-a",
@@ -124,19 +124,19 @@
       "title": "산타 체형 3 탄탄 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t3-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1380
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: belly smaller, shoulders straightening to about 2.3 head-widths, sleeves starting to fill, determined eyes. Pose: standing relaxed and confident, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: belly smaller, shoulders straightening to about 2.3 head-widths, sleeves starting to fill, determined eyes. Target sleeve width is about 0.5 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed and confident, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t3-b",
@@ -144,19 +144,19 @@
       "title": "산타 체형 3 탄탄 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t3-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1380
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: belly smaller, shoulders straightening to about 2.3 head-widths, sleeves starting to fill, determined eyes. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: belly smaller, shoulders straightening to about 2.3 head-widths, sleeves starting to fill, determined eyes. Target sleeve width is about 0.5 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t4-a",
@@ -164,19 +164,19 @@
       "title": "산타 체형 4 힘센 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t4-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1390
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: chest filling the suit, thick arms, waist looks narrower at the belt, shoulders about 2.7 head-widths, confident grin. Pose: standing relaxed and confident, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: chest filling the suit, thick arms, waist looks narrower at the belt, shoulders about 2.7 head-widths, confident grin. Target sleeve width is about 0.6 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed and confident, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t4-b",
@@ -184,19 +184,19 @@
       "title": "산타 체형 4 힘센 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t4-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1390
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: chest filling the suit, thick arms, waist looks narrower at the belt, shoulders about 2.7 head-widths, confident grin. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: chest filling the suit, thick arms, waist looks narrower at the belt, shoulders about 2.7 head-widths, confident grin. Target sleeve width is about 0.6 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t5-a",
@@ -204,19 +204,19 @@
       "title": "산타 체형 5 근육 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t5-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1400
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: inverted-triangle upper body, sleeves and shoulders taut, shoulders about 3.1 head-widths, sly grin. Pose: standing relaxed and confident, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: the first clear superhero-like V-shaped torso: square shoulders about 3.1 head-widths, a lifted chest, thick upper arms filling the sleeves, and a narrower waist under the belt; sly grin. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: the first clear superhero-like V-shaped torso: square shoulders about 3.1 head-widths, a lifted chest, thick upper arms filling the sleeves, and a narrower waist under the belt; sly grin. Target sleeve width is about 0.72 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed and confident, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t5-b",
@@ -224,19 +224,19 @@
       "title": "산타 체형 5 근육 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t5-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1400
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: inverted-triangle upper body, sleeves and shoulders taut, shoulders about 3.1 head-widths, sly grin. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: the first clear superhero-like V-shaped torso: square shoulders about 3.1 head-widths, a lifted chest, thick upper arms filling the sleeves, and a narrower waist under the belt; sly grin. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: the first clear superhero-like V-shaped torso: square shoulders about 3.1 head-widths, a lifted chest, thick upper arms filling the sleeves, and a narrower waist under the belt; sly grin. Target sleeve width is about 0.72 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t6-a",
@@ -244,19 +244,19 @@
       "title": "산타 체형 6 장사 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t6-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1410
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: cartoon exaggeration begins, forearms about 0.8 of the head size, shoulders about 3.5 head-widths, proudly puffed chest. Pose: standing relaxed and confident, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: bold storybook superhero physique, squared shoulders about 3.5 head-widths and thick sleeves, proud barrel chest tapering sharply to the waist, forearms about 0.8 of the head width; cheerful and upright. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: bold storybook superhero physique, squared shoulders about 3.5 head-widths and thick sleeves, proud barrel chest tapering sharply to the waist, forearms about 0.8 of the head width; cheerful and upright. Target sleeve width is about 0.85 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed and confident, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t6-b",
@@ -264,19 +264,19 @@
       "title": "산타 체형 6 장사 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t6-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1410
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: cartoon exaggeration begins, forearms about 0.8 of the head size, shoulders about 3.5 head-widths, proudly puffed chest. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: bold storybook superhero physique, squared shoulders about 3.5 head-widths and thick sleeves, proud barrel chest tapering sharply to the waist, forearms about 0.8 of the head width; cheerful and upright. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: bold storybook superhero physique, squared shoulders about 3.5 head-widths and thick sleeves, proud barrel chest tapering sharply to the waist, forearms about 0.8 of the head width; cheerful and upright. Target sleeve width is about 0.85 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t7-a",
@@ -284,19 +284,19 @@
       "title": "산타 체형 7 거인 산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t7-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1420
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: forearms as big as his head, legs thick and planted wide, shoulders about 4.0 head-widths, hearty laugh. Pose: standing relaxed and confident, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: dramatically broad-shouldered superhero silhouette, about 4.0 head-widths across the squared shoulders, sleeves built around forearms as wide as his head, thick legs and a steady wide stance; hearty laugh. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: dramatically broad-shouldered superhero silhouette, about 4.0 head-widths across the squared shoulders, sleeves built around forearms as wide as his head, thick legs and a steady wide stance; hearty laugh. Target sleeve width is about 1 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed and confident, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t7-b",
@@ -304,19 +304,19 @@
       "title": "산타 체형 7 거인 산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t7-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1420
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: forearms as big as his head, legs thick and planted wide, shoulders about 4.0 head-widths, hearty laugh. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: dramatically broad-shouldered superhero silhouette, about 4.0 head-widths across the squared shoulders, sleeves built around forearms as wide as his head, thick legs and a steady wide stance; hearty laugh. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: dramatically broad-shouldered superhero silhouette, about 4.0 head-widths across the squared shoulders, sleeves built around forearms as wide as his head, thick legs and a steady wide stance; hearty laugh. Target sleeve width is about 1 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t8-a",
@@ -324,19 +324,19 @@
       "title": "산타 체형 8 전설의 근육산타 · 자세 A",
       "file": "planning/gym/art-source/santa-t8-a.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1430
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: maximum size, shoulders about 4.4 head-widths, thin gold embroidery added along the fur trim, winking with a big smile. Pose: standing relaxed and confident, arms slightly away from the body. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: most heroic silhouette in the series: enormous square shoulders about 4.4 head-widths, widest lifted chest tapering sharply to the belt, forearms wider than the head, legs thick and planted to support his oversized torso; thin gold embroidery along the intact fur trim, winking with a big smile. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: most heroic silhouette in the series: enormous square shoulders about 4.4 head-widths, widest lifted chest tapering sharply to the belt, forearms wider than the head, legs thick and planted to support his oversized torso; thin gold embroidery along the intact fur trim, winking with a big smile. Target sleeve width is about 1.1 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: standing relaxed and confident, arms slightly away from the body. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "santa-t8-b",
@@ -344,19 +344,19 @@
       "title": "산타 체형 8 전설의 근육산타 · 자세 B",
       "file": "planning/gym/art-source/santa-t8-b.png",
       "generate": "1024x1536",
-      "final": "1024x1536",
+      "final": "1216x1664",
       "references": [
         "planning/gym/art-source/santa-sheet.png",
         "assets/art/sleigh.webp"
       ],
       "anchor": {
-        "nose": [
-          512,
-          330
-        ],
-        "feetY": 1440
+        "noseX": 608,
+        "feetY": 1540,
+        "eyeSpan": 74,
+        "eyeSpanTolerance": 3,
+        "relaxedHeight": 1430
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: maximum size, shoulders about 4.4 head-widths, thin gold embroidery added along the fur trim, winking with a big smile. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
+      "prompt": "Prioritize this distinctive body silhouette over the reference's body shape: most heroic silhouette in the series: enormous square shoulders about 4.4 head-widths, widest lifted chest tapering sharply to the belt, forearms wider than the head, legs thick and planted to support his oversized torso; thin gold embroidery along the intact fur trim, winking with a big smile. Keep the original Santa costume with room over the torso and arms, and express the shape through its silhouette and seams. No cape, chest emblem, tights, or exposed anatomy. Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A jolly grandfatherly Santa Claus, white curly beard, rosy cheeks, red velvet suit with cream fur trim, black belt with gold buckle, red mittens, black boots, red hat with fur pom-pom. Same Santa as the reference sheet: identical face, beard, hat and suit colors, same head size. Body build: most heroic silhouette in the series: enormous square shoulders about 4.4 head-widths, widest lifted chest tapering sharply to the belt, forearms wider than the head, legs thick and planted to support his oversized torso; thin gold embroidery along the intact fur trim, winking with a big smile. Target sleeve width is about 1.1 head-widths in the 2D silhouette. Show the shoulder span, chest-to-waist shape and arm thickness in this pose. Pose: proud flex pose, both arms raised to the sides with elbows bent and mittens near the head, chest out. At a 300-pixel in-game height, the body build must read from the silhouette. Keep the same face scale, especially eye spacing and cheek width, at every stage. Keep height close to the reference, allowing a small increase from a straighter stance. Use shoulder, chest and arm volume to show strength. Keep the full figure visible with clear side margins. The suit stays fully on and intact; strength is shown only by the silhouette of the clothing, with no visible muscles, veins or abs. Always cute and warm, cartoon exaggeration, never a realistic bodybuilder."
     },
     {
       "id": "reindeer-t1-a",
@@ -376,7 +376,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: small body, thin long wobbly legs, tiny antler buds about 0.6 head-widths, shy round eyes. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: small body, thin long wobbly legs, tiny antler buds about 0.6 head-widths, shy round eyes. Target individual leg width is about 0.2 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t1-b",
@@ -396,7 +396,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: small body, thin long wobbly legs, tiny antler buds about 0.6 head-widths, shy round eyes. Pose: hopping up playfully and about to plop down on its bottom, cute surprised face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: small body, thin long wobbly legs, tiny antler buds about 0.6 head-widths, shy round eyes. Target individual leg width is about 0.2 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: a playful little hop from a centered front view with both front hooves slightly raised, hind hooves close to the baseline and a cute surprised face. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t2-a",
@@ -416,7 +416,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: two-tined antlers about 1.0 head-width, exactly like the reference sheet, bright smile. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: two-tined antlers about 1.0 head-width, exactly like the reference sheet, bright smile. Target individual leg width is about 0.24 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t2-b",
@@ -436,7 +436,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: two-tined antlers about 1.0 head-width, exactly like the reference sheet, bright smile. Pose: hopping up playfully and about to plop down on its bottom, cute surprised face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: two-tined antlers about 1.0 head-width, exactly like the reference sheet, bright smile. Target individual leg width is about 0.24 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: a playful little hop from a centered front view with both front hooves slightly raised, hind hooves close to the baseline and a cute surprised face. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t3-a",
@@ -456,7 +456,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: sturdier legs, chest out, three-tined antlers about 1.4 head-widths, brave eyes. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: sturdier legs, chest out, three-tined antlers about 1.4 head-widths, brave eyes. Target individual leg width is about 0.28 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t3-b",
@@ -476,7 +476,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: sturdier legs, chest out, three-tined antlers about 1.4 head-widths, brave eyes. Pose: rearing up proudly on the hind legs with front hooves raised, hind hooves on the baseline. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: sturdier legs, chest out, three-tined antlers about 1.4 head-widths, brave eyes. Target individual leg width is about 0.28 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: rearing proudly in a centered front view with both bent forelegs visible and both hind hooves planted on the baseline. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t4-a",
@@ -494,9 +494,11 @@
           512,
           620
         ],
-        "feetY": 1440
+        "feetY": 1440,
+        "eyeSpan": 103,
+        "eyeSpanTolerance": 7
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: thick neck and broad chest, four-tined antlers about 1.8 head-widths, confident snort. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: thick neck and broad chest, four-tined antlers about 1.8 head-widths, confident snort. Target individual leg width is about 0.33 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. Lifted chest and clearly rounded shoulders at the foreleg roots. Keep the hips and forelegs in a natural, fairly close stance. Show all four feet, with the hind feet peeking out beyond the front pair. Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t4-b",
@@ -514,9 +516,11 @@
           512,
           620
         ],
-        "feetY": 1440
+        "feetY": 1440,
+        "eyeSpan": 103,
+        "eyeSpanTolerance": 7
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: thick neck and broad chest, four-tined antlers about 1.8 head-widths, confident snort. Pose: rearing up proudly on the hind legs with front hooves raised, hind hooves on the baseline. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: thick neck and broad chest, four-tined antlers about 1.8 head-widths, confident snort. Target individual leg width is about 0.33 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: rearing proudly in a centered front view with both bent forelegs visible and both hind hooves planted on the baseline. Lifted chest and clearly rounded shoulders at the foreleg roots. Keep the hips and forelegs in a natural, fairly close stance. Lift both front feet low and keep the hind legs fairly vertical and close together. Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t5-a",
@@ -532,11 +536,13 @@
       "anchor": {
         "nose": [
           512,
-          620
+          612
         ],
-        "feetY": 1440
+        "feetY": 1440,
+        "eyeSpan": 103,
+        "eyeSpanTolerance": 7
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: bulging shoulders and thighs, antlers about 2.3 head-widths, sly grin. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: bulging shoulders and thighs, antlers about 2.3 head-widths, sly grin. Target individual leg width is about 0.39 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. Noticeably rounded rear thighs that taper to slimmer hocks, with a lifted chest and a moderate waist. Place the rear pair a little farther apart to show the thighs and both rear hocks outside the straight forelegs. Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t5-b",
@@ -552,11 +558,13 @@
       "anchor": {
         "nose": [
           512,
-          620
+          612
         ],
-        "feetY": 1440
+        "feetY": 1440,
+        "eyeSpan": 103,
+        "eyeSpanTolerance": 7
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: bulging shoulders and thighs, antlers about 2.3 head-widths, sly grin. Pose: rearing up proudly on the hind legs with front hooves raised, hind hooves on the baseline. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: bulging shoulders and thighs, antlers about 2.3 head-widths, sly grin. Target individual leg width is about 0.39 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: rearing proudly in a centered front view with both bent forelegs visible and both hind hooves planted on the baseline. Noticeably rounded rear thighs that taper to slimmer hocks, with a lifted chest and a moderate waist. Tuck both front feet below the chest. Set the rear feet moderately wide and flex the hind knees enough to show the outer thighs. Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t6-a",
@@ -572,11 +580,13 @@
       "anchor": {
         "nose": [
           512,
-          620
+          604
         ],
-        "feetY": 1440
+        "feetY": 1440,
+        "eyeSpan": 103,
+        "eyeSpanTolerance": 7
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: cartoon exaggeration begins, fluffy mane-like chest fur blowing, antlers as wide as the body about 2.8 head-widths, proud. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: cartoon exaggeration begins, fluffy mane-like chest fur blowing, antlers as wide as the body about 2.8 head-widths, proud. Target individual leg width is about 0.45 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. A broad, compact pulling build, with strongly rounded chest, shoulder and hindquarter contours and thick thighs over firm hooves. Lift the chest and spread the hind feet a little farther to support the body, with four visible grounded hooves. Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t6-b",
@@ -592,11 +602,13 @@
       "anchor": {
         "nose": [
           512,
-          620
+          604
         ],
-        "feetY": 1440
+        "feetY": 1440,
+        "eyeSpan": 103,
+        "eyeSpanTolerance": 7
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: cartoon exaggeration begins, fluffy mane-like chest fur blowing, antlers as wide as the body about 2.8 head-widths, proud. Pose: rearing up proudly on the hind legs with front hooves raised, hind hooves on the baseline. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: cartoon exaggeration begins, fluffy mane-like chest fur blowing, antlers as wide as the body about 2.8 head-widths, proud. Target individual leg width is about 0.45 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: rearing proudly in a centered front view with both bent forelegs visible and both hind hooves planted on the baseline. A broad, compact pulling build, with strongly rounded chest, shoulder and hindquarter contours and thick thighs over firm hooves. Raise both forelegs higher and brace on broader, slightly flexed hind legs, chest lifted and visible between the forelegs. Keep the cheeks and eye spacing close to the original, with only a small increase in standing height, clear warm fur contours and no visible muscle fibers. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t7-a",
@@ -616,7 +628,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: tree-like antlers about 3.4 head-widths, faint starlight dust on the hooves, hearty snort. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: tree-like antlers about 3.4 head-widths and a sturdy chest with visibly thick lower legs, faint starlight dust on the hooves, hearty snort. Target individual leg width is about 0.52 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t7-b",
@@ -636,7 +648,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: tree-like antlers about 3.4 head-widths, faint starlight dust on the hooves, hearty snort. Pose: rearing up proudly on the hind legs with front hooves raised, hind hooves on the baseline. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: tree-like antlers about 3.4 head-widths and a sturdy chest with visibly thick lower legs, faint starlight dust on the hooves, hearty snort. Target individual leg width is about 0.52 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: rearing proudly in a centered front view with both bent forelegs visible and both hind hooves planted on the baseline. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t8-a",
@@ -656,7 +668,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: maximum size, antlers about 4.0 head-widths with a tiny star glow at each tip, winking. Pose: standing on four legs facing the viewer. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: maximum size, widest chest and thickest legs, broad branching antlers about 4.0 head-widths with a tiny star glow at each tip, winking. Target individual leg width is about 0.58 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: standing straight toward the viewer, chest centered over the legs, four distinct grounded hooves, one back hoof visible just outside each front leg. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "reindeer-t8-b",
@@ -676,7 +688,7 @@
         ],
         "feetY": 1440
       },
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: maximum size, antlers about 4.0 head-widths with a tiny star glow at each tip, winking. Pose: rearing up proudly on the hind legs with front hooves raised, hind hooves on the baseline. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Single character, full body, facing the viewer straight on, standing on an invisible baseline near the bottom of the canvas, centered, portrait canvas. Expressive friendly face, readable silhouette at small size. A friendly young reindeer, warm brown fur, cream chest and muzzle, an ordinary brown nose (never red), red harness strap with a row of small gold bells around the neck, bright round eyes. Same reindeer as the reference sheet: identical face, fur colors, brown nose, red harness with gold bells, same head size. Antler tips fully inside the canvas. Body build: maximum size, widest chest and thickest legs, broad branching antlers about 4.0 head-widths with a tiny star glow at each tip, winking. Target individual leg width is about 0.58 head-widths. Show the growth stage in the outer contours of the chest and legs as clearly as in the antler span. Pose: rearing proudly in a centered front view with both bent forelegs visible and both hind hooves planted on the baseline. At a 300-pixel in-game height, the body build must read from the solid dark silhouette alone. Preserve the reference head width and head-to-feet scale; keep the whole character inside the frame as the body spreads sideways. Make the requested body proportions clear through the outer contours. Keep the same face size, eye spacing, and muzzle scale at all growth stages. Show the complete antlers, ears, and hooves with clear margins. Changes in the chest width, leg thickness, and antler spread show growth; preserve the recognizable face. Strength is shown by body silhouette and fur volume only, no visible muscles or veins. Round, friendly storybook style, not a realistic deer, not resembling any famous reindeer character."
     },
     {
       "id": "sleigh-r1",
@@ -778,7 +790,7 @@
         "썰매 바닥 가운데 기준점(지금 그림의 x 50%, y 92%) 620×620 좌표",
         "썰매 위치 기준점(지금 그림의 위쪽 69%) 높이"
       ],
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Game sprite matching the first reference image in composition and style: seen from behind, Santa (back view, red hat and suit, the same as the reference) sits in a red and gold sleigh with a burlap gift sack tied with a red bow and a few wrapped presents; two reindeer seen from behind fly ahead at the top, red reins running from the reindeer to the sleigh. Redraw the whole scene; do not copy any part of the reference. The two reindeer have the body and antlers of this stage: tree-like antlers about 3.4 head-widths, faint starlight dust on the hooves, hearty snort. Brown noses, red harness with gold bells. If the antlers need room, place the sleigh a little lower. Antler tips fully visible."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Game sprite matching the first reference image in composition and style: seen from behind, Santa (back view, red hat and suit, the same as the reference) sits in a red and gold sleigh with a burlap gift sack tied with a red bow and a few wrapped presents; two reindeer seen from behind fly ahead at the top, red reins running from the reindeer to the sleigh. Redraw the whole scene; do not copy any part of the reference. The two reindeer have the body and antlers of this stage: tree-like antlers about 3.4 head-widths and a sturdy chest with visibly thick lower legs, faint starlight dust on the hooves, hearty snort. Brown noses, red harness with gold bells. If the antlers need room, place the sleigh a little lower. Antler tips fully visible."
     },
     {
       "id": "sleigh-r8",
@@ -795,15 +807,15 @@
         "썰매 바닥 가운데 기준점(지금 그림의 x 50%, y 92%) 620×620 좌표",
         "썰매 위치 기준점(지금 그림의 위쪽 69%) 높이"
       ],
-      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Game sprite matching the first reference image in composition and style: seen from behind, Santa (back view, red hat and suit, the same as the reference) sits in a red and gold sleigh with a burlap gift sack tied with a red bow and a few wrapped presents; two reindeer seen from behind fly ahead at the top, red reins running from the reindeer to the sleigh. Redraw the whole scene; do not copy any part of the reference. The two reindeer have the body and antlers of this stage: maximum size, antlers about 4.0 head-widths with a tiny star glow at each tip, winking. Brown noses, red harness with gold bells. If the antlers need room, place the sleigh a little lower. Antler tips fully visible."
+      "prompt": "Painterly storybook illustration for a cozy Christmas mobile game, matching the reference images' warm oil-paint style with soft brush strokes, cream fur and soft golden rim light. Genuine transparent background, no floor, no shadow, no text, no letters or numbers, no frame, no border. The whole subject inside the canvas with a generous transparent margin. Game sprite matching the first reference image in composition and style: seen from behind, Santa (back view, red hat and suit, the same as the reference) sits in a red and gold sleigh with a burlap gift sack tied with a red bow and a few wrapped presents; two reindeer seen from behind fly ahead at the top, red reins running from the reindeer to the sleigh. Redraw the whole scene; do not copy any part of the reference. The two reindeer have the body and antlers of this stage: maximum size, widest chest and thickest legs, broad branching antlers about 4.0 head-widths with a tiny star glow at each tip, winking. Brown noses, red harness with gold bells. If the antlers need room, place the sleigh a little lower. Antler tips fully visible."
     },
     {
       "id": "room",
       "batch": 5,
       "title": "체육관 방 배경",
       "file": "planning/gym/art-source/room.png",
-      "generate": "1024x1536",
-      "final": "1024x1536",
+      "generate": "1086x1448",
+      "final": "1086x1448",
       "references": [
         "assets/art/sleigh.webp",
         "assets/art/santa-delivery-result.webp",
@@ -817,8 +829,8 @@
       "batch": 5,
       "title": "체육관 방 배경 · 둘 다 레벨 50(금빛)",
       "file": "planning/gym/art-source/room-gold.png",
-      "generate": "1024x1536",
-      "final": "1024x1536",
+      "generate": "1086x1448",
+      "final": "1086x1448",
       "references": [
         "planning/gym/art-source/room.png",
         "assets/art/sleigh.webp"
