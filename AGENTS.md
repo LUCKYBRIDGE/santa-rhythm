@@ -11,7 +11,7 @@
 | 모드 선택과 웹 시작 | 네이티브는 `modes/mode_select.tscn`, 웹은 `web/shell.html`, 패키징은 `export_presets.cfg`와 `tools/export_web.py` |
 | 공용 선물 지갑·손맛 | 지갑 규칙 `web/gift-wallet-core.mjs`, 저장 `web/gift-wallet.mjs`, Godot 연결 `modes/shared/gift_wallet.gd`, 진동·흔들림 `modes/shared/feel.gd`, 보조 글꼴 `modes/shared/fonts.gd`. 기준 문서는 [손맛과 화면 지침](planning/game-feel.md)과 `planning/world/contract.md` |
 | 세계 배달 | `planning/world-delivery.md`에서 현재 상태를 확인한 뒤 `planning/world/`의 화면 규격, 저장 계약, 인수 조건을 읽는다. 웹 빌드에서는 `world/map/`으로 공개되며 공용 지갑에 저장한다. |
-| 산타 체육관(산타·순록 키우기) | 설계와 결정은 `planning/santa-gym.md`, 성장 규칙은 `web/santa-gym-core.mjs`(테스트 `tests/santa-gym.test.mjs`), 밸런스 측정은 `node tools/gym_balance.mjs`. 그림은 `planning/santa-gym-art.md`와 [체육관 그림 스킬](skills/santa-gym-art/SKILL.md)을 따른다. "체육관 그림"으로 시작하는 입력은 이 스킬로 처리한다 |
+| 산타 체육관(산타·순록 키우기) | 설계와 결정은 `planning/santa-gym.md`, 성장 규칙과 이름 표는 `web/santa-gym-core.mjs`(테스트 `tests/santa-gym.test.mjs`), 체육관 화면은 `web/gym-page.mjs`·`web/gym-page.css`(웹 셸 `?gym`, 미리보기 `?gym&santa=EXP&reindeer=EXP`), 화면용 그림은 `python3 tools/gym_web_art.py`로 `web/gym/`에 만든다, 밸런스 측정은 `node tools/gym_balance.mjs`. 그림은 `planning/santa-gym-art.md`와 [체육관 그림 스킬](skills/santa-gym-art/SKILL.md)을 따른다. "체육관 그림"으로 시작하는 입력은 이 스킬로 처리한다 |
 
 ## 작업과 검증
 

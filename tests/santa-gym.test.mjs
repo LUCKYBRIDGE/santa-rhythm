@@ -168,3 +168,50 @@ test("bad input is refused instead of guessed", () => {
   assert.throws(() => deliverySettle(10, "okay", 90, 0), /levelPct/);
   assert.throws(() => loadOptions(0), /positive integer/);
 });
+
+test("level, tier and room names match the tables in planning/santa-gym.md (3·5절)", async () => {
+  const { LEVEL_NAMES, TIER_NAMES, ROOM_ITEMS, ROOM_LEVELS, roomItems, closerTier, levelName } = await import("../web/santa-gym-core.mjs");
+  const strip = cell => cell.replace(/\*\*/g, "").replace(/★/g, "").trim();
+  for (const [kind, heading] of [["santa", "**산타**"], ["reindeer", "**순록**"]]) {
+    const lines = doc.split("\n");
+    const start = lines.indexOf(heading, lines.indexOf("### 레벨 이름"));
+    const rows = lines.slice(start + 4, start + 9);
+    const names = rows.flatMap(row => row.split("|")[2].split(" · ").map(strip));
+    assert.deepEqual([...LEVEL_NAMES[kind]], names, kind);
+    assert.equal(levelName(kind, 50), names[49]);
+  }
+  const tierRows = heading => {
+    const lines = doc.split("\n");
+    const start = lines.indexOf(heading);
+    return lines.slice(start).filter(line => /^\| [1-8] \|/.test(line)).slice(0, 8).map(line => line.split("|")[3].trim());
+  };
+  assert.deepEqual([...TIER_NAMES.santa], tierRows("### 산타 체형 8단계"));
+  assert.deepEqual([...TIER_NAMES.reindeer], tierRows("### 순록 체형 8단계"));
+  const lines = doc.split("\n");
+  const roomStart = lines.indexOf("## 5. 체육관 방 (체형 사이의 레벨도 보이게)");
+  const room = lines.slice(roomStart, lines.indexOf("## 6. 게임과 지도의 썰매")).filter(line => /^\| +\d+ \|/.test(line));
+  assert.deepEqual(room.map(line => Number(line.split("|")[1])), [...ROOM_LEVELS]);
+  for (const line of room) {
+    const [, at, santa, reindeer] = line.split("|").map(cell => strip(cell));
+    assert.equal(ROOM_ITEMS.santa[at], santa);
+    assert.equal(ROOM_ITEMS.reindeer[at], reindeer.replace(", 44를 대신함", ""));
+  }
+  assert.deepEqual(roomItems("santa", 1), []);
+  assert.deepEqual(roomItems("santa", 12), [2, 5, 7, 10, 12]);
+  assert.ok(roomItems("reindeer", 46).includes(44));
+  assert.ok(!roomItems("reindeer", 47).includes(44), "47 replaces the small ceiling piece");
+  assert.ok(roomItems("santa", 47).includes(44));
+  // Curiosity card: the character with the smaller share left of its tier span.
+  assert.equal(closerTier(0, 0).kind, "santa");
+  assert.equal(closerTier(0, 500).kind, "reindeer");
+  assert.equal(closerTier(LEVELS.santa[49], 0).kind, "reindeer");
+  assert.equal(closerTier(LEVELS.santa[49], LEVELS.reindeer[49]), null);
+  assert.equal(closerTier(LEVELS.santa[43], LEVELS.reindeer[49]).hidden, false);
+  assert.equal(closerTier(LEVELS.santa[44], LEVELS.reindeer[49]).hidden, true);
+});
+
+test("the Godot wallet mirrors the load percents", async () => {
+  const { LOAD_PERCENT } = await import("../web/santa-gym-core.mjs");
+  const gd = readFileSync(new URL("../modes/shared/gift_wallet.gd", import.meta.url), "utf8");
+  assert.match(gd, new RegExp(`const LOAD_PERCENT := \\[${LOAD_PERCENT.join(", ")}\\]`));
+});

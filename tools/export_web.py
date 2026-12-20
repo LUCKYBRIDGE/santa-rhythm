@@ -67,6 +67,8 @@ WORLD_ASSETS = (
     "web/gift-wallet.mjs",
     "web/gift-wallet-core.mjs",
     "web/santa-gym-core.mjs",
+    "web/gym-page.mjs",
+    "web/gym-page.css",
     "web/site-footer.js",
     "web/site-footer.css",
     "web/info.html",
@@ -88,6 +90,8 @@ def copy_world(stage):
         destination = stage / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, destination)
+    # 산타 체육관 그림 (tools/gym_web_art.py가 만든 WebP).
+    shutil.copytree(ROOT / "web/gym", stage / "web/gym", ignore=shutil.ignore_patterns(".gdignore"))
 
 
 def main():

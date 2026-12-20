@@ -150,6 +150,11 @@
     .tile.punch { --face: #b0384f; --edge: #5e1426; }
     .tile.delivery { --face: #6a3fb0; --edge: #33195c; }
     .tile.world { --face: var(--teal); --edge: #0b3742; }
+    .tile.gym-tile { --face: #8a5a2e; --edge: #4a2c12; min-height: 64px; }
+    .tile .faces { position: relative; overflow: hidden; }
+    .tile .faces img { position: absolute; bottom: -46px; width: 42px; height: 96px; object-fit: contain; object-position: top; }
+    .tile .faces img:first-child { left: -4px; }
+    .tile .faces img:last-child { right: -6px; }
     .tile.hot { border-color: #ffe6a8; animation: hot 1.6s ease-in-out infinite; }
     .tile.hot .go { background: var(--gold); }
     .tile.hot .go::after { border-left-color: #3a1d0b; }
@@ -386,6 +391,7 @@
       <li><a class="tile punch" href="?guide=punch" id="tile-punch"><span class="step">1</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="20" width="34" height="23" rx="3" fill="#ffd8de"/><rect x="4" y="14" width="40" height="9" rx="3" fill="#fff1f3"/><rect x="21" y="14" width="6" height="29" fill="#ffd299"/><path d="M24 14c-4-9-13-7-12-2 1 3 7 2 12 2zm0 0c4-9 13-7 12-2-1 3-7 2-12 2z" fill="#ffd299"/><path d="M36 4l2 5 5 1-5 2-2 5-2-5-5-2 5-1z" fill="#fff"/></svg></span><span><b>선물펀치</b><small>상자를 두드려 선물을 모아요</small></span><span class="go">시작</span></a></li>
       <li><a class="tile delivery" href="?go=delivery" id="tile-delivery"><span class="step">2</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 34V10l22-5v24" fill="none" stroke="#fff1d2" stroke-width="4" stroke-linejoin="round"/><ellipse cx="13" cy="35" rx="7" ry="5.5" fill="#ffd299"/><ellipse cx="35" cy="30" rx="7" ry="5.5" fill="#ffd299"/></svg></span><span><b>선물배달</b><small>모은 선물을 싣고 연주해 배달해요</small></span><span class="go">시작</span></a></li>
       <li><a class="tile world" href="world/map/" id="world-choice"><span class="step">3</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="18" fill="#3fb0c6"/><path d="M13 14c6 2 7 6 4 9s1 7 6 6 4 6 1 10M30 9c-2 4 1 8 6 7s4 6 3 9" fill="none" stroke="#b8f0a6" stroke-width="4" stroke-linecap="round"/><path d="M36 3l1.6 4 4 1.6-4 1.6L36 14l-1.6-3.8-4-1.6 4-1.6z" fill="#fff"/></svg></span><span><b>세계지도</b><small>보낼 선물을 지도에서 보내요</small><span class="badge" id="world-badge" hidden></span></span><span class="go">열기</span></a></li>
+      <li><a class="tile gym-tile" href="?gym" id="tile-gym"><span class="art faces" aria-hidden="true"><img id="gym-face-santa" src="web/gym/santa-t1-a.webp" alt=""><img id="gym-face-reindeer" src="web/gym/reindeer-t1-a.webp" alt=""></span><span><b>산타 체육관</b><small id="gym-levels">산타와 순록의 힘을 봐요</small></span><span class="go">보기</span></a></li>
     </ol>
     <div class="lobby-links"><button class="backup-open" type="button" id="backup-open" hidden>선물 기록 저장·복원</button></div>
   </main>
@@ -410,6 +416,7 @@
     <p class="msg" id="backup-msg" role="status"></p>
     <button type="button" class="quiet" id="backup-close">닫기</button>
   </dialog>
+  <main class="gym" id="gym" hidden aria-label="산타 체육관"><p class="gym-state">체육관 문을 여는 중…</p></main>
   <main class="picker howto" id="punch-guide" hidden>
     <h1>선물펀치</h1>
     <p class="lead">상자를 열수록 모은 선물이 늘어요!</p>
@@ -533,6 +540,7 @@
     window.xmasOpenWorld = runId => location.assign('world/map/' + (runId ? '?run=' + encodeURIComponent(runId) : ''));
     window.xmasOpenGame = mode => location.assign(mode === 'punch' ? '?guide=punch' : mode === 'delivery' ? '?go=delivery' : '?game=' + encodeURIComponent(mode));
     window.xmasChooseDestination = () => location.assign('?go=delivery');
+    window.xmasOpenGym = () => location.assign('?gym');
 
     // The game calls this only after its destination receipt has committed.
     let arrivalOpen = false;
@@ -603,6 +611,7 @@
         setStat('wallet-owned', shortGifts(summary.owned));
         setStat('wallet-ready', shortGifts(summary.ready));
         setStat('wallet-sent', shortGifts(summary.dispatched));
+        showGymTile(summary).catch(error => console.error(error));
         const badge = document.getElementById('world-badge');
         badge.hidden = summary.ready === 0;
         badge.textContent = shortGifts(summary.ready) + '개 보낼 수 있어요';
@@ -895,6 +904,47 @@
       }
     }
 
+    // Lobby tile: the two small figures at their current body and `산타 Lv 12 · 순록 Lv 7`.
+    async function showGymTile(summary) {
+      const { growth } = await import('./web/santa-gym-core.mjs');
+      const santa = growth('santa', summary.santaExp);
+      const reindeer = growth('reindeer', summary.reindeerExp);
+      document.getElementById('gym-face-santa').src = 'web/gym/santa-t' + santa.tier + '-a.webp';
+      document.getElementById('gym-face-reindeer').src = 'web/gym/reindeer-t' + reindeer.tier + '-a.webp';
+      document.getElementById('gym-levels').textContent = '산타 Lv ' + santa.level + ' · 순록 Lv ' + reindeer.level;
+    }
+
+    // `?gym`: the gym page, before any engine. `?gym&santa=EXP&reindeer=EXP[&seen=L,L]` previews without the wallet.
+    async function showGym() {
+      const root = document.getElementById('gym');
+      document.getElementById('game-picker').hidden = true;
+      root.hidden = false;
+      document.title = '산타 체육관 · 리듬 산타';
+      const style = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'web/gym-page.css' });
+      document.head.append(style);
+      const loaded = new Promise(resolve => { style.onload = style.onerror = resolve; });
+      const count = name => { const value = Number(params.get(name)); return Number.isSafeInteger(value) && value >= 0 ? value : 0; };
+      const preview = params.has('santa') || params.has('reindeer');
+      try {
+        const [{ mountGym }, core] = await Promise.all([import('./web/gym-page.mjs'), import('./web/gift-wallet-core.mjs')]);
+        let summary;
+        if (preview) {
+          summary = { santaExp: count('santa'), reindeerExp: count('reindeer'), completedChild: count('hearts') };
+        } else {
+          summary = await (await walletReady).summary();
+        }
+        summary.areaCount = core.AREA_COUNT;
+        const seen = params.get('seen')?.split(',').map(Number);
+        await loaded;
+        mountGym(root, { summary, preview,
+          seen: seen?.length === 2 ? { santa: seen[0], reindeer: seen[1] } : preview ? null : undefined });
+      } catch (error) {
+        console.error(error);
+        root.innerHTML = '<p class="gym-state error">선물 기록을 읽지 못해 체육관을 열 수 없어요.</p><a class="choice" href="./">첫 화면으로</a>';
+      }
+      if (!preview) walletReady.then(wallet => wallet.subscribe(() => location.reload())).catch(() => {});
+    }
+
     // `?game=delivery&area=ID`: hand the destination to the game before the engine starts.
     async function prepareDestination(areaId) {
       try {
@@ -945,6 +995,8 @@
       };
       const area = selected === 'delivery' ? params.get('area') : null;
       (area ? prepareDestination(area) : Promise.resolve()).then(() => document.head.appendChild(engineScript));
+    } else if (params.has('gym')) {
+      showGym();
     } else if (params.get('go') === 'delivery') {
       showTrip();
     } else if (params.get('guide') === 'punch') {

@@ -72,6 +72,7 @@ var wallet_label: Label
 var hall_record: Label
 var primary: Button
 var world_button: Button
+var gym_button: Button
 var vibration_controls: HBoxContainer
 var vibration_switch: Button
 var vibration_test: Button
@@ -409,6 +410,7 @@ func show_results() -> void:
 	wallet_label.add_theme_color_override("font_color", MUTED)
 	wallet_label.show()
 	world_button.visible = wallet.can_choose_destination()
+	gym_button.hide()
 	# The total rolls up like a slot counter, then the goal bar fills toward the next target.
 	var reveal := create_tween()
 	var roll_time := 0.0 if board.reduced_effects else clampf(data.gifts / 220.0, 0.35, 1.1)
@@ -453,6 +455,14 @@ func show_wallet_result(result: Dictionary) -> void:
 		var strength := int(result["receipt"].get("strengthPct", 100))
 		if strength > 100:
 			wallet_label.text += "\n산타 힘 +%d%%" % (strength - 100)
+		# 산타 체육관: the exp this round gave and the level it reached. A level up points to the gym.
+		var growth := GiftWallet.growth_line(result["receipt"])
+		if not growth.is_empty():
+			wallet_label.text += "\n" + growth
+		var grew := GiftWallet.grew_text(result["receipt"])
+		if not grew.is_empty():
+			wallet_label.text += "\n" + grew
+			gym_button.visible = wallet.can_open_gym()
 	else:
 		wallet_label.text = "이번엔 열린 상자가 없어요 · 모은 선물 %s개" % GiftWallet.short(owned)
 	wallet_label.add_theme_color_override("font_color", GOLD)
@@ -500,6 +510,7 @@ func show_panel(title: String, result: String, body: String, best: String, actio
 	detail.visible = not body.is_empty()
 	wallet_label.hide()
 	world_button.hide()
+	gym_button.hide()
 	primary.text = action
 	Kit.set_icon(primary, "replay" if state == State.RESULTS else "play", 34)
 	veil.show()
@@ -728,6 +739,10 @@ func build_ui() -> void:
 	world_button = quiet_button("모은 선물로 배달하기", "songs")
 	world_button.pressed.connect(wallet.choose_destination)
 	actions.add_child(world_button)
+	gym_button = quiet_button("체육관 가기", "sparkle")
+	gym_button.pressed.connect(wallet.open_gym)
+	gym_button.hide()
+	actions.add_child(gym_button)
 	vibration_controls = HBoxContainer.new()
 	vibration_controls.add_theme_constant_override("separation", 8)
 	content.add_child(vibration_controls)

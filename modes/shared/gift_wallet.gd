@@ -11,6 +11,8 @@ const SONG_LIMITS := {"silent": 47, "carol": 69, "wish": 82, "jingle": 125, "ang
 const SONG_LEVELS := {"silent": [1, 100], "carol": [2, 120], "wish": [3, 150], "jingle": [3, 150], "angels": [4, 180], "rush": [5, 220]}
 const GRADE_BONUS := {"perfect": 30, "great": 20, "good": 10, "okay": 0, "bad": -10}
 const LOCAL_PATH := "user://gift_wallet.cfg"
+# 곡에 싣는 양(산타 체육관 10절): 음표 수 × 100·150·200%. Mirrors LOAD_PERCENT in web/santa-gym-core.mjs.
+const LOAD_PERCENT := [100, 150, 200]
 
 var web_wallet: JavaScriptObject
 var web_window: JavaScriptObject
@@ -37,6 +39,36 @@ func open_world(result_run_id := "") -> void:
 	if can_open_world():
 		web_window.xmasOpenWorld(result_run_id)
 
+## 산타 체육관 (planning/santa-gym.md 1절). The web shell opens the gym page without the engine.
+func can_open_gym() -> bool:
+	return web_window != null and str(JavaScriptBridge.eval("typeof window.xmasOpenGym")) == "function"
+
+func open_gym() -> void:
+	if can_open_gym():
+		web_window.xmasOpenGym()
+
+## The growth line of a settled run's receipt: "산타 경험치 +161 · 힘 Lv 12 → 13". "" when the wallet sent none (native).
+static func growth_line(receipt: Dictionary) -> String:
+	var exp_info = receipt.get("exp", {})
+	var level = receipt.get("level", {})
+	if not exp_info is Dictionary or not level is Dictionary or exp_info.is_empty() or level.is_empty():
+		return ""
+	var who := "산타" if str(exp_info.get("kind", "")) == "santa" else "순록"
+	var line := "%s 경험치 +%s · 힘 Lv %d" % [who, grouped(int(level.get("gained", 0))), int(level.get("from", 1))]
+	if level.get("leveledUp", false):
+		line += " → %d" % int(level.get("to", 1))
+	return line
+
+## "산타가 튼튼해졌어요!" when the body changed, "순록 힘이 올라갔어요!" for a plain level, "" otherwise.
+static func grew_text(receipt: Dictionary) -> String:
+	var level = receipt.get("level", {})
+	if not level is Dictionary or not level.get("leveledUp", false):
+		return ""
+	var santa := str(receipt.get("exp", {}).get("kind", "")) == "santa"
+	if level.get("tierChanged", false):
+		return "산타가 튼튼해졌어요!" if santa else "순록이 튼튼해졌어요!"
+	return "산타 힘이 올라갔어요!" if santa else "순록 힘이 올라갔어요!"
+
 static func is_formal(song_id: String) -> bool:
 	return SONG_LIMITS.has(song_id)
 
@@ -50,6 +82,22 @@ static func multiplier_text(song_id: String) -> String:
 
 static func need_for(song_id: String) -> int:
 	return SONG_LIMITS.get(song_id, 0) * BUNDLE
+
+## Bundles a song carries at a load percent: notes × percent ÷ 100, rounded down (loadOptions in the web rules).
+static func load_bundles(song_id: String, percent: int) -> int:
+	return SONG_LIMITS.get(song_id, 0) * percent / 100
+
+## The biggest load at or below the preferred percent that the owned gifts cover; the minimum when none does.
+static func load_percent_for(song_id: String, preferred: int, owned: int) -> int:
+	var chosen: int = LOAD_PERCENT[0]
+	for percent in LOAD_PERCENT:
+		if percent <= preferred and load_bundles(song_id, percent) * BUNDLE <= owned:
+			chosen = percent
+	return chosen
+
+## Only the web wallet settles a chosen load; the native memory wallet loads one bundle a note.
+func supports_load() -> bool:
+	return web_wallet != null
 
 func request_summary(done: Callable) -> void:
 	send({"type": "summary"}, done)

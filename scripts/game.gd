@@ -104,6 +104,11 @@ var briefing_harmony := false
 var result_wallet: Label
 var result_run_id := ""
 var result_world_button: Button
+var result_gym_button: Button
+# 곡에 싣는 양: the player's last choice (100·150·200) and the three chips on the briefing.
+var load_preference := 200
+var load_row: HBoxContainer
+var load_buttons: Array[Button] = []
 var last_haptic_beat := 0
 var vibration_until := 0
 var web_navigator: JavaScriptObject
@@ -252,6 +257,7 @@ func _ready() -> void:
 		vibration_enabled = settings.get_value("accessibility", "vibration", true)
 		score_visible = settings.get_value("accessibility", "score", false)
 		reduced_effects = settings.get_value("accessibility", "reduced_effects", false)
+		load_preference = int(settings.get_value("delivery", "load_percent", 200))
 	track.reduced_effects = reduced_effects
 	shake.reduced = reduced_effects
 	Motion.reduced = reduced_effects
@@ -363,6 +369,16 @@ func build_interface() -> void:
 	ticket.content_margin_right = 14.0
 	briefing_cost.add_theme_stylebox_override("normal", ticket)
 	briefing_box.add_child(briefing_cost)
+	# How much of the stock rides on this song: × 1, × 1.5 or × 2 the notes (산타 체육관 10절).
+	load_row = HBoxContainer.new()
+	load_row.add_theme_constant_override("separation", 10)
+	load_row.hide()
+	briefing_box.add_child(load_row)
+	for percent in GiftWallet.LOAD_PERCENT:
+		var chip := choice_button("", set_load_preference.bind(percent))
+		chip.custom_minimum_size.y = 64.0
+		load_row.add_child(chip)
+		load_buttons.append(chip)
 	start_button = button("연주 시작", true)
 	Kit.set_icon(start_button, "play", 34)
 	start_button.custom_minimum_size.y = TOUCH_BUTTON_HEIGHT
@@ -467,6 +483,10 @@ func build_interface() -> void:
 	menu_button = quiet_button("곡 고르기", "songs")
 	menu_button.pressed.connect(show_menu)
 	exit_actions.add_child(menu_button)
+	result_gym_button = quiet_button("체육관 가기", "sparkle")
+	result_gym_button.pressed.connect(func(): wallet.open_gym())
+	result_gym_button.hide()
+	exit_actions.add_child(result_gym_button)
 
 	map_panel = panel(180, 0)
 	var map_body := panel_body(map_panel)
@@ -912,6 +932,7 @@ func pause_game() -> void:
 	practice_hint.hide()
 	result_wallet.hide()
 	result_world_button.hide()
+	result_gym_button.hide()
 	result_map_button.hide()
 	vibration_test_button.show()
 	effects_button.show()
@@ -1624,6 +1645,7 @@ func fit_briefing() -> void:
 		await get_tree().process_frame
 
 func update_briefing_cost() -> void:
+	update_load_row()
 	if briefing_panel.visible:
 		fit_briefing()
 	var missing := missing_gifts(briefing_song)
@@ -1637,15 +1659,56 @@ func update_briefing_cost() -> void:
 	else:
 		# The gift story in three lines: what goes on the sleigh, what each note delivers, where it lands.
 		var percent: int = GiftWallet.SONG_LEVELS.get(briefing_song, [1, 100])[1]
-		var per_note := "선물 1만 개 배달!" if percent == 100 \
-			else "1만 개 → %s개로 배달!" % GiftWallet.short(GiftWallet.BUNDLE * percent / 100)
+		var notes: int = GiftWallet.SONG_LIMITS[briefing_song]
+		var carried := current_load(briefing_song)
+		if carried <= 0:
+			carried = notes
+		# One note carries load ÷ notes of the stock (× 1, × 1.5 or × 2 of 1만).
+		var per_gift := GiftWallet.BUNDLE * carried / notes
+		var per_note := "선물 %s개 배달!" % GiftWallet.short(per_gift) if percent == 100 \
+			else "%s개 → %s개로 배달!" % [GiftWallet.short(per_gift), GiftWallet.short(per_gift * percent / 100)]
 		var landing := "도착: %s" % destination["name"] if not destination.is_empty() \
 			else "배달한 선물은 보낼 선물로 모여요."
-		briefing_cost.text = "모은 선물 최대 %s개를 썰매에 실어요.\n맞힌 음표마다 %s\n%s" % [
-			GiftWallet.short(GiftWallet.need_for(briefing_song)), per_note, landing]
+		briefing_cost.text = "모은 선물 중 이번 곡에 싣기: %s개\n맞힌 음표마다 %s\n%s" % [
+			GiftWallet.short(carried * GiftWallet.BUNDLE), per_note, landing]
 		if briefing_harmony:
 			briefing_cost.text += "\n음표가 함께 오면 두 버튼을 동시에 눌러요."
 		start_button.text = "연주 시작"
+
+## The load chips show only for formal songs the stock can enter, on the web wallet that settles them.
+func update_load_row() -> void:
+	var shown := wallet != null and wallet.supports_load() and GiftWallet.is_formal(briefing_song) \
+		and missing_gifts(briefing_song) == 0
+	load_row.visible = shown
+	if not shown:
+		return
+	var owned := int(wallet.summary.get("owned", 0))
+	var chosen := current_load_percent(briefing_song)
+	for i in range(GiftWallet.LOAD_PERCENT.size()):
+		var percent: int = GiftWallet.LOAD_PERCENT[i]
+		var bundles := GiftWallet.load_bundles(briefing_song, percent)
+		var chip := load_buttons[i]
+		chip.text = "×%s  %s" % [["1", "1.5", "2"][i], GiftWallet.short(bundles * GiftWallet.BUNDLE)]
+		chip.disabled = bundles * GiftWallet.BUNDLE > owned
+		chip.set_pressed_no_signal(percent == chosen)
+
+func current_load_percent(song: String) -> int:
+	return GiftWallet.load_percent_for(song, load_preference, int(wallet.summary.get("owned", 0)))
+
+## Bundles to load for a formal song, or 0 to let the wallet load one a note (native, or no summary yet).
+func current_load(song: String) -> int:
+	if wallet == null or not wallet.supports_load() or not GiftWallet.is_formal(song) or wallet.summary.is_empty():
+		return 0
+	return GiftWallet.load_bundles(song, current_load_percent(song))
+
+func set_load_preference(percent: int) -> void:
+	load_preference = percent
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS_PATH)
+	settings.set_value("delivery", "load_percent", percent)
+	settings.save(SETTINGS_PATH)
+	haptics.play("tick")
+	update_briefing_cost()
 
 func on_start_pressed() -> void:
 	if not shortage_song.is_empty() and shortage_song == briefing_song:
@@ -1665,7 +1728,7 @@ func request_start(which: String, section: Dictionary = {}) -> void:
 		return
 	start_round(which)
 	var token := run_token
-	wallet.start_run("delivery", which, on_delivery_run.bind(token), destination)
+	wallet.start_run("delivery", which, on_delivery_run.bind(token), destination, current_load(which))
 
 func on_delivery_run(result: Dictionary, token: int) -> void:
 	if token != run_token:
@@ -1688,6 +1751,7 @@ func abandon_run() -> void:
 func settle_round(is_excerpt: bool) -> void:
 	result_run_id = ""
 	result_world_button.hide()
+	result_gym_button.hide()
 	result_wallet.show()
 	result_wallet.add_theme_color_override("font_color", GOLD)
 	if is_excerpt or not GiftWallet.is_formal(round_id):
@@ -1741,8 +1805,9 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 		result_wallet.text = "보낼 선물 +%s개 · 이제 %s개" % [GiftWallet.short(loaded), GiftWallet.short(ready)] \
 			if loaded > 0 else "이번 연주로 배달한 선물이 없어요."
 		result_world_button.text = "세계지도에서 선물 보내기"
-	result_wallet.text += "\n모은 선물 %s개 사용" % GiftWallet.short(count * GiftWallet.BUNDLE) \
-		if count > 0 else "\n모은 선물은 그대로예요."
+	var used := int(result["receipt"].get("loadedBundles", count))
+	result_wallet.text += "\n모은 선물 %s개 사용" % GiftWallet.short(used * GiftWallet.BUNDLE) \
+		if used > 0 else "\n모은 선물은 그대로예요."
 	# Grade bonus first: it is the part of the result the player earned by playing well (or lost by playing badly).
 	var bonus := int(result["receipt"].get("bonusBundles", 0))
 	var grade_label: String = Grades.FEEDBACK.get(str(result["receipt"].get("grade", "")), {}).get("label", "")
@@ -1761,6 +1826,14 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 		causes.append("순록 힘 +%d%%" % (strength_pct - 100))
 	if not causes.is_empty():
 		result_wallet.text += "\n배달량: " + "  ·  ".join(causes)
+	# 산타 체육관: the reindeer exp this song gave. A level up points to the gym.
+	var growth := GiftWallet.growth_line(result["receipt"])
+	if not growth.is_empty():
+		result_wallet.text += "\n" + growth
+	var grew := GiftWallet.grew_text(result["receipt"])
+	if not grew.is_empty():
+		result_wallet.text += "\n" + grew
+		result_gym_button.visible = wallet.can_open_gym()
 	if bonus > 0:
 		haptics.play("record")
 	elif bonus < 0:
