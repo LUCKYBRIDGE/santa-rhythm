@@ -2,10 +2,11 @@
 // 가상 플레이어가 "재고가 곡 상한 이상이면 연주, 아니면 펀치"로 놀 때
 // 산타·순록 체형이 언제 바뀌고 세계(어린이 24억 명 = 240,316묶음)를 언제 채우는지 잰다.
 // 실행: node tools/gym_balance.mjs [--no-growth] [--santa=box|collected] [--reindeer=loaded|level] [--load=1|2|3|all] [--summary]
+// --daily=분 --vigor=산타,순록: 하루에 그만큼만 놀 때 날마다의 체형(오늘의 기운 = 하루 처음 쌓는 경험치를 그만큼까지 두 배).
 // --load: 곡에 실을 수 있는 최대량 = 음표 수 × N묶음(기본 2, 최소는 음표 수). 플레이어는 재고 안에서 최대로 싣는다.
 import { SONG_LIMITS, SONG_LEVELS, LEVEL_PERCENT, GRADE_BONUS, START_GIFTS, BUNDLE } from "../web/gift-wallet-core.mjs";
 import { regions } from "../planning/world/data/regions.mjs";
-import { CURVE as GYM_CURVE, CURVE_EXPONENT, LEVEL_MAX, TIER_PERCENT, TIER_START } from "../web/santa-gym-core.mjs";
+import { CURVE as GYM_CURVE, CURVE_EXPONENT, LEVEL_MAX, TIER_PERCENT, TIER_START, VIGOR_CAP } from "../web/santa-gym-core.mjs";
 
 const args = new Set(process.argv.slice(2));
 const GROWTH = !args.has("--no-growth");
@@ -39,6 +40,8 @@ const SONG_SECONDS = { silent: 59, carol: 41, wish: 37, jingle: 89, angels: 66, 
 const OVERHEAD = 15; // 시작·결과 화면 등 한 판마다 더 드는 초
 
 // 가상 플레이어. 펀치 값은 modes/gift_punch/IMPLEMENTATION.md#밸런스-측정, 연주는 추정치.
+const DAILY = Number([...args].find(a => a.startsWith("--daily="))?.split("=")[1] ?? 0);
+const VIGOR = ([...args].find(a => a.startsWith("--vigor="))?.split("=")[1] ?? `${VIGOR_CAP.santa},${VIGOR_CAP.reindeer}`).split(",").map(Number);
 const PLAYERS = [
   { name: "처음", punch: 55, punchSec: 36.7, songs: ["carol", "silent", "wish"], hit: 0.7, grade: "good" },
   { name: "보통", punch: 115, punchSec: 40.7, songs: ["jingle", "wish", "angels"], hit: 0.85, grade: "great" },
@@ -51,6 +54,9 @@ function run(p, hoursLimit = 400) {
   let owned = START_GIFTS / BUNDLE, delivered = 0, santa = 0, deer = 0, sec = 0, punches = 0, songs = 0, turn = 0, songSec = 0;
   const santaTier = {}, deerTiers = {}, marks = {};
   let streak = 0;
+  const days = [];
+  let left = [...VIGOR];
+  const vigor = (side, gain) => { const extra = DAILY ? Math.min(gain, left[side]) : 0; left[side] -= extra; return gain + extra; };
   while (sec < hoursLimit * 3600 && delivered < WORLD) {
     const song = p.songs[turn % p.songs.length];
     const want = POLICY === "hoard"
@@ -65,25 +71,35 @@ function run(p, hoursLimit = 400) {
       const out = loaded * LEVEL_PERCENT[SONG_LEVELS[song]] / 100 * (100 + GRADE_BONUS[p.grade]) / 100 * deerPct(deer) / 100;
       owned -= loaded; delivered += Math.floor(out);
       deer += REINDEER_RULE === "level" ? Math.round(loaded * LEVEL_PERCENT[SONG_LEVELS[song]] / 100)
-        : REINDEER_RULE === "delivered" ? Math.floor(out) : loaded;
+        : REINDEER_RULE === "delivered" ? vigor(1, Math.floor(out)) : loaded;
       sec += SONG_SECONDS[song] + OVERHEAD; songSec += SONG_SECONDS[song] + OVERHEAD; songs++;
     } else {
       const got = Math.floor(p.punch * pct(santa) / 100);
-      owned += got; santa += SANTA_RULE === "collected" ? got : p.punch;
+      owned += got; santa += SANTA_RULE === "collected" ? vigor(0, got) : p.punch;
       sec += p.punchSec + OVERHEAD; punches++; streak++;
     }
     const min = Math.round(sec / 60);
+    if (DAILY && sec >= (days.length + 1) * DAILY * 60) {
+      days.push([level(santa), DEER_LEVELS.filter(need => deer >= need).length]);
+      left = [...VIGOR];
+    }
     santaTier[tier(santa)] ??= min; deerTiers[deerTier(deer)] ??= min;
     if (delivered >= KOREA) marks.korea ??= min;
     if (delivered >= WORLD * 0.1) marks.world10 ??= min;
   }
-  return { p, santaTier, deerTier: deerTiers, marks, worldMin: delivered >= WORLD ? Math.round(sec / 60) : null,
+  return { p, days, santaTier, deerTier: deerTiers, marks, worldMin: delivered >= WORLD ? Math.round(sec / 60) : null,
     punches, songs, songShare: songSec / sec, santaPerMin: santa / (sec / 60), deerPerMin: deer / (sec / 60) };
 }
 
 const fmt = m => (m == null ? "—" : m < 60 ? `${m}분` : `${(m / 60).toFixed(1)}시간`);
 console.log(`곡선 ${CURVE} · ${POLICY} · 싣기 최대 ×${LOAD_ARG} · 성장 ${GROWTH ? "켬" : "끔"} · 산타 힘 규칙 ${SANTA_RULE} · 순록 힘 규칙 ${REINDEER_RULE} · 순록 곡선 ${DEER_CURVE} · 세계 ${Math.round(WORLD).toLocaleString()}묶음 · 대한민국 ${Math.round(KOREA)}묶음`);
 for (const r of PLAYERS.map(p => run(p))) {
+  if (DAILY) {
+    const at = n => r.days[n - 1] ? `${n}일 Lv ${r.days[n - 1].join("/")}` : `${n}일 세계 완료`;
+    const full = side => { const n = r.days.findIndex(d => d[side] >= LEVEL_MAX); return n < 0 ? "—" : `${n + 1}일`; };
+    console.log(`${r.p.name}\t${[1, 2, 3, 4, 7, 14].map(at).join("  ")}\t체형8 산타 ${full(0)} 순록 ${full(1)}`);
+    continue;
+  }
   if (SUMMARY) {
     console.log(`${r.p.name}\t세계100% ${fmt(r.worldMin)}\t곡 ${r.songs}판 펀치 ${r.punches}판\t연주 시간 ${(r.songShare * 100).toFixed(0)}%\t체형8 산타 ${fmt(r.santaTier[8])} 순록 ${fmt(r.deerTier[8])}`);
     continue;

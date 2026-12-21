@@ -215,3 +215,11 @@ test("the Godot wallet mirrors the load percents", async () => {
   const gd = readFileSync(new URL("../modes/shared/gift_wallet.gd", import.meta.url), "utf8");
   assert.match(gd, new RegExp(`const LOAD_PERCENT := \\[${LOAD_PERCENT.join(", ")}\\]`));
 });
+
+test("the Godot wallet mirrors the level and tier tables", async () => {
+  const { LEVELS, TIER_START, TIER_PERCENT } = await import("../web/santa-gym-core.mjs");
+  const gd = readFileSync(new URL("../modes/shared/gift_wallet.gd", import.meta.url), "utf8");
+  for (const kind of ["santa", "reindeer"]) assert.ok(gd.includes(`"${kind}": [${LEVELS[kind].join(", ")}]`), kind);
+  assert.ok(gd.includes(`const TIER_START := [${TIER_START.join(", ")}]`));
+  assert.ok(gd.includes(`const TIER_PERCENT := [${TIER_PERCENT.join(", ")}]`));
+});

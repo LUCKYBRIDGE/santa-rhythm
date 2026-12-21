@@ -34,6 +34,7 @@ const SPAWN_MS := 300
 const MAX_PARTICLES := 260
 
 var round_data: Round
+var strength_tier := 1
 var reduced_effects := false
 var now := 0
 var last_now := 0
@@ -121,6 +122,7 @@ func strike(point: Vector2, gift: Round.Gift, combo: int) -> void:
 				"to": TIMER_POINT, "start": now, "duration": 720, "color": TIME_BLUE, "size": 54})
 		else:
 			burst_confetti(center + Vector2(0, -40), 14 + gift.required_hits * 8, gift.required_hits)
+			burst_strength(center + Vector2(0, -20))
 			floaters.append({"text": "+%d" % gift.required_hits, "from": center + Vector2(0, -70),
 				"to": center + Vector2(0, -150), "start": now, "duration": 620, "color": GOLD,
 				"size": 44 + gift.required_hits * 6})
@@ -218,6 +220,15 @@ func burst_confetti(at: Vector2, count: int, hits: int) -> void:
 		spawn_particle("confetti", at, Vector2.from_angle(angle) * speed, tint, rng.randf_range(7, 12), 900)
 	for i in range(10 if not reduced_effects else 0):
 		spawn_particle("spark", at, Vector2.from_angle(TAU * i / 10.0) * rng.randf_range(300, 420), GOLD, 4.0, 300)
+
+## 산타 힘 (planning/santa-gym.md): from body tier 3 an opened box throws gold glints, more from tier 6.
+func burst_strength(at: Vector2) -> void:
+	if reduced_effects or strength_tier < 3:
+		return
+	var count := 14 if strength_tier >= 6 else 7
+	for i in range(count):
+		spawn_particle("star", at, Vector2.from_angle(TAU * i / count + rng.randf_range(-0.15, 0.15)) * rng.randf_range(260, 460),
+			GOLD if i % 3 else Color.WHITE, rng.randf_range(6, 11), 620)
 
 func burst_stars(at: Vector2, count: int) -> void:
 	if reduced_effects:

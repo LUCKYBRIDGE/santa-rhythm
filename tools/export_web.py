@@ -62,11 +62,13 @@ def build_packs(executable, stage):
 WORLD_ASSETS = (
     "assets/art/rhythm-santa-icon.png",
     "assets/art/sleigh.webp",
+    *(f"assets/art/sleigh-r{tier}.webp" for tier in (1, 3, 4, 5, 6, 7, 8)),
     "assets/art/santa-delivery-result.webp",
     *(f"assets/audio/{name}.ogg" for name in ("good", "great", "perfect", "okay", "release")),
     "web/gift-wallet.mjs",
     "web/gift-wallet-core.mjs",
     "web/santa-gym-core.mjs",
+    "web/santa-gym-fun.mjs",
     "web/gym-page.mjs",
     "web/gym-page.css",
     "web/site-footer.js",

@@ -15,12 +15,12 @@
 .gym h1, .gym-card b, .gym-show h2, .gym-show .stamp b, .gym-show .tier b, .gym .bubble, .gym-show .pop {
   font-family: "Santa Display", "Snowfield Sans", system-ui, sans-serif; font-weight: 400; letter-spacing: 0;
 }
-.gym-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.gym-head { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; text-align: center; }
 .gym-head h1 { margin: 0; font-size: clamp(24px, 7vw, 30px); color: #fff3d6; text-shadow: 0 2px 0 #5b1428; }
 .gym-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--veil); }
 .gym-back::before { content: ""; width: 11px; height: 11px; margin-left: 5px; border: solid var(--ink); border-width: 0 0 3px 3px; transform: rotate(45deg); }
 .gym-back:focus-visible, .gym button:focus-visible, .gym-go a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.gym-preview { justify-self: end; padding: 2px 8px; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b; font-size: 12px; font-weight: 700; }
+.gym-preview { justify-self: end; padding: 2px 8px; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b; font-size: 11px; font-weight: 700; white-space: nowrap; }
 
 /* The room: one 3:4 picture with the equipment laid on it and the two characters on the floor. */
 .gym-stage {
@@ -36,11 +36,11 @@
 .gym-items.jolt .gym-item:not(.ceiling) { animation: jolt .35s ease-out; }
 @keyframes jolt { 35% { transform: translateY(-9%); } }
 .gym-hero {
-  position: absolute; bottom: 2%; z-index: 4; width: 56%; height: 64%; padding: 0; border: 0; background: none; cursor: pointer;
+  position: absolute; bottom: 2%; z-index: 4; width: 65%; height: auto; aspect-ratio: 1216 / 1344; padding: 0; border: 0; background: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.gym-hero.santa { left: -3%; }
-.gym-hero.reindeer { right: -3%; width: 52%; bottom: 1%; }
+.gym-hero.santa { left: -6%; }
+.gym-hero.reindeer { right: -7%; bottom: 1%; }
 .gym-hero .body { position: absolute; inset: 0; transform-origin: 50% 96%; }
 .gym-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 6px #00000088); }
 .gym-hero .pose-b { visibility: hidden; }
@@ -52,10 +52,12 @@
 @keyframes wobble { 25% { transform: rotate(-5deg) scaleY(.96); } 60% { transform: rotate(4deg); } }
 .gym-hero.tired .body { filter: saturate(.6); animation: none; }
 .gym-hero .bubble {
-  position: absolute; top: 4%; left: 50%; z-index: 2; padding: 4px 12px; border-radius: var(--r-pill); background: #fff6e2; color: #5b1428;
-  font-size: clamp(17px, 5vw, 22px); white-space: nowrap; box-shadow: 0 3px 0 #0b0f2466; transform: translate(-50%, 6px) scale(.6); opacity: 0;
+  position: absolute; bottom: calc(100% - var(--head, 10%) + 4px); left: 50%; z-index: 7; padding: 4px 12px; border-radius: var(--r-pill); background: #fff6e2; color: #5b1428;
+  font-size: clamp(16px, 4.6vw, 20px); width: max-content; max-width: 172px; white-space: normal; word-break: keep-all; line-height: 1.2; box-shadow: 0 3px 0 #0b0f2466; transform: translate(-50%, 6px) scale(.6); opacity: 0;
   transition: opacity .12s, transform .18s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none;
 }
+.gym-hero.reindeer .bubble { left: 46%; }
+.gym-hero.santa .bubble { left: 54%; }
 .gym-hero .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
 /* Idle motion by body tier (4절 가만히 있을 때). */
 .gym-hero.santa[data-tier="1"] .body { animation: pant 1.6s ease-in-out infinite; }
@@ -86,6 +88,33 @@
 @keyframes shake-big { 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
 .gym-stage.gold { border-color: var(--gold); box-shadow: 0 6px 0 #0b0f24, 0 0 0 3px #ffd29966, 0 12px 30px #ffd29955; }
 
+/* 전설의 방: warm light over the gold room plus slow sparkles. */
+.gym-stage.gold::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: soft-light;
+  background: radial-gradient(90% 60% at 50% 18%, #ffe9a8, #ffb84d99 45%, transparent 80%), linear-gradient(#ffcf6b66, #ff9a3c33); }
+.gym-stage .room-spark { position: absolute; z-index: 2; width: 9px; height: 9px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(#fff, #ffe08a 45%, transparent 70%); animation: twinkle 2.2s ease-in-out infinite; }
+/* 액자: earned by the big training cards. */
+.gym-frames { position: absolute; top: 1.5%; left: 17%; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; width: 112px; pointer-events: none; }
+.gym-frames .frame { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #c98f45; border-radius: 4px; background: #fff3d6; box-shadow: 0 2px 3px #0008; color: #a12d45; }
+.gym-frames .frame.reindeer { color: #7a4a20; }
+.gym-frames .frame.both { color: #d2476a; }
+.gym svg { width: 16px; height: 16px; fill: currentColor; }
+.gym-together { position: absolute; left: 50%; bottom: 2%; z-index: 6; display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 14px; border: 2px solid #ffd29988;
+  border-radius: var(--r-pill); background: #1a1b3ad9; color: #ffc2cf; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transform: translateX(-50%); }
+/* 합동 포즈 네 가지(5-5절). */
+.gym-stage.duo-1 .santa .body { animation: lean-in 1s ease-in-out; }
+.gym-stage.duo-1 .reindeer .body { animation: lean-in-left 1s ease-in-out; }
+.gym-stage.duo-2 .santa .body { animation: lean-in 1.4s ease-in-out; }
+.gym-stage.duo-2 .reindeer .body { animation: trot 1.4s ease-in-out; }
+.gym-stage.duo-3 .gym-hero .body { animation: pop .45s ease-out 2; }
+.gym-stage.duo-4 .gym-hero .body { animation: launch 1.5s ease-in-out; }
+.gym-stage.duo-4::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(circle at 50% 60%, #ffe9a8cc, transparent 65%); animation: glow 1.5s ease-out both; }
+@keyframes lean-in { 45%, 60% { transform: translateX(7%) rotate(5deg); } }
+@keyframes lean-in-left { 45%, 60% { transform: translateX(-7%) rotate(-4deg); } }
+@keyframes trot { 20%, 60% { transform: translate(-3%, -5%) rotate(3deg); } 40%, 80% { transform: translate(-2%, 0); } }
+@keyframes launch { 30% { transform: translateY(2%) scaleY(.96); } 60% { transform: translateY(-8%); } }
+@keyframes glow { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
+
 /* Character cards: level, level name, bar to the next level, and the multiplier the body gives. */
 .gym-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gym-card {
@@ -98,7 +127,7 @@
 .gym-card:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
 .gym-card .top { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; }
 .gym-card .face { grid-row: span 2; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: #00000044; }
-.gym-card .face img { width: 100%; height: 190%; object-fit: cover; object-position: 50% 0; }
+.gym-card .face img { width: 100%; height: 100%; }
 .gym-card .who { display: grid; line-height: 1.05; min-width: 0; }
 .gym-card .who small { color: #ffffffb0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gym-card b { font-size: clamp(18px, 5.2vw, 22px); color: #fff3d6; white-space: nowrap; }
@@ -112,6 +141,26 @@
 .gym-card.reindeer .bar i { background: linear-gradient(90deg, #ffd299, #9be6c7); }
 .gym-card .exp { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
 .gym-card .why { color: #fff6e2; font-size: 13px; line-height: 1.35; word-break: keep-all; }
+
+.gym-card .vigor { justify-self: start; padding: 1px 7px; white-space: nowrap; letter-spacing: -.02em; border-radius: var(--r-pill); background: #ffd29926; color: #ffe0ad; font-size: clamp(10.5px, 3vw, 12px); font-weight: 700; }
+
+/* 다음 훈련 한 칸, and the three books. */
+.gym-goal { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; padding: 8px 12px; border: 0; border-radius: var(--r-medium); background: var(--veil); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.gym-goal > span { display: grid; }
+.gym-goal small { color: var(--ink-soft); font-size: 12px; word-break: keep-all; }
+.gym-goal b { font-size: 15px; color: #fff3d6; }
+.gym .sticker { display: grid; place-items: center; width: 36px; height: 36px; border: 3px solid #fff6e2; border-radius: 50%; background: var(--santa); color: #fff6e2; box-shadow: 0 2px 4px #0007; }
+.gym .sticker.reindeer { background: var(--deer); }
+.gym .sticker.both { background: #6a3fb0; }
+.gym .sticker svg { width: 18px; height: 18px; }
+.gym-books { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gym-books button { position: relative; display: grid; justify-items: center; gap: 1px; min-height: 66px; padding: 8px 4px; border: 2px solid #ffffff2e; border-radius: var(--r-medium);
+  background: #1a1b3aee; box-shadow: 0 4px 0 #0b0f24; color: var(--ink); font: inherit; cursor: pointer; }
+.gym-books button:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b0f24; }
+.gym-books svg { width: 20px; height: 20px; color: var(--gold); }
+.gym-books b { font-size: 14px; }
+.gym-books small { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.gym-books em { position: absolute; top: -8px; right: -3px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b; font-size: 12px; font-style: normal; font-weight: 700; }
 
 .gym-heart { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0; padding: 7px 12px; border-radius: var(--r-pill); background: var(--veil); font-size: 14px; }
 .gym-heart b { color: #ffc2cf; font-variant-numeric: tabular-nums; }
@@ -143,15 +192,91 @@
 .gym-state { margin: 40px 16px; padding: 14px; border-radius: var(--r-medium); background: var(--veil); color: var(--ink-soft); text-align: center; }
 .gym-state.error { background: #5a1f2c; color: #ffd8cf; }
 
+/* Sheets: 기록판, 도장 수첩, 훈련 수첩, 함께 포즈. */
+.gym-sheet { position: fixed; inset: 0; z-index: 15; display: grid; align-items: end; justify-items: center; background: #070b19c4; }
+.gym-sheet .page { box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(480px, 100%); max-height: 86dvh; padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  border: 2px solid #ffd29955; border-bottom: 0; border-radius: var(--r-medium) var(--r-medium) 0 0; background: linear-gradient(#2a2450, #141b38); animation: sheet .24s ease-out; }
+@keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+.gym-sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.gym-sheet h2 { margin: 0; font: 400 24px "Santa Display", "Snowfield Sans", system-ui, sans-serif; color: #fff3d6; }
+.gym-sheet .close { position: relative; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffff1c; cursor: pointer; }
+.gym-sheet .close::before, .gym-sheet .close::after { content: ""; position: absolute; left: 12px; top: 20px; width: 20px; height: 3px; border-radius: 2px; background: var(--ink); transform: rotate(45deg); }
+.gym-sheet .close::after { transform: rotate(-45deg); }
+.gym-sheet .chalk { overflow: auto; margin: 0; padding: 6px 16px; border: 8px solid #7a4a20; border-radius: var(--r-small); background: #1f3b33; box-shadow: inset 0 0 24px #0007; color: #f3f7ee; }
+.chalk > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px dashed #ffffff33; }
+.chalk > div:last-child { border: 0; }
+.chalk dt { font-size: 14px; color: #cfe3d6; }
+.chalk dd { display: grid; justify-items: end; margin: 0; text-align: right; }
+.chalk dd b { font: 400 19px "Santa Display", "Snowfield Sans", system-ui, sans-serif; }
+.chalk dd small { font-size: 12px; color: #b8cfc2; }
+.chalk dd em { padding: 0 8px; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b; font-size: 12px; font-style: normal; font-weight: 700; }
+.chalk .fresh dd b { animation: chalk .9s steps(12) both; }
+@keyframes chalk { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.stamp-book { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; }
+.stamp-book .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.stamp-book .tabs button { min-height: 44px; border: 2px solid #ffffff2e; border-radius: var(--r-pill); background: none; color: var(--ink-soft); font: inherit; font-weight: 700; cursor: pointer; }
+.stamp-book .tabs button[aria-pressed="true"] { border-color: var(--gold); background: #ffd29926; color: var(--gold); }
+.stamp-book ol { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: auto; margin: 0; padding: 2px; list-style: none; }
+.stamp-book li { display: grid; grid-template-columns: 34px 1fr; column-gap: 8px; align-items: center; min-height: 52px; padding: 4px 8px; border: 2px dashed #ffffff26; border-radius: var(--r-small); color: #ffffff80; }
+.stamp-book li span { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid currentColor; border-radius: 50%; font-size: 14px; font-weight: 700; }
+.stamp-book li b { align-self: end; font-size: 13px; line-height: 1.15; word-break: keep-all; }
+.stamp-book li small { align-self: start; font-size: 11px; }
+.stamp-book li.got { border: 2px solid #ffffff22; background: #ffffff12; color: #fff6e2; }
+.stamp-book li.got span { border-color: #ff9fb0; color: #ffc2cf; transform: rotate(-8deg); }
+.stamp-book .reindeer li.got span { border-color: #d9a066; color: #ffd9a8; }
+.stamp-book li.got.tier { border-color: var(--gold); }
+.stamp-book li.got.medal { border-color: var(--gold); background: #ffd29922; }
+.stamp-book li.got.medal span { border-color: #ffe6a8; background: var(--gold); color: #3a1d0b; }
+.stamp-book li.next { border-color: #ffd29988; color: var(--gold); }
+.training { overflow: auto; }
+.training h3 { margin: 10px 0 6px; font-size: 14px; color: var(--gold); }
+.training section:first-child h3 { margin-top: 0; }
+.training ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.training li { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center; min-height: 58px; padding: 6px 8px; border: 2px dashed #ffffff26; border-radius: var(--r-small); }
+.training li > span { display: grid; min-width: 0; }
+.training li b { font-size: 13px; word-break: keep-all; }
+.training li small { font-size: 11px; line-height: 1.25; color: var(--ink-soft); word-break: keep-all; }
+.training li:not(.done) .sticker { border: 2px dashed #ffffff55; background: none; color: #ffffff55; box-shadow: none; }
+.training li.done { border: 2px solid #ffffff22; background: #ffffff12; }
+.training li.fresh { border-color: var(--gold); }
+.training li.fresh .sticker { animation: stamp .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.pose-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; overflow: auto; }
+.pose-list button { display: grid; align-content: center; min-height: 66px; border: 2px solid var(--gold); border-radius: var(--r-medium); background: #ffd2991f; color: var(--ink); font: inherit; cursor: pointer; }
+.pose-list button b { font-size: 16px; color: #fff3d6; }
+.pose-list button small { font-size: 12px; color: var(--ink-soft); }
+.pose-list button:disabled { border: 2px dashed #ffffff33; background: none; cursor: default; }
+
+/* 크리스마스 출동식. */
+.gym-sendoff { position: fixed; inset: 0; z-index: 19; display: grid; place-items: center; overflow: auto; padding: 14px; background: linear-gradient(#0a1230f2, #1c2a55f2); }
+.gym-sendoff .panel { position: relative; display: grid; justify-items: center; gap: 6px; box-sizing: border-box; width: min(380px, 100%); padding: 16px; border: 3px solid var(--gold); border-radius: var(--r-medium);
+  background: linear-gradient(#3b1430, #14234a 60%, #0f1a38); text-align: center; box-shadow: 0 0 40px #ffd29955; }
+.gym-sendoff.legend .panel { background: linear-gradient(#7a4a12, #4a1f3a 55%, #14234a); box-shadow: 0 0 60px #ffd299aa; }
+.gym-sendoff h2 { margin: 0; font: 400 28px "Santa Display", "Snowfield Sans", system-ui, sans-serif; color: #fff3d6; }
+.gym-sendoff .panel > small { color: var(--gold); font-size: 13px; font-weight: 700; }
+.gym-sendoff .pair { display: flex; justify-content: center; width: 100%; }
+.gym-sendoff .pair img { width: 58%; margin: 0 -5%; aspect-ratio: 1216 / 1344; object-fit: contain; filter: drop-shadow(0 6px 6px #0008); }
+.gym-sendoff .names, .gym-sendoff dl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; width: 100%; margin: 0; }
+.gym-sendoff p { margin: 0; }
+.gym-sendoff .names p { display: grid; }
+.gym-sendoff .names b { font: 400 20px "Santa Display", "Snowfield Sans", system-ui, sans-serif; color: #fff3d6; }
+.gym-sendoff .names small, .gym-sendoff dt { color: var(--ink-soft); font-size: 12px; }
+.gym-sendoff dl > div { padding: 6px 2px; border-radius: var(--r-small); background: #ffffff14; }
+.gym-sendoff dd { margin: 0; color: var(--gold); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.gym-sendoff .word { margin: 4px 0; font-size: 16px; font-weight: 700; word-break: keep-all; }
+.gym-sendoff .ok { min-width: 60%; min-height: 50px; border: 2px solid #ffe6a8; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 0 #a0703c; }
+.gym .snowfall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.gym .snowfall i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: .75; animation: snowfall 9s linear var(--d) infinite; }
+@keyframes snowfall { from { transform: translateY(-40vh); } to { transform: translateY(80vh) translateX(16px); } }
+
 /* Level-up show (4절 레벨이 올랐을 때). */
 .gym-show { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: #070b19dd; }
 .gym-show .panel {
-  position: relative; display: grid; justify-items: center; gap: 8px; width: min(380px, 100%); padding: 16px 16px 14px;
+  position: relative; display: grid; justify-items: center; gap: 8px; box-sizing: border-box; width: min(380px, 100%); padding: 16px 16px 14px;
   border: 2px solid var(--gold); border-radius: var(--r-medium); background: linear-gradient(180deg, #2a2450, #141b38); text-align: center;
   box-shadow: 0 8px 0 #0b0f24, 0 0 40px #ffd29944;
 }
 .gym-show h2 { margin: 0; font-size: 28px; color: #fff3d6; text-shadow: 0 2px 0 #5b1428; }
-.gym-show .figure { position: relative; width: 62%; aspect-ratio: 3 / 4; }
+.gym-show .figure { position: relative; width: 82%; aspect-ratio: 1216 / 1344; }
 .gym-show .figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
 .gym-show .figure .old { opacity: 0; }
 .gym-show .pop { position: absolute; left: 50%; top: 40%; font-size: 46px; color: var(--gold); text-shadow: 0 3px 0 #a12d45; opacity: 0; transform: translate(-50%, -50%) scale(.3); }
@@ -189,12 +314,12 @@
 @keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
 
 @media (orientation: landscape) and (min-width: 760px) {
-  .gym { width: min(980px, 100%); display: grid; grid-template-columns: auto minmax(300px, 1fr); grid-template-rows: auto repeat(4, auto) 1fr; column-gap: 16px; }
+  .gym { width: min(980px, 100%); display: grid; grid-template-columns: auto minmax(300px, 1fr); grid-template-rows: auto repeat(6, auto) 1fr; column-gap: 16px; }
   .gym-head { grid-column: 1 / -1; }
-  .gym-stage { grid-row: 2 / 7; width: min(60vw, 82dvh * .75); }
-  .gym-cards, .gym-heart, .gym-next, .gym-go { grid-column: 2; }
+  .gym-stage { grid-row: 2 / 9; align-self: start; width: min(60vw, 82dvh * .75); }
+  .gym-cards, .gym-heart, .gym-next, .gym-go, .gym-goal, .gym-books { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gym-hero .body, .gym-item.ceiling, .gym-items.jolt .gym-item, .gym-hero .spark, .gym-stage, .gym-show * { animation: none !important; }
+  .gym-hero .body, .gym-item.ceiling, .gym-items.jolt .gym-item, .gym-hero .spark, .gym-stage, .gym-stage::after, .gym-stage .room-spark, .gym-show *, .gym-sheet *, .gym .snowfall i { animation: none !important; }
   .gym-hero .bubble { transition: none; }
 }

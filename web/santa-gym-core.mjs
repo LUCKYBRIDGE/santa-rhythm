@@ -15,6 +15,10 @@ export const MEDAL_LEVELS = Object.freeze([10, 20, 30, 40, 50]);
 // 곡에 싣는 양: 음표 수 × 100% / 150% / 200%. 최소는 곡 입장 조건(SONG_LIMITS)과 같다.
 export const LOAD_PERCENT = Object.freeze([100, 150, 200]);
 
+// 오늘의 기운(santa-gym-fun 8절): 날마다 처음 쌓는 경험치를 이만큼까지 두 배로 쌓는다. 경험치에만 붙고 선물에는 붙지 않는다.
+// 순록 곡선이 산타의 약 2.4배라 상한도 그 비율로 둔다.
+export const VIGOR_CAP = Object.freeze({ santa: 300, reindeer: 700 });
+
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
 const checkKind = kind => {
   if (!KINDS.includes(kind)) throw new TypeError(`unknown kind: ${kind}`);
@@ -92,6 +96,26 @@ export function punchSettle(boxBundles, santaExp) {
   const strengthPct = strengthPercent("santa", santaExp);
   const collected = Math.floor(boxBundles * strengthPct / 100);
   return { collected, strengthPct, strengthBundles: collected - boxBundles, santaExpGain: collected };
+}
+
+// 기기 시계의 날짜 "2026-12-24". 오늘의 기운, 기록판, 출동식이 같은 날짜를 쓴다.
+export function dayKey(at) {
+  const date = new Date(at);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+// 오늘 남은 기운. `vigor`는 지갑 프로필의 { day, santa, reindeer }(그날 이미 쓴 몫). 날짜가 다르면 새로 찬다.
+export function vigorLeft(kind, vigor, day) {
+  checkKind(kind);
+  return VIGOR_CAP[kind] - (vigor?.day === day ? vigor[kind] ?? 0 : 0);
+}
+
+// 한 판에서 얻은 경험치 `gain`에 붙는 기운 몫과, 그만큼 쓴 다음 상태.
+export function useVigor(kind, gain, vigor, day) {
+  checkCount(gain, "gain");
+  const vigorExp = Math.min(gain, vigorLeft(kind, vigor, day));
+  const today = vigor?.day === day ? vigor : { day, santa: 0, reindeer: 0 };
+  return { vigorExp, vigor: { ...today, [kind]: (today[kind] ?? 0) + vigorExp } };
 }
 
 // 곡에 실을 수 있는 양. 곡 입장에는 최소량만큼의 모은 선물이 필요하다.

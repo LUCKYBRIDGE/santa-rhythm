@@ -26,6 +26,7 @@ const READY_STEP_MS := 520
 const READY_LEAD_MS := 300
 # Medal goals for one round, in gifts. Tuned so a first round reaches bronze.
 const MedalBadge = preload("res://modes/shared/medal_badge.gd")
+const GrowthBar = preload("res://modes/shared/growth_bar.gd")
 const MEDALS := [["동메달", 20, Color("#e0a27a")], ["은메달", 45, Color("#dfe7f3")], ["금메달", 75, Color("#ffd76a")]]
 
 enum State { READY, PLAYING, PAUSED, CLEARING, RESULTS }
@@ -73,6 +74,7 @@ var hall_record: Label
 var primary: Button
 var world_button: Button
 var gym_button: Button
+var growth_bar: GrowthBar
 var vibration_controls: HBoxContainer
 var vibration_switch: Button
 var vibration_test: Button
@@ -157,7 +159,7 @@ func start_round() -> void:
 	panel.hide()
 	pause_button.show()
 	hint.show()
-	hint.text = "시간 상자를 열면 남은 시간이 늘어요!"
+	show_ready_hint()
 	if get_viewport().gui_get_focus_owner() != null:
 		get_viewport().gui_get_focus_owner().release_focus()
 	run_token += 1
@@ -174,9 +176,26 @@ func on_run_started(result: Dictionary, token: int) -> void:
 	run_pending = false
 	if result.get("ok", false):
 		run_id = str(result["receipt"]["runId"])
+	# The start reply brings the wallet summary, so the growth line can say what this round may reach.
+	if state == State.READY:
+		show_ready_hint()
 	if settle_when_ready:
 		settle_when_ready = false
 		settle()
+
+## The tip under the board, with the 산타 growth line before the first hit (planning/santa-gym-fun.md 4절).
+func show_ready_hint() -> void:
+	hint.text = "시간 상자를 열면 남은 시간이 늘어요!"
+	hint.add_theme_color_override("font_color", CREAM)
+	var santa_exp := GiftWallet.summary_exp(wallet.summary, "santa")
+	var preview := GiftWallet.growth_preview("santa", santa_exp,
+		GiftWallet.punch_expectation(records.best_gifts, maxi(0, santa_exp)),
+		GiftWallet.vigor_left(wallet.summary, "santa"))
+	board.strength_tier = GiftWallet.growth_tier(GiftWallet.growth_level("santa", maxi(0, santa_exp)))
+	if not str(preview["text"]).is_empty():
+		hint.text += "\n" + str(preview["text"])
+		if preview["gold"]:
+			hint.add_theme_color_override("font_color", GOLD)
 
 func leave_to_picker() -> void:
 	if state in [State.READY, State.PLAYING, State.PAUSED]:
@@ -411,6 +430,7 @@ func show_results() -> void:
 	wallet_label.show()
 	world_button.visible = wallet.can_choose_destination()
 	gym_button.hide()
+	growth_bar.hide()
 	# The total rolls up like a slot counter, then the goal bar fills toward the next target.
 	var reveal := create_tween()
 	var roll_time := 0.0 if board.reduced_effects else clampf(data.gifts / 220.0, 0.35, 1.1)
@@ -452,9 +472,12 @@ func show_wallet_result(result: Dictionary) -> void:
 	var collected := int(result["receipt"].get("gifts", data.gifts * GiftWallet.BUNDLE))
 	if data.gifts > 0:
 		wallet_label.text = "모은 선물 +%s개 · 이제 %s개" % [GiftWallet.short(collected), GiftWallet.short(owned)]
+		# 산타 힘's own share, in gifts, so the multiplier reads as gifts it added (santa-gym-fun 4절).
 		var strength := int(result["receipt"].get("strengthPct", 100))
+		var strength_bundles := int(result["receipt"].get("strengthBundles", 0))
 		if strength > 100:
-			wallet_label.text += "\n산타 힘 +%d%%" % (strength - 100)
+			wallet_label.text += "\n산타 힘 +%d%% 덕분에 +%s개" % [strength - 100, GiftWallet.short(strength_bundles * GiftWallet.BUNDLE)] \
+				if strength_bundles > 0 else "\n산타 힘 +%d%%" % (strength - 100)
 		# 산타 체육관: the exp this round gave and the level it reached. A level up points to the gym.
 		var growth := GiftWallet.growth_line(result["receipt"])
 		if not growth.is_empty():
@@ -463,9 +486,28 @@ func show_wallet_result(result: Dictionary) -> void:
 		if not grew.is_empty():
 			wallet_label.text += "\n" + grew
 			gym_button.visible = wallet.can_open_gym()
+		play_growth_bar(result["receipt"])
 	else:
 		wallet_label.text = "이번엔 열린 상자가 없어요 · 모은 선물 %s개" % GiftWallet.short(owned)
 	wallet_label.add_theme_color_override("font_color", GOLD)
+
+## The exp bar fills from before to after; each level it passes rings, a new body rings bigger.
+func play_growth_bar(receipt: Dictionary) -> void:
+	var exp_info = receipt.get("exp", {})
+	if not exp_info is Dictionary or exp_info.is_empty() or receipt.get("replayed", false):
+		return
+	growth_bar.play(str(exp_info.get("kind", "santa")), int(exp_info.get("before", 0)), int(exp_info.get("after", 0)),
+		board.reduced_effects)
+
+func on_growth_leveled(_level: int, tier_changed: bool) -> void:
+	if state != State.RESULTS:
+		return
+	if tier_changed:
+		play_sound(FANFARE_SOUND, -4.0, 1.1)
+		haptics.play("record")
+	else:
+		play_sound(EXTEND_SOUND, -4.0, 1.2)
+		haptics.play("combo_tier")
 
 # One punch gift is a bundle of 10,000 in the shared wallet, so results read in the same 만 units.
 static func gift_amount(bundles: int) -> String:
@@ -511,6 +553,7 @@ func show_panel(title: String, result: String, body: String, best: String, actio
 	wallet_label.hide()
 	world_button.hide()
 	gym_button.hide()
+	growth_bar.hide()
 	primary.text = action
 	Kit.set_icon(primary, "replay" if state == State.RESULTS else "play", 34)
 	veil.show()
@@ -722,6 +765,9 @@ func build_ui() -> void:
 	wallet_label.custom_minimum_size.x = 576
 	wallet_label.add_theme_stylebox_override("normal", Kit.inset())
 	content.add_child(wallet_label)
+	growth_bar = GrowthBar.new(576.0)
+	growth_bar.leveled.connect(on_growth_leveled)
+	content.add_child(growth_bar)
 	primary = menu_button("", true)
 	Kit.set_icon(primary, "replay", 34)
 	primary.custom_minimum_size.y = 96

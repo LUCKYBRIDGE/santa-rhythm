@@ -53,9 +53,10 @@ Godot → 웹 호출은 버전·요청 ID를 가진 비동기 메시지로 전�
 - **펀치.** `bundles`는 연 상자 묶음 수다. `모은 묶음 = floor(bundles × 산타 힘%)`, `owned += 모은 묶음 × 1만`, `earnedBundles += bundles`, 늘어난 몫(`strengthBundles`)은 `bonusBundles`에 더한다. `santaExp += 모은 묶음`.
 - **곡 시작.** `startRun({kind: "delivery", songId, loadBundles})`. `loadBundles`는 음표 수의 100·150·200%(내림) 셋 중 하나이고, 없으면 음표 수다. 시작하려면 `loadBundles × 1만`을 보유해야 한다. 같은 runId로 다른 양을 보내면 `RUN_CONFLICT`.
 - **곡 정산.** `bundles`는 성공한 음표 수다. `실은 묶음 = floor(loadBundles × bundles / 음표 수)`만 보유에서 빠지고 못 맞힌 몫은 남는다. `배달 = 실은 × 난이도% × (100 + 판정%) × 순록 힘%`(늘면 내림, 줄면 0 쪽), 차이는 `bonusBundles`. `reindeerExp += 배달`(별로예요로 떨어진 선물은 빠진다).
+- **오늘의 기운 (2026-12-22 추가).** 기기 시계의 날짜마다 처음 쌓는 경험치를 산타 300, 순록 700까지 두 배로 쌓는다(`VIGOR_CAP`). 경험치에만 붙고 선물·보존식·배수 계산에는 들어가지 않는다. 프로필 `vigor {day, santa, reindeer}`가 그날 쓴 몫이고, 영수증에는 `day`와 `vigorExp`를 남긴다. `exp.after`에는 기운 몫이 들어 있다. `summarize`의 `vigorLeft {santa, reindeer}`는 오늘 남은 몫이다. `day`가 없는 예전 영수증은 기운이 없던 판이다. 백업 검사는 영수증 순서대로 날짜별 상한을 다시 계산해 `vigorExp`가 다르면 `history`, 프로필의 `vigor`가 다르면 `growth`로 거절한다.
 - **영수증.** 펀치·곡 모두 `strengthPct, strengthBundles, exp {kind, before, after}, level {from, to, gained, leveledUp, tierChanged, medal, nextPercent}`. 곡은 `loadBundles, loadedBundles`를 더한다. `gifts`는 늘 실제로 모으거나 배달한 양이다.
 - **백업 검사.** 정산 영수증을 `revision` 순서로 다시 계산해 그 시점 경험치의 배수, 실은 양, 보너스가 맞는지 보고, 끝 경험치가 프로필과 같은지 본다(실패 이유 `history`, `growth`). `strengthPct`가 없는 예전 영수증은 100%·음표당 1묶음으로 본다.
-- **Godot.** 웹 지갑만 성장을 적용한다. 네이티브 메모리 지갑(`apply_local`)은 예전 규칙 그대로다. `start_run(..., load_bundles)`로 실을 양을 넘길 수 있지만 고르는 화면은 아직 없다.
+- **Godot.** 웹 지갑만 성장을 적용한다. 네이티브 메모리 지갑(`apply_local`)은 예전 규칙 그대로다. `start_run(..., load_bundles)`로 실을 양을 넘기고, 양은 곡 시작 화면에서 고른다.
 
 ## 오류, 백업, 차후 로그인
 

@@ -273,7 +273,7 @@ function drawSleigh(context, sprite, pose, viewport, opacity, scale) {
     context.transform(1 - Math.abs(yaw) * .29, pitch * .12, -yaw * .24, 1 - Math.abs(pitch) * .27, 0, 0);
     context.shadowColor = '#ffc367b0';
     context.shadowBlur = 12;
-    context.drawImage(sprite, -size / 2, -size * .69, size, size);
+    context.drawImage(sprite, -size / 2, -size * (sprite.anchorY ?? .69), size, size);
   } else {
     context.fillStyle = COLORS.gold;
     drawSpark(context, 0, -5, 9);

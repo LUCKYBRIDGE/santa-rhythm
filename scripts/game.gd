@@ -12,6 +12,7 @@ const Briefing = preload("res://scripts/briefing_view.gd")
 const MedalBadge = preload("res://modes/shared/medal_badge.gd")
 const ResultStars = preload("res://modes/shared/result_stars.gd")
 const MetalTile = preload("res://modes/shared/metal_tile.gd")
+const GrowthBar = preload("res://modes/shared/growth_bar.gd")
 const Grades = preload("res://scripts/delivery_grade.gd")
 const Progress = preload("res://scripts/song_progress.gd")
 const Review = preload("res://scripts/round_review.gd")
@@ -25,6 +26,18 @@ const UI_FONT = Fonts.UI
 const SKY = preload("res://assets/art/winter-sky.webp")
 const SKY_MOTION = preload("res://scripts/winter_sky.gdshader")
 const SLEIGH = preload("res://assets/art/sleigh.webp")
+## The sleigh team by 순록 체형 (planning/santa-gym-art.md): tier 2 is the original picture. `y` is the gift bag's height
+## in the picture, where notes leave the sleigh.
+const SLEIGHS := {
+	1: {"art": preload("res://assets/art/sleigh-r1.webp"), "y": 0.918},
+	2: {"art": SLEIGH, "y": 0.92},
+	3: {"art": preload("res://assets/art/sleigh-r3.webp"), "y": 0.926},
+	4: {"art": preload("res://assets/art/sleigh-r4.webp"), "y": 0.923},
+	5: {"art": preload("res://assets/art/sleigh-r5.webp"), "y": 0.927},
+	6: {"art": preload("res://assets/art/sleigh-r6.webp"), "y": 0.934},
+	7: {"art": preload("res://assets/art/sleigh-r7.webp"), "y": 0.923},
+	8: {"art": preload("res://assets/art/sleigh-r8.webp"), "y": 0.919},
+}
 const RESULT_ART = preload("res://assets/art/santa-delivery-result.webp")
 const SLEIGH_MOTION = preload("res://scripts/sleigh.gdshader")
 const VIEW := Vector2(720.0,1280.0)
@@ -61,6 +74,7 @@ var sky_material: ShaderMaterial
 var visible_mood := 0.0
 var santa: TextureRect
 var result_art: TextureRect
+var sleigh_bag := 0.92
 var santa_material: ShaderMaterial
 var music: AudioStreamPlayer
 var backing_finished := false
@@ -105,6 +119,8 @@ var result_wallet: Label
 var result_run_id := ""
 var result_world_button: Button
 var result_gym_button: Button
+var result_growth: GrowthBar
+var briefing_growth: Label
 # 곡에 싣는 양: the player's last choice (100·150·200) and the three chips on the briefing.
 var load_preference := 200
 var load_row: HBoxContainer
@@ -379,6 +395,10 @@ func build_interface() -> void:
 		chip.custom_minimum_size.y = 64.0
 		load_row.add_child(chip)
 		load_buttons.append(chip)
+	# 순록 growth line: what this song may reach at the chosen load (planning/santa-gym-fun.md 4절).
+	briefing_growth = label("", 22, MUTED, true)
+	briefing_growth.hide()
+	briefing_box.add_child(briefing_growth)
 	start_button = button("연주 시작", true)
 	Kit.set_icon(start_button, "play", 34)
 	start_button.custom_minimum_size.y = TOUCH_BUTTON_HEIGHT
@@ -442,6 +462,10 @@ func build_interface() -> void:
 	result_wallet.add_theme_stylebox_override("normal", Kit.inset())
 	result_wallet.hide()
 	dialog.add_child(result_wallet)
+	result_growth = GrowthBar.new(570.0)
+	result_growth.leveled.connect(on_growth_leveled)
+	result_growth.settled.connect(func(): if state == Run.COMPLETE: fit_intermission(525.0))
+	dialog.add_child(result_growth)
 	result_world_button = button("세계지도에서 선물 보내기", true)
 	Kit.style_button(result_world_button, Kit.TEAL)
 	Kit.set_icon(result_world_button, "globe")
@@ -931,6 +955,7 @@ func pause_game() -> void:
 	timing_review.hide()
 	practice_hint.hide()
 	result_wallet.hide()
+	result_growth.hide()
 	result_world_button.hide()
 	result_gym_button.hide()
 	result_map_button.hide()
@@ -1275,7 +1300,7 @@ func animate_flight(delta: float) -> void:
 	var jolt := shake.offset()
 	santa.position += jolt
 	sky.position = Vector2(-14.0 + sin(ambient*0.52)*6.0,-18.0 - sin(ambient*0.85)*5.0) + jolt * 0.5
-	track.departure = santa.get_transform() * Vector2(santa.size.x*0.5, santa.size.y*0.92)
+	track.departure = santa.get_transform() * Vector2(santa.size.x*0.5, santa.size.y*sleigh_bag)
 
 func reading() -> float:
 	if not music.playing:
@@ -1595,10 +1620,18 @@ func on_wallet_summary(result: Dictionary) -> void:
 		wallet_line.text = "선물 기록을 불러오지 못했어요"
 		return
 	update_wallet_line()
+	update_sleigh()
 	if state == Run.MENU:
 		set_home_practice(home_practice)
 	elif state == Run.BRIEFING:
 		update_briefing_cost()
+
+## The reindeer pulling the sleigh grows with 순록 체형. A wallet without growth keeps the original picture.
+func update_sleigh() -> void:
+	var reindeer_exp := GiftWallet.summary_exp(wallet.summary, "reindeer")
+	var team: Dictionary = SLEIGHS[2 if reindeer_exp < 0 else GiftWallet.growth_tier(GiftWallet.growth_level("reindeer", reindeer_exp))]
+	santa.texture = team["art"]
+	sleigh_bag = team["y"]
 
 func update_wallet_line() -> void:
 	if wallet.summary.is_empty():
@@ -1646,6 +1679,7 @@ func fit_briefing() -> void:
 
 func update_briefing_cost() -> void:
 	update_load_row()
+	update_briefing_growth()
 	if briefing_panel.visible:
 		fit_briefing()
 	var missing := missing_gifts(briefing_song)
@@ -1674,6 +1708,32 @@ func update_briefing_cost() -> void:
 		if briefing_harmony:
 			briefing_cost.text += "\n음표가 함께 오면 두 버튼을 동시에 눌러요."
 		start_button.text = "연주 시작"
+
+## The growth line under the load chips: hidden for practice, a short stock or a wallet without growth.
+func update_briefing_growth() -> void:
+	var reindeer_exp := GiftWallet.summary_exp(wallet.summary, "reindeer") if wallet != null else -1
+	var shown := GiftWallet.is_formal(briefing_song) and missing_gifts(briefing_song) == 0 and reindeer_exp >= 0
+	var preview := {"text": "", "gold": false}
+	if shown:
+		var carried := current_load(briefing_song)
+		if carried <= 0:
+			carried = GiftWallet.SONG_LIMITS[briefing_song]
+		preview = GiftWallet.growth_preview("reindeer", reindeer_exp,
+			GiftWallet.delivery_expectation(briefing_song, carried, reindeer_exp),
+			GiftWallet.vigor_left(wallet.summary, "reindeer"))
+	briefing_growth.text = str(preview["text"])
+	briefing_growth.add_theme_color_override("font_color", GOLD if preview["gold"] else MUTED)
+	briefing_growth.visible = not briefing_growth.text.is_empty()
+
+func on_growth_leveled(_level: int, tier_changed: bool) -> void:
+	if state != Run.COMPLETE:
+		return
+	if tier_changed:
+		play_effect("perfect", -4.0, 1.1)
+		haptics.play("record")
+	else:
+		play_effect("great", -4.0, 1.2)
+		haptics.play("combo_tier")
 
 ## The load chips show only for formal songs the stock can enter, on the web wallet that settles them.
 func update_load_row() -> void:
@@ -1752,6 +1812,7 @@ func settle_round(is_excerpt: bool) -> void:
 	result_run_id = ""
 	result_world_button.hide()
 	result_gym_button.hide()
+	result_growth.hide()
 	result_wallet.show()
 	result_wallet.add_theme_color_override("font_color", GOLD)
 	if is_excerpt or not GiftWallet.is_formal(round_id):
@@ -1822,8 +1883,10 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 		causes.append("%s %s%d%%" % [grade_label, "+" if grade_pct > 0 else "-", absi(grade_pct)])
 	# 순록 힘 (산타 체육관): the web wallet multiplies after difficulty and grade.
 	var strength_pct := int(result["receipt"].get("strengthPct", 100))
+	var strength_bundles := int(result["receipt"].get("strengthBundles", 0))
 	if strength_pct > 100:
-		causes.append("순록 힘 +%d%%" % (strength_pct - 100))
+		causes.append("순록 힘 +%d%%(+%s개)" % [strength_pct - 100, GiftWallet.short(strength_bundles * GiftWallet.BUNDLE)] \
+			if strength_bundles > 0 else "순록 힘 +%d%%" % (strength_pct - 100))
 	if not causes.is_empty():
 		result_wallet.text += "\n배달량: " + "  ·  ".join(causes)
 	# 산타 체육관: the reindeer exp this song gave. A level up points to the gym.
@@ -1834,6 +1897,9 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	if not grew.is_empty():
 		result_wallet.text += "\n" + grew
 		result_gym_button.visible = wallet.can_open_gym()
+	var exp_info = result["receipt"].get("exp", {})
+	if exp_info is Dictionary and not exp_info.is_empty() and not result["receipt"].get("replayed", false):
+		result_growth.play("reindeer", int(exp_info.get("before", 0)), int(exp_info.get("after", 0)), reduced_effects)
 	if bonus > 0:
 		haptics.play("record")
 	elif bonus < 0:

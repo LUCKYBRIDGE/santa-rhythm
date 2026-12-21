@@ -13,6 +13,14 @@ const GRADE_BONUS := {"perfect": 30, "great": 20, "good": 10, "okay": 0, "bad": 
 const LOCAL_PATH := "user://gift_wallet.cfg"
 # 곡에 싣는 양(산타 체육관 10절): 음표 수 × 100·150·200%. Mirrors LOAD_PERCENT in web/santa-gym-core.mjs.
 const LOAD_PERCENT := [100, 150, 200]
+# 산타 체육관 성장 표. Mirrors LEVELS, TIER_START and TIER_PERCENT in web/santa-gym-core.mjs (a growth test checks them).
+# LEVEL_EXP[kind][L − 1] = exp that reaches 힘 Lv L. The wallet decides levels; Godot only previews and animates them.
+const LEVEL_EXP := {
+	"santa": [0, 40, 130, 250, 390, 570, 770, 990, 1240, 1500, 1790, 2090, 2410, 2750, 3110, 3490, 3880, 4290, 4710, 5150, 5610, 6080, 6560, 7060, 7580, 8100, 8650, 9200, 9770, 10350, 10950, 11560, 12180, 12810, 13460, 14120, 14790, 15470, 16170, 16880, 17600, 18330, 19070, 19830, 20590, 21370, 22160, 22960, 23770, 24600],
+	"reindeer": [0, 100, 300, 580, 940, 1350, 1830, 2360, 2940, 3570, 4240, 4970, 5730, 6540, 7390, 8280, 9220, 10190, 11190, 12240, 13320, 14430, 15590, 16770, 17990, 19250, 20530, 21850, 23200, 24590, 26000, 27450, 28920, 30430, 31960, 33530, 35130, 36750, 38400, 40080, 41790, 43530, 45300, 47090, 48910, 50760, 52630, 54540, 56460, 58420],
+}
+const TIER_START := [1, 4, 9, 15, 22, 30, 40, 50]
+const TIER_PERCENT := [100, 110, 125, 140, 160, 180, 200, 250]
 
 var web_wallet: JavaScriptObject
 var web_window: JavaScriptObject
@@ -57,6 +65,9 @@ static func growth_line(receipt: Dictionary) -> String:
 	var line := "%s 경험치 +%s · 힘 Lv %d" % [who, grouped(int(level.get("gained", 0))), int(level.get("from", 1))]
 	if level.get("leveledUp", false):
 		line += " → %d" % int(level.get("to", 1))
+	var vigor := int(receipt.get("vigorExp", 0))
+	if vigor > 0:
+		line += "\n경험치에 오늘의 기운 +%s 포함" % grouped(vigor)
 	return line
 
 ## "산타가 튼튼해졌어요!" when the body changed, "순록 힘이 올라갔어요!" for a plain level, "" otherwise.
@@ -68,6 +79,66 @@ static func grew_text(receipt: Dictionary) -> String:
 	if level.get("tierChanged", false):
 		return "산타가 튼튼해졌어요!" if santa else "순록이 튼튼해졌어요!"
 	return "산타 힘이 올라갔어요!" if santa else "순록 힘이 올라갔어요!"
+
+## 힘 Lv 1–50 for an exp (levelOf in the web rules).
+static func growth_level(kind: String, exp_value: int) -> int:
+	var table: Array = LEVEL_EXP.get(kind, LEVEL_EXP["santa"])
+	var level := 1
+	while level < table.size() and exp_value >= int(table[level]):
+		level += 1
+	return level
+
+## 체형 1–8 for a level.
+static func growth_tier(level: int) -> int:
+	var tier := 1
+	while tier < TIER_START.size() and level >= int(TIER_START[tier]):
+		tier += 1
+	return tier
+
+## Exp that reaches a level (level 1 → 0).
+static func level_exp(kind: String, level: int) -> int:
+	var table: Array = LEVEL_EXP.get(kind, LEVEL_EXP["santa"])
+	return int(table[clampi(level, 1, table.size()) - 1])
+
+static func growth_percent(kind: String, exp_value: int) -> int:
+	return int(TIER_PERCENT[growth_tier(growth_level(kind, exp_value)) - 1])
+
+## The wallet summary's exp for a kind, or -1 when the wallet keeps no growth (native memory wallet).
+static func summary_exp(wallet_summary: Dictionary, kind: String) -> int:
+	var key := "santaExp" if kind == "santa" else "reindeerExp"
+	return int(wallet_summary[key]) if wallet_summary.has(key) else -1
+
+## Exp that still counts twice today (오늘의 기운, web rules vigorLeft); 0 without growth.
+static func vigor_left(wallet_summary: Dictionary, kind: String) -> int:
+	var left = wallet_summary.get("vigorLeft", {})
+	return int(left.get(kind, 0)) if left is Dictionary else 0
+
+## The start-screen growth line (planning/santa-gym-fun.md 4절): {text, gold}. `expected` is the exp a good run
+## would add. Empty text at level 50 or without growth.
+static func growth_preview(kind: String, exp_value: int, expected: int, vigor := 0) -> Dictionary:
+	if exp_value < 0:
+		return {"text": "", "gold": false}
+	var level := growth_level(kind, exp_value)
+	var who := "산타" if kind == "santa" else "순록"
+	if level >= LEVEL_EXP[kind].size():
+		return {"text": "", "gold": false}
+	var next := level_exp(kind, level + 1)
+	expected += mini(expected, vigor)
+	var today := " · 오늘의 기운 ×2" if vigor > 0 else ""
+	if expected > 0 and exp_value + expected >= next:
+		if growth_tier(level + 1) > growth_tier(level):
+			return {"text": "이번 판 잘하면 %s 몸이 바뀌어요!" % who + today, "gold": true}
+		return {"text": "이번 판 잘하면 %s Lv %d!" % [who, level + 1] + today, "gold": true}
+	return {"text": "%s Lv %d · 다음 레벨까지 경험치 %s" % [who, level, grouped(next - exp_value)] + today, "gold": false}
+
+## Exp a good punch round adds: the best round so far with 산타 힘 (punchSettle: collected bundles).
+static func punch_expectation(best_bundles: int, santa_exp: int) -> int:
+	return best_bundles * growth_percent("santa", santa_exp) / 100
+
+## Exp a good song adds: the load × difficulty × 아주 좋아요(+20%) × 순록 힘 (deliverySettle, rounded down).
+static func delivery_expectation(song_id: String, carried: int, reindeer_exp: int) -> int:
+	var level_pct: int = SONG_LEVELS.get(song_id, [1, 100])[1]
+	return carried * level_pct * (100 + int(GRADE_BONUS["great"])) * growth_percent("reindeer", reindeer_exp) / 1_000_000
 
 static func is_formal(song_id: String) -> bool:
 	return SONG_LIMITS.has(song_id)

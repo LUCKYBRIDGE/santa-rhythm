@@ -135,7 +135,7 @@ export function createWallet(store, { now = () => Date.now(), channel } = {}) {
         profile = newProfile(newId("profile"), now());
         write("profile", PROFILE_KEY, profile);
       }
-      if (command.type === "summary") return { ok: true, receipt: { balances: summarize(profile) } };
+      if (command.type === "summary") return { ok: true, receipt: { balances: summarize(profile, now()) } };
       const view = {
         profile,
         run: reads.run && read("runs", reads.run),
@@ -149,7 +149,7 @@ export function createWallet(store, { now = () => Date.now(), channel } = {}) {
       if (writes.run) write("runs", writes.run.runId, writes.run);
       if (writes.operation) write("operations", writes.operation.operationId, writes.operation);
       if (writes.delivery) write("deliveries", writes.delivery.key, writes.delivery);
-      return { ok: true, receipt: result.receipt, summary: summarize(writes.profile ?? profile), changed: Boolean(writes.profile) };
+      return { ok: true, receipt: result.receipt, summary: summarize(writes.profile ?? profile, now()), changed: Boolean(writes.profile) };
     };
     // Memory stores accept one function; IndexedDB stores take keys up front.
     const step = Object.assign(compute, { keys, compute });
@@ -175,7 +175,7 @@ export function createWallet(store, { now = () => Date.now(), channel } = {}) {
       for (const row of backup.deliveries) write("deliveries", row.key, row);
       for (const op of backup.operations) write("operations", op.operationId, op);
       for (const record of backup.runs) write("runs", record.runId, record);
-      return { ok: true, summary: summarize(profile) };
+      return { ok: true, summary: summarize(profile, now()) };
     };
     const step = Object.assign(compute, { keys: [["profile", PROFILE_KEY]], compute });
     return store.transact(step).then(result => {
@@ -202,6 +202,12 @@ export function createWallet(store, { now = () => Date.now(), channel } = {}) {
     async songReceipt(runId) {
       const op = await store.get("operations", "finish/" + runId);
       return op?.receipt.kind === "delivery" && op.receipt.arrival ? op.receipt : null;
+    },
+    // 산타 체육관: settled punch and song receipts, oldest first (기록판, 도장 날짜, 훈련 수첩).
+    async history() {
+      const rows = await store.all("operations");
+      return rows.filter(op => op.kind === "finish" && ["punch", "delivery"].includes(op.receipt?.kind))
+        .map(op => op.receipt).sort((a, b) => (a.revision ?? 0) - (b.revision ?? 0));
     },
     async deliveries(cohortId = "child") {
       const rows = await store.all("deliveries");

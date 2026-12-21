@@ -329,8 +329,8 @@ test("growth: santa exp counts every collected gift and its multiplier collects 
   const a = await w.finishRun(first.receipt.runId, 300);
   assert.equal(a.receipt.gifts, 300 * BUNDLE);
   assert.equal(a.receipt.strengthPct, 100);
-  assert.deepEqual(a.receipt.exp, { kind: "santa", before: 0, after: 300 });
-  assert.ok(a.receipt.level.leveledUp && a.receipt.level.tierChanged, "300 exp reaches 힘 Lv 4, 체형 2");
+  assert.deepEqual(a.receipt.exp, { kind: "santa", before: 0, after: 600 });
+  assert.ok(a.receipt.level.leveledUp && a.receipt.level.tierChanged, "the first 300 exp of the day count twice (오늘의 기운)");
   const second = await w.startRun({ kind: "punch" });
   const b = await w.finishRun(second.receipt.runId, 100);
   assert.equal(b.receipt.strengthPct, 110);
@@ -339,7 +339,8 @@ test("growth: santa exp counts every collected gift and its multiplier collects 
   const summary = await w.summary();
   assert.equal(summary.earnedBundles, 400, "boxes opened");
   assert.equal(summary.bonusBundles, 10, "the multiplier share is a bonus, so the totals still balance");
-  assert.equal(summary.santaExp, 410);
+  assert.equal(summary.santaExp, 300 * 2 + 110);
+  assert.deepEqual(summary.vigorLeft, { santa: 0, reindeer: 700 });
   assert.equal(summary.reindeerExp, 0);
   assert.equal(summary.owned, START_GIFTS + 410 * BUNDLE);
 });
@@ -358,7 +359,7 @@ test("growth: a song loads 1, 1.5 or 2 bundles a note, only the hit share leaves
   assert.equal(settled.receipt.bonusBundles, songBonus(loaded, "great", levelPercent("carol")));
   const delivered = loaded + settled.receipt.bonusBundles;
   assert.equal(settled.receipt.gifts, delivered * BUNDLE);
-  assert.deepEqual(settled.receipt.exp, { kind: "reindeer", before: 0, after: delivered });
+  assert.deepEqual(settled.receipt.exp, { kind: "reindeer", before: 0, after: delivered * 2 });
   assert.deepEqual(triple(settled.receipt.balances), [START_GIFTS - loaded * BUNDLE, delivered * BUNDLE, 0]);
 
   // Not enough stock for the chosen load: the song cannot start.
@@ -378,7 +379,7 @@ test("growth: the reindeer multiplier rides on top of difficulty and grade once 
   assert.equal(result.receipt.strengthPct, 110);
   assert.equal(result.receipt.strengthBundles, 4);
   assert.equal(result.receipt.gifts, 51 * BUNDLE);
-  assert.equal(result.writes.profile.reindeerExp, 580 + 51);
+  assert.equal(result.writes.profile.reindeerExp, 580 + 51 * 2);
   assert.ok(conserved(result.writes.profile));
 });
 
@@ -391,7 +392,7 @@ test("growth: a profile from before growth reads its exp from history and keeps 
   const run = { runId: "r", kind: "punch", songId: "", maxBundles: 0, status: "active", epoch: profile.epoch };
   const result = plan({ type: "finishRun", runId: "r", bundles: 10 }, { profile, run });
   assert.equal(result.receipt.strengthPct, 110, "300 punch bundles already count as santa exp");
-  assert.equal(result.writes.profile.santaExp, 311);
+  assert.equal(result.writes.profile.santaExp, 300 + 11 * 2);
   assert.equal(result.writes.profile.reindeerExp, 100, "everything that reached ready came from songs");
 });
 
@@ -416,4 +417,39 @@ test("growth: a backup replays every multiplier from the exp of its moment and r
   assert.equal(tamper(b => { punchOp(b).receipt.strengthPct = 125; }).reason, "history");
   const songOp = b => b.operations.find(op => op.receipt.kind === "delivery");
   assert.equal(tamper(b => { songOp(b).receipt.loadBundles = 70; }).reason, "history");
+});
+
+test("오늘의 기운: the first exp of each local day counts twice up to a cap, exp only, and a backup re-checks every day", async () => {
+  let clock = new Date(2026, 11, 22, 23, 50).getTime();
+  const store = createMemoryStore();
+  const w = createWallet(store, { now: () => clock, channel: null });
+  const punch = async boxes => {
+    const run = await w.startRun({ kind: "punch" });
+    return (await w.finishRun(run.receipt.runId, boxes)).receipt;
+  };
+  const a = await punch(200);
+  assert.deepEqual([a.day, a.vigorExp, a.gifts, a.exp.after], ["2026-12-22", 200, 200 * BUNDLE, 400]);
+  const b = await punch(200);
+  assert.equal(b.vigorExp, 100, "only what is left of the day's 300");
+  assert.equal((await punch(50)).vigorExp, 0);
+  assert.equal((await w.summary()).vigorLeft.santa, 0);
+  clock += 20 * 60_000; // past midnight
+  assert.equal((await w.summary()).vigorLeft.santa, 300);
+  const next = await punch(100);
+  assert.equal(next.day, "2026-12-23");
+  assert.equal(next.vigorExp, Math.min(300, next.gifts / BUNDLE));
+  const song = await w.startRun({ kind: "delivery", songId: "carol" });
+  assert.equal((await w.finishRun(song.receipt.runId, 69, "", "okay")).receipt.vigorExp, 82, "the reindeer has its own share");
+
+  const good = await w.exportBackup();
+  assert.ok(checkBackup(good).ok, checkBackup(good).reason);
+  const tamper = edit => { const copy = structuredClone(good); edit(copy); return checkBackup(copy); };
+  const third = copy => copy.operations.find(op => op.receipt.kind === "punch" && op.receipt.vigorExp === 0);
+  assert.equal(tamper(copy => { third(copy).receipt.vigorExp = 50; copy.profile.santaExp += 50; }).reason, "history");
+  assert.equal(tamper(copy => { third(copy).receipt.day = "soon"; }).reason, "history");
+  assert.equal(tamper(copy => { copy.profile.vigor.santa = 0; }).reason, "growth");
+  // Restoring on another device the same day keeps what was already used.
+  const other = createWallet(createMemoryStore(), { now: () => clock, channel: null });
+  assert.ok((await other.restore(good)).ok);
+  assert.deepEqual((await other.summary()).vigorLeft, (await w.summary()).vigorLeft);
 });
