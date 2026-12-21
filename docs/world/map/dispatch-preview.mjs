@@ -88,6 +88,7 @@ function setup(fixture, createDeliveryMap, ledger) {
       map.markDelivered(id, { medal: territoryMedal(sent, place.target), milestone: earnedMilestone(0, sent, place.target)?.id, instant: true });
     }
   }
+  map.setSleigh(ledger.reindeerTier ?? 2);
   // Another tab (a finished song, a punch round) can change the stock while the map is open.
   wallet?.subscribe(message => {
     if (message.type !== "changed" || state.stage !== "ready") return;
@@ -747,7 +748,8 @@ async function openLedger() {
     const runId = new URLSearchParams(location.search).get("run");
     const [summary, sent, receipt] = await Promise.all([wallet.summary(), wallet.deliveries("child"),
       runId ? wallet.songReceipt(runId) : null]);
-    return { wallet, summary, sent, receipt };
+    const { growth } = await import("../../web/santa-gym-core.mjs");
+    return { wallet, summary, sent, receipt, reindeerTier: growth("reindeer", summary.reindeerExp).tier };
   } catch (error) {
     console.error(error);
     return { practice: true, failed: true };

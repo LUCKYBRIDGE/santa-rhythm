@@ -355,6 +355,13 @@ export function createDeliveryMap(canvas, { places, onSelect, onCamera, onDisput
   const north = project(...BASE);
   const sprite = new Image();
   sprite.src = new URL('../../assets/art/sleigh.webp', import.meta.url).href;
+  // 순록 체형마다 다른 썰매(산타 체육관). anchorY는 그림에서 썰매 바닥 높이의 비율, 체형 2가 원래 그림이다.
+  const SLEIGH_ANCHOR = { 1: .69, 2: .69, 3: .698, 4: .694, 5: .708, 6: .711, 7: .692, 8: .689 };
+  function setSleigh(tier) {
+    if (!SLEIGH_ANCHOR[tier]) return;
+    sprite.anchorY = SLEIGH_ANCHOR[tier];
+    sprite.src = new URL(`../../assets/art/sleigh${tier === 2 ? '' : '-r' + tier}.webp`, import.meta.url).href;
+  }
   let viewport = { width: 0, height: 0 };
   let camera = HOME_CAMERA;
   let backgroundView;
@@ -941,5 +948,5 @@ export function createDeliveryMap(canvas, { places, onSelect, onCamera, onDisput
     wake();
   }
 
-  return { select, focusOn, play, skip: finish, cancel, resetView, zoomBy, markDelivered, setPins, setDisputeMode, setCalm };
+  return { select, focusOn, play, skip: finish, cancel, resetView, zoomBy, markDelivered, setPins, setDisputeMode, setCalm, setSleigh };
 }
