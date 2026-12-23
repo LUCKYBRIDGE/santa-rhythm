@@ -467,8 +467,8 @@
     <h1 id="status-title">리듬 산타</h1>
     <p id="status-message">게임을 준비하고 있어요.</p>
     <progress id="status-progress" aria-label="게임 불러오는 중"></progress>
-    <button id="status-retry" type="button" hidden>다시 불러오기</button>
-    <a class="choice" href="./">게임 고르기</a>
+    <button id="status-retry" type="button" hidden>다시 실행</button>
+    <a id="status-back" class="choice" href="./" hidden>첫 화면으로 돌아가기</a>
   </div>
   <noscript>게임을 열려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
   <script>
@@ -523,6 +523,8 @@
     const progress = document.getElementById('status-progress');
     const retry = document.getElementById('status-retry');
     const message = document.getElementById('status-message');
+    // The way back appears only after a failure; while loading it reads as the next step and undoes the start.
+    const statusBack = document.getElementById('status-back');
     retry.addEventListener('click', () => location.reload());
 
     function showLoadError(error) {
@@ -530,6 +532,7 @@
       message.textContent = '브라우저에서 게임을 시작하지 못했어요.';
       progress.hidden = true;
       retry.hidden = false;
+      statusBack.hidden = false;
     }
 
     const params = new URLSearchParams(location.search);
