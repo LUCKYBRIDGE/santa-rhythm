@@ -6,6 +6,7 @@ const Village = preload("res://scripts/village.gd")
 const Grades = preload("res://scripts/delivery_grade.gd")
 const Progress = preload("res://scripts/song_progress.gd")
 const BeatMarks = preload("res://scripts/beat_marks.gd")
+const Specks = preload("res://modes/shared/specks.gd")
 
 const HIT := 888.0
 const HORIZON := 344.0
@@ -246,14 +247,14 @@ func draw_snow() -> void:
 		elif not reduced_effects and edge and warm > 0.13 and depth > 0.67:
 			var twinkle := 0.5 + 0.5 * sin(ambient * 2.8 + point.w)
 			draw_sparkle(where, (3.1 + twinkle * 4.1) * warm, Color(GOLD, warm * (0.32 + twinkle * 0.44)))
-		draw_circle(where, 0.55 + 1.8 * depth, tint, true, -1.0, true)
+		Specks.disc(self, where, 0.55 + 1.8 * depth, tint)
 	if reduced_effects:
 		return
 	for i in range(11):
 		var age := fposmod(ambient * 0.62 + i * 0.138, 1.0)
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var where := departure + Vector2(side*(18+i*5+27*age), -17+age*61)
-		draw_circle(where, 2.2*(1.0-age)+0.4, Color(1.0,0.77,0.44,(1.0-age)*0.63), true, -1.0, true)
+		Specks.disc(self, where, 2.2*(1.0-age)+0.4, Color(1.0,0.77,0.44,(1.0-age)*0.63))
 	if gameplay and song_progress != null:
 		draw_sleigh_trail()
 
@@ -485,13 +486,13 @@ func draw_house_beacon() -> void:
 	if chimney.y < HIT + 12.0 or chimney.y > PAD_TOP - 36.0:
 		return
 	var glow := 0.5 + sin(ambient * 7.0) * 0.5
-	draw_circle(chimney, 10.0 + glow * 4.0, Color(GOLD, 0.16), true, -1.0, true)
+	Specks.disc(self, chimney, 10.0 + glow * 4.0, Color(GOLD, 0.16))
 	draw_arc(chimney, 10.0 + glow * 2.0, 0.0, TAU, 18, Color(GOLD, 0.55), 2.0, true)
 
 func draw_count_pulse() -> void:
 	var center := Vector2(size.x * 0.5, SCORE_COUNT_CENTER if score_mode else COUNT_CENTER)
 	var pulse := 1.0 - smoothstep(0.0, 0.50, count_phase)
-	draw_circle(center, 67.0 + pulse * 7.0, Color("#212344e8"), true, -1.0, true)
+	Specks.disc(self, center, 67.0 + pulse * 7.0, Color("#212344e8"))
 	draw_arc(center, 66.0, 0.0, TAU, 48, Color(GOLD, 0.25), 3.0, true)
 	draw_arc(center, 66.0, -PI * 0.5, -PI * 0.5 + maxf(0.01, count_phase) * TAU, 40,
 		Color(GOLD, 0.96), 4.0, true)
@@ -512,7 +513,7 @@ func draw_measure() -> void:
 		var point := Vector2(box.position.x + 108.0 + i * 33.0, center.y)
 		var active := floori(beat) - first == i
 		if active:
-			draw_circle(point, 12.0 + pulse * 4.0, Color(GOLD, 0.19 + pulse * 0.50), true, -1.0, true)
+			Specks.disc(self, point, 12.0 + pulse * 4.0, Color(GOLD, 0.19 + pulse * 0.50))
 		centered(font, point + Vector2(0.0, 6.0), str(i + 1), 18, IVORY if active else LILAC.darkened(0.21))
 
 func is_retained(note: Chart.Entry) -> bool:
@@ -634,7 +635,7 @@ func draw_note_caption(note: Chart.Entry, where: Vector2, text_size: int, ink: C
 		# A note's dot sits beside its head, just above the head's middle (the head is the glyph's
 		# bottom 0.27 em); a rest's dot stays at the rest's middle.
 		var dot_y := where.y + text_size * 0.05 if rest else where.y + glyph_size * (y_shift - NOTE_DOT_RISE)
-		draw_circle(Vector2(x + glyph_width + gap * 0.26, dot_y), maxf(1.4, text_size*0.061), ink, true, -1, true)
+		Specks.disc(self, Vector2(x + glyph_width + gap * 0.26, dot_y), maxf(1.4, text_size*0.061), ink)
 	x += glyph_width + gap
 	var baseline := where.y + text_size * 0.36
 	if not number.is_empty():
@@ -870,7 +871,7 @@ func draw_falling_gift(gift: Dictionary, target: Vector2, fraction: float, feedb
 		if spark.y > HIT or spark.y < HORIZON:
 			draw_sparkle(spark, (5.2 - i * 0.43) * (1.35 if fever else 1.0), Color(accent, opacity))
 		else:
-			draw_circle(spark, 2.9 - i * 0.21, Color(accent, opacity * 0.52), true, -1, true)
+			Specks.disc(self, spark, 2.9 - i * 0.21, Color(accent, opacity * 0.52))
 	var pos := gift_position(origin, target, drift, fraction)
 	var width := gift_width(fraction, rank, fever)
 	var tilt := sin(fraction * TAU) * (0.93 - rank * 0.11)
@@ -888,7 +889,7 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 	var accent: Color = feedback["accent"]
 	var fever: bool = gift["fever"]
 	if fever:
-		draw_circle(target, 13.0 + age * 44.0, Color(1.0, 0.83, 0.32, fade * fade * 0.32), true, -1, true)
+		Specks.disc(self, target, 13.0 + age * 44.0, Color(1.0, 0.83, 0.32, fade * fade * 0.32))
 	if rank == 0:
 		var bounce := sin(clampf(age / 0.18, 0.0, 1.0) * PI) * 12.0
 		draw_gift(target + Vector2(0.0, -bounce), 30.0, 0.65, feedback["wrap"], accent, fade)
@@ -903,7 +904,7 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 		var window_glow := village.window_point(gift["id"], size)
 		var light := fade * smoothstep(0.015, 0.12, age)
 		for i in range(3):
-			draw_circle(window_glow, 21.0 + i * (12.0 + rank), Color(accent, light * (0.105 - i * 0.019)), true, -1, true)
+			Specks.disc(self, window_glow, 21.0 + i * (12.0 + rank), Color(accent, light * (0.105 - i * 0.019)))
 		if rank >= 2 and age < 0.17:
 			draw_sparkle(target - Vector2(0.0, 3.0), (14.0 + rank * 3.0) * (1.0 - age / 0.17),
 				Color(IVORY, fade * 0.90))
@@ -924,7 +925,7 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 		if rank >= 3 and i % 3 == 0:
 			draw_sparkle(bit, (3.5 + rank) * fade, tint)
 		else:
-			draw_circle(bit, 1.3 + fade * 2.0, tint, true, -1, true)
+			Specks.disc(self, bit, 1.3 + fade * 2.0, tint)
 
 func draw_firework(where: Vector2, age: float, duration: float, tint: Color, reach: float, count: int) -> void:
 	if age < 0.0 or age >= duration:
@@ -955,13 +956,7 @@ func draw_result_fireworks() -> void:
 func draw_sparkle(where: Vector2, radius: float, tint: Color) -> void:
 	if radius < 0.9 or tint.a < 0.025:
 		return
-	var short := radius * 0.26
-	draw_colored_polygon(PackedVector2Array([
-		where + Vector2(0, -radius), where + Vector2(short, -short),
-		where + Vector2(radius, 0), where + Vector2(short, short),
-		where + Vector2(0, radius), where + Vector2(-short, short),
-		where + Vector2(-radius, 0), where + Vector2(-short, -short),
-	]), tint)
+	Specks.star(self, where, radius, tint)
 
 func gift_position(origin: Vector2, target: Vector2, drift: float, fraction: float) -> Vector2:
 	return Vector2(lerpf(origin.x, target.x, smoothstep(0.0, 1.0, fraction)) + sin(fraction * PI) * drift,

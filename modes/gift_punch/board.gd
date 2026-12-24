@@ -2,6 +2,7 @@ extends Control
 
 signal gifts_landed(count: int)
 
+const Specks = preload("res://modes/shared/specks.gd")
 const Round = preload("res://modes/gift_punch/round.gd")
 const Notes = preload("res://modes/gift_punch/notes.gd")
 const FONT = preload("res://modes/shared/fonts.gd").DISPLAY
@@ -288,9 +289,11 @@ func draw_particles() -> void:
 				draw_rect(Rect2(-item.s * 0.5, -item.s * 0.3, item.s, item.s * 0.6), Color(tint, minf(1.0, fade * 2.0)))
 				draw_set_transform(Vector2.ZERO)
 			"star":
-				draw_star(item.p, item.s * (0.6 + fade * 0.6), item.r, Color(tint, fade))
+				draw_set_transform(item.p, item.r)
+				Specks.star(self, Vector2.ZERO, item.s * (0.6 + fade * 0.6), Color(tint, fade))
+				draw_set_transform(Vector2.ZERO)
 			"snow":
-				draw_circle(item.p, item.s * fade, Color(tint, fade * 0.85), true, -1.0, true)
+				Specks.disc(self, item.p, item.s * fade, Color(tint, fade * 0.85))
 			_:
 				var tail: Vector2 = item.v * 0.035
 				draw_line(item.p, item.p - tail, Color(tint, fade), item.s, true)
@@ -311,7 +314,7 @@ func _draw() -> void:
 		for i in range(24):
 			var x := fposmod(37.0 + i * 143.0 + sin(now * 0.001 + i) * 21.0, 720.0)
 			var y := fposmod(i * 163.0 + now * (0.026 + (i % 3) * 0.007), 960.0) + 228.0
-			draw_circle(Vector2(x, y), 1.2 + (i % 3) * 0.7, Color(0.82, 0.91, 1.0, 0.52), true, -1.0, true)
+			Specks.disc(self, Vector2(x, y), 1.2 + (i % 3) * 0.7, Color(0.82, 0.91, 1.0, 0.52))
 	draw_vignette()
 	draw_santa()
 	draw_bag()
@@ -428,14 +431,14 @@ func draw_santa() -> void:
 	draw_colored_polygon(ellipse(Vector2(0, -3), Vector2(100, 29)), fur)
 	# White hair at the back of the head, beard tufts poking out at both sides.
 	for side in [-1.0, 1.0]:
-		draw_circle(Vector2(side * 58.0, -14.0), 21.0, fur_shade, true, -1.0, true)
-		draw_circle(Vector2(side * 56.0, -17.0), 19.0, fur, true, -1.0, true)
+		Specks.disc(self, Vector2(side * 58.0, -14.0), 21.0, fur_shade)
+		Specks.disc(self, Vector2(side * 56.0, -17.0), 19.0, fur)
 	# Hair: a soft white mass, wider at the bottom where it meets the collar, with curls along its edge.
 	draw_colored_polygon(ellipse(Vector2(0, -46), Vector2(60, 46)), Color("#e9e3d8"))
 	draw_colored_polygon(ellipse(Vector2(0, -22), Vector2(72, 30)), Color("#e9e3d8"))
 	for i in range(7):
 		var x := -60.0 + i * 20.0
-		draw_circle(Vector2(x, -8.0 - absf(x) * 0.12), 13.0, Color("#e9e3d8"), true, -1.0, true)
+		Specks.disc(self, Vector2(x, -8.0 - absf(x) * 0.12), 13.0, Color("#e9e3d8"))
 	draw_arc(Vector2(0, -30), 40.0, PI * 0.15, PI * 0.85, 12, Color(fur_shade, 0.7), 2.5, true)
 	# Red hat flopping to the right, white brim and pom-pom.
 	var hat := PackedVector2Array([Vector2(-66, -92), Vector2(-58, -140), Vector2(-26, -176), Vector2(20, -182),
@@ -446,8 +449,8 @@ func draw_santa() -> void:
 	draw_line(Vector2(-44, -150), Vector2(-10, -172), Color(1, 1, 1, 0.22), 5.0, true)
 	draw_colored_polygon(ellipse(Vector2(0, -90), Vector2(74, 22)), fur_shade)
 	draw_colored_polygon(ellipse(Vector2(0, -94), Vector2(71, 19)), fur)
-	draw_circle(Vector2(110, -104), 19.0, fur_shade, true, -1.0, true)
-	draw_circle(Vector2(108, -107), 17.0, fur, true, -1.0, true)
+	Specks.disc(self, Vector2(110, -104), 19.0, fur_shade)
+	Specks.disc(self, Vector2(108, -107), 17.0, fur)
 	draw_set_transform(Vector2.ZERO)
 
 func draw_bag() -> void:
@@ -462,7 +465,7 @@ func draw_bag() -> void:
 		draw_burst(anchor + Vector2(0, -12), GOLD, 1.0 - pop, 0.62)
 	draw_set_transform(anchor, 0.0, Vector2(1.0 + pop * 0.21 + fullness * 0.86,
 		1.0 - pop * 0.13 + bounce * 0.13 + fullness * 0.44) * BAG_SCALE)
-	draw_circle(Vector2(4, 14), 36, Color("#3a0a1640"), true, -1.0, true)
+	Specks.disc(self, Vector2(4, 14), 36, Color("#3a0a1640"))
 	draw_colored_polygon(PackedVector2Array([Vector2(-24, -31), Vector2(24, -31),
 		Vector2(17, -9), Vector2(-17, -9)]), Color("#896636"))
 	var visible_gifts := mini(5, ceili(displayed_gifts / 4.0))
@@ -538,7 +541,7 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 	if box.required_hits == 3 and not box.rest:
 		for row in range(3):
 			for col in range(5):
-				draw_circle(Vector2(-74 + col * 37 + (row % 2) * 18, -30 + row * 44), 5.0, Color(ribbon, 0.35))
+				Specks.disc(self, Vector2(-74 + col * 37 + (row % 2) * 18, -30 + row * 44), 5.0, Color(ribbon, 0.35))
 	if box.rest:
 		for i in range(5):
 			draw_star(Vector2(-70 + i * 35, -28 + (i % 2) * 90), 5.0, now * 0.002 + i, Color(1, 1, 1, 0.35))
@@ -616,7 +619,7 @@ func draw_dotted_v(points: PackedVector2Array, ink: Color, radius: float) -> voi
 		for step in range(3):
 			if arm == 1 and step == 0:
 				continue
-			draw_circle(points[arm].lerp(points[arm + 1], step / 2.0), radius, ink, true, -1.0, true)
+			Specks.disc(self, points[arm].lerp(points[arm + 1], step / 2.0), radius, ink)
 
 func draw_bow(at: Vector2, ribbon: Color, hits: int) -> void:
 	var wiggle := 0.0 if reduced_effects else sin(now * 0.006 + hits) * 0.08
@@ -631,8 +634,8 @@ func draw_bow(at: Vector2, ribbon: Color, hits: int) -> void:
 		draw_polyline(loop, ribbon.darkened(0.35), 2.0, true)
 		draw_colored_polygon(PackedVector2Array([at + Vector2(4 * side, 6), at + Vector2(22 * side, 30),
 			at + Vector2(12 * side, 32), at + Vector2(0, 8)]), ribbon.darkened(0.12))
-	draw_circle(at, 9.0, ribbon.darkened(0.15), true, -1.0, true)
-	draw_circle(at + Vector2(-2, -3), 3.0, Color(1, 1, 1, 0.5), true, -1.0, true)
+	Specks.disc(self, at, 9.0, ribbon.darkened(0.15))
+	Specks.disc(self, at + Vector2(-2, -3), 3.0, Color(1, 1, 1, 0.5))
 
 func ellipse(center: Vector2, radius: Vector2) -> PackedVector2Array:
 	var points := PackedVector2Array()
@@ -654,7 +657,7 @@ func draw_impact(hit: Dictionary) -> void:
 	var tint: Color = (TIME_BLUE if hit.rest else GOLD) if opened else hit.ribbon
 	var radius := (17.0 + 96.0 * travel) if opened else (9.0 + 42.0 * travel)
 	if opened and now - hit.start < hold:
-		draw_circle(point, 60.0, Color(1, 1, 1, 0.55), true, -1.0, true)
+		Specks.disc(self, point, 60.0, Color(1, 1, 1, 0.55))
 	draw_arc(point, radius, 0.0, TAU, 32, Color(tint, fade * 0.92), 1.5 + 5.5 * fade, true)
 	if opened:
 		draw_arc(point, radius * 0.73, 0.0, TAU, 24, Color(CREAM, fade * fade * 0.77), 3.5, true)

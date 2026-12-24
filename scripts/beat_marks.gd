@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Specks = preload("res://modes/shared/specks.gd")
 const GAP := 0.28
 
 static func span_width(ticks: int, beat_width: float) -> float:
@@ -32,7 +33,7 @@ static func draw(canvas: CanvasItem, center: Vector2, ticks: int, ink: Color, be
 						continue
 					var t := step / 2.0
 					var lit := painted > 0.0 and painted - arm >= t
-					canvas.draw_circle(start.lerp(end, t), radius, ink if lit else dim_dot, true, -1.0, true)
+					Specks.disc(canvas, start.lerp(end, t), radius, ink if lit else dim_dot)
 			left += beat_width * (1.0 + GAP)
 			continue
 		if painted < remaining:

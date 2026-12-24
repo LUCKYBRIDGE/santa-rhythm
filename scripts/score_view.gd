@@ -1,5 +1,6 @@
 extends Control
 
+const Specks = preload("res://modes/shared/specks.gd")
 const Chart = preload("res://scripts/rhythm_chart.gd")
 const Judge = preload("res://scripts/rhythm_judge.gd")
 const BeatMarks = preload("res://scripts/beat_marks.gd")
@@ -75,7 +76,7 @@ func draw_bar(bar: int, current_tick: float, current: bool) -> void:
 		var x := first_note_x + clampf(current_tick - start_tick, 0.0, bar_ticks) * tick_width
 		draw_line(Vector2(first_note_x, 143.0), Vector2(x, 143.0), GOLD, 3.2, true)
 		draw_line(Vector2(x, 39.0), Vector2(x, 140.0), Color(GOLD, 0.47), 2.0, true)
-		draw_circle(Vector2(x, 143.0), 4.4, GOLD, true, -1.0, true)
+		Specks.disc(self, Vector2(x, 143.0), 4.4, GOLD)
 
 	var accidentals: Dictionary = {}
 	for entry in chart.entries:
@@ -120,9 +121,9 @@ func draw_note(ticks: int, step: int, x: float, color: Color, origin_y: float) -
 		var y := BOTTOM_LINE - ledger * LINE_STEP * 0.5
 		draw_line(Vector2(x - 11.0, y), Vector2(x + 11.0, y), color, 1.35, true)
 	draw_set_transform(center + Vector2(0, origin_y), -0.20, Vector2(1.44 if ticks == 8 else 1.25, 0.80))
-	draw_circle(Vector2.ZERO, 7.7, color, true, -1, true)
+	Specks.disc(self, Vector2.ZERO, 7.7, color)
 	if ticks >= 4:
-		draw_circle(Vector2.ZERO, 4.6, PAPER, true, -1, true)
+		Specks.disc(self, Vector2.ZERO, 4.6, PAPER)
 	draw_set_transform(Vector2(0, origin_y))
 	if ticks < 8:
 		var direction := 1.0 if step >= 4 else -1.0
@@ -133,7 +134,7 @@ func draw_note(ticks: int, step: int, x: float, color: Color, origin_y: float) -
 			draw_polyline(PackedVector2Array([tip, tip + Vector2(8.0, -direction * 6.0),
 				tip + Vector2(9.0, -direction * 13.0)]), color, 2.2, true)
 	if ticks in [3, 6]:
-		draw_circle(center + Vector2(12.0, -2.0), 2.0, color, true, -1, true)
+		Specks.disc(self, center + Vector2(12.0, -2.0), 2.0, color)
 
 func draw_rest(ticks: int, x: float, color: Color) -> void:
 	var y := BOTTOM_LINE - 2.0 * LINE_STEP
@@ -143,4 +144,4 @@ func draw_rest(ticks: int, x: float, color: Color) -> void:
 		4, 6: draw_rect(Rect2(x - 6.0, y - 4.5, 12.0, 4.5), color)
 		_: draw_rect(Rect2(x - 6.0, y - LINE_STEP, 12.0, 4.5), color)
 	if ticks in [3, 6]:
-		draw_circle(Vector2(x + 10.0, y - 3.0), 2.0, color, true, -1, true)
+		Specks.disc(self, Vector2(x + 10.0, y - 3.0), 2.0, color)
