@@ -669,10 +669,12 @@
     }
     // Only a class sees its tile. Whether the teacher has it open now is one small question to the server.
     async function showClassTile(player) {
-      if (!['student', 'teacher'].includes(player.role)) return;
-      document.getElementById('class-item').hidden = false;
+      const item = document.getElementById('class-item');
+      item.hidden = !['student', 'teacher'].includes(player.role);
       const { classView } = await import('./web/santa-account.mjs');
       const view = await classView().catch(() => null);
+      // Whoever owns a class is its teacher, also when 놀스토리 keeps the account as an ordinary member (its administrators).
+      if (view?.teaches) item.hidden = false;
       if (view?.round) document.getElementById('class-news').textContent = '지금 열려 있어요! 반 친구들과 함께해요';
     }
     // How far the last destination is, and how much of the world's children have their gifts.
