@@ -1,6 +1,6 @@
 // Gift ledger: replays wallet operations one at a time (planning/world/account.md).
 // The game and the account server run this same file: tools/export_server_rules.mjs copies it. Pure: no storage, DOM or clock.
-import { arrive, BUNDLE, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, levelPercent, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
+import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, levelPercent, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
 import { deliverySettle, isValidLoad, loadedBundles, punchSettle, useVigor } from "./santa-gym-core.mjs";
 
 const DAY_MS = 86_400_000;
@@ -49,6 +49,10 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
   if (!isCount(bundles) || !isId(args.runId) || op.operationId !== "finish/" + args.runId) return refuse("format");
   // Receipts from before growth carry no strengthPct: they were worth 100% and loaded one bundle a note.
   const legacy = receipt.strengthPct === undefined;
+  // 학급 모드: the class purse moves instead of the player's own gifts. Growth is the same either way.
+  const inClass = args.classRound !== undefined;
+  if (inClass && (!isRoundId(args.classRound) || args.areaId || receipt.arrival)) return refuse("class");
+  const purse = classPurse(profile);
   const exp = growthExp(profile);
   if (receipt.kind === "punch") {
     if (maxPunch !== undefined && bundles > maxPunch) return refuse("amount");
@@ -57,8 +61,10 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
     if (receipt.gifts !== settled.collected * BUNDLE) return refuse("amount");
     const gain = vigorGain("santa", settled.santaExpGain, receipt, profile);
     if (!gain) return refuse("vigor");
-    return { ok: true, ledger: { deliveries, profile: withVigor({ ...profile, ...exp, owned: profile.owned + receipt.gifts,
-      earnedBundles: profile.earnedBundles + bundles, bonusBundles: (profile.bonusBundles ?? 0) + settled.strengthBundles,
+    return { ok: true, ledger: { deliveries, profile: withVigor({ ...profile, ...exp,
+      ...(inClass ? { class: { owned: purse.owned + receipt.gifts, sent: purse.sent } }
+        : { owned: profile.owned + receipt.gifts, earnedBundles: profile.earnedBundles + bundles,
+          bonusBundles: (profile.bonusBundles ?? 0) + settled.strengthBundles }),
       santaExp: exp.santaExp + settled.santaExpGain + gain.extra }, gain.vigor) } };
   }
   if (receipt.kind !== "delivery") return refuse("kind");
@@ -69,15 +75,17 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
   if (!notes || bundles > notes || !isValidLoad(notes, load) || !Object.hasOwn(GRADE_BONUS, grade)
     || (percent !== 100 && percent !== levelPercent(receipt.songId))) return refuse("amount");
   const loaded = loadedBundles(load, notes, bundles);
-  if ((receipt.loadedBundles ?? bundles) !== loaded || profile.owned < loaded * BUNDLE) return refuse("amount");
+  if ((receipt.loadedBundles ?? bundles) !== loaded || (inClass ? purse : profile).owned < loaded * BUNDLE) return refuse("amount");
   const settled = deliverySettle(loaded, grade, percent, legacy ? 0 : exp.reindeerExp);
   if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return refuse("amount");
   const gifts = settled.delivered * BUNDLE;
   if ((receipt.bonusBundles ?? 0) !== settled.bonusBundles || receipt.gifts !== gifts) return refuse("amount");
   const gain = vigorGain("reindeer", settled.reindeerExpGain, receipt, profile);
   if (!gain) return refuse("vigor");
-  const next = withVigor({ ...profile, ...exp, owned: profile.owned - loaded * BUNDLE, ready: profile.ready + gifts,
-    bonusBundles: (profile.bonusBundles ?? 0) + settled.bonusBundles,
+  const next = withVigor({ ...profile, ...exp,
+    ...(inClass ? { class: { owned: purse.owned - loaded * BUNDLE, sent: purse.sent + gifts } }
+      : { owned: profile.owned - loaded * BUNDLE, ready: profile.ready + gifts,
+        bonusBundles: (profile.bonusBundles ?? 0) + settled.bonusBundles }),
     reindeerExp: exp.reindeerExp + settled.reindeerExpGain + gain.extra }, gain.vigor);
   const { arrival } = receipt;
   if (!arrival) return args.areaId ? refuse("delivery") : { ok: true, ledger: { profile: next, deliveries } };
@@ -118,7 +126,7 @@ export function replayAll(ledger, operations, options) {
 // Two ledgers hold the same wallet. Revision, epoch and creation time are bookkeeping of one browser.
 export function sameWallet(a, b) {
   const face = ({ profile, deliveries }) => JSON.stringify([profile.owned, profile.ready, profile.dispatched, profile.earnedBundles,
-    profile.bonusBundles ?? 0, growthExp(profile), profile.completed.child ?? 0, [...profile.unlocked].sort(),
+    profile.bonusBundles ?? 0, growthExp(profile), classPurse(profile), profile.completed.child ?? 0, [...profile.unlocked].sort(),
     Object.entries(deliveries).sort(([x], [y]) => (x < y ? -1 : 1))]);
   return face(a) === face(b);
 }
@@ -142,10 +150,10 @@ export function rebase(ledger, operations) {
 const viewRow = (deliveries, key) => (deliveries[key] ? { key, sent: deliveries[key] } : undefined);
 
 function again({ profile, deliveries }, { args, receipt }) {
-  const { runId, bundles, areaId = "" } = args;
+  const { runId, bundles, areaId = "", classRound } = args;
   const run = { type: "startRun", runId, kind: receipt.kind, songId: receipt.kind === "delivery" ? receipt.songId : "",
     ...(receipt.kind === "delivery" ? { loadBundles: receipt.loadBundles } : {}),
-    ...(areaId ? { areaId, target: receipt.arrival?.target } : {}) };
+    ...(areaId ? { areaId, target: receipt.arrival?.target } : {}), ...(classRound ? { classRound } : {}) };
   const started = plan(run, { profile }, receipt.at);
   if (!started.ok) return null;
   const finished = plan({ type: "finishRun", runId, bundles, areaId, ...(args.grade ? { grade: args.grade } : {}) },

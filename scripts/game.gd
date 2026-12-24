@@ -1638,6 +1638,11 @@ func update_wallet_line() -> void:
 		wallet_line.text = "선물 기록을 불러오는 중…"
 		return
 	update_destination_button()
+	if destination.get("areaId", "") == "class":
+		# 학급 모드: every song goes straight to the class map, so nothing waits to be sent.
+		wallet_line.text = "내가 모은 선물 %s개  ·  보낸 선물 %s개" % [
+			GiftWallet.short(int(wallet.summary.get("owned", 0))), GiftWallet.short(int(wallet.summary.get("dispatched", 0)))]
+		return
 	wallet_line.text = "모은 선물 %s개  ·  보낼 선물 %s개" % [
 		GiftWallet.short(int(wallet.summary.get("owned", 0))), GiftWallet.short(int(wallet.summary.get("ready", 0)))]
 
@@ -1652,6 +1657,9 @@ func update_destination_button() -> void:
 		return
 	if destination.is_empty():
 		destination_button.text = "목적지 고르기"
+		return
+	if destination.get("areaId", "") == "class":
+		destination_button.text = "우리 반 지도 보기"
 		return
 	var left := maxi(0, int(destination["target"]) - int(destination.get("sent", 0)))
 	destination_button.text = "목적지  %s  ·  아이 %s명 남음  (바꾸기)" % [destination["name"], GiftWallet.short(left)] \

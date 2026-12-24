@@ -53,8 +53,9 @@ export async function clearStore(store) {
   await transact(store, ({ clear }) => { for (const name of ["profile", "runs", "operations", "deliveries"]) clear(name); });
 }
 
+// onLate(n): n class rounds were kept for the player but reached the server after the class had closed.
 // api(path, body?) resolves with the answer's data or rejects with { code }.
-export function createSync({ store, api, onAdopted = () => {} }) {
+export function createSync({ store, api, onAdopted = () => {}, onLate = () => {} }) {
   let running;
 
   // Take the server's wallet as the base and settle this browser's unsent operations again after it.
@@ -101,7 +102,8 @@ export function createSync({ store, api, onAdopted = () => {} }) {
       const { mark, operations } = await readStore(store);
       const batch = operations.filter(op => op.receipt.revision > mark.revision).slice(0, BATCH);
       if (!batch.length) return;
-      const { seq } = await api(`/wallets/${mark.walletId}/operations`, { seq: mark.seq, operations: batch });
+      const { seq, late = 0 } = await api(`/wallets/${mark.walletId}/operations`, { seq: mark.seq, operations: batch });
+      if (late) onLate(late);
       const revision = batch.at(-1).receipt.revision;
       await transact(store, ({ read, write }) => {
         const now = read("profile", SYNC_KEY);

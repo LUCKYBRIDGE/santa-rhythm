@@ -150,6 +150,7 @@
     .tile.punch { --face: #b0384f; --edge: #5e1426; }
     .tile.delivery { --face: #6a3fb0; --edge: #33195c; }
     .tile.world { --face: var(--teal); --edge: #0b3742; }
+    .tile.class-tile { --face: #8a6a1e; --edge: #4a370c; min-height: 64px; }
     .tile.gym-tile { --face: #8a5a2e; --edge: #4a2c12; min-height: 64px; }
     .tile .faces { position: relative; overflow: hidden; }
     .tile .faces { overflow: visible; }
@@ -395,6 +396,7 @@
       <li><a class="tile delivery" href="?go=delivery" id="tile-delivery"><span class="step">2</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 34V10l22-5v24" fill="none" stroke="#fff1d2" stroke-width="4" stroke-linejoin="round"/><ellipse cx="13" cy="35" rx="7" ry="5.5" fill="#ffd299"/><ellipse cx="35" cy="30" rx="7" ry="5.5" fill="#ffd299"/></svg></span><span><b>선물배달</b><small>모은 선물을 싣고 연주해 배달해요</small></span><span class="go">시작</span></a></li>
       <li><a class="tile world" href="world/map/" id="world-choice"><span class="step">3</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="18" fill="#3fb0c6"/><path d="M13 14c6 2 7 6 4 9s1 7 6 6 4 6 1 10M30 9c-2 4 1 8 6 7s4 6 3 9" fill="none" stroke="#b8f0a6" stroke-width="4" stroke-linecap="round"/><path d="M36 3l1.6 4 4 1.6-4 1.6L36 14l-1.6-3.8-4-1.6 4-1.6z" fill="#fff"/></svg></span><span><b>세계지도</b><small>보낼 선물을 지도에서 보내요</small><span class="badge" id="world-badge" hidden></span></span><span class="go">열기</span></a></li>
       <li><a class="tile gym-tile" href="?gym" id="tile-gym"><span class="art faces" aria-hidden="true"><img id="gym-face-santa" src="web/gym/santa-t1-face.webp" alt=""><img id="gym-face-reindeer" src="web/gym/reindeer-t1-face.webp" alt=""></span><span><b>산타 체육관</b><small id="gym-levels">산타와 순록의 힘을 봐요</small><span class="badge" id="gym-news" hidden></span></span><span class="go">보기</span></a></li>
+      <li id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#2a3a66"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b>우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small></span><span class="play" aria-hidden="true"></span></a></li>
     </ol>
     <div class="lobby-links"><button class="backup-open" type="button" id="backup-open" hidden>선물 기록 저장·복원</button></div>
   </main>
@@ -420,6 +422,7 @@
     <p class="msg" id="backup-msg" role="status"></p>
     <button type="button" class="quiet" id="backup-close">닫기</button>
   </dialog>
+  <main class="class" id="class" hidden aria-label="우리 반 함께 모으기"><p class="class-note">우리 반 지도를 여는 중…</p></main>
   <main class="gym" id="gym" hidden aria-label="산타 체육관"><p class="gym-state">체육관 문을 여는 중…</p></main>
   <main class="picker howto" id="punch-guide" hidden>
     <h1>선물펀치</h1>
@@ -548,6 +551,13 @@
     window.xmasOpenGame = mode => location.assign(mode === 'punch' ? '?guide=punch' : mode === 'delivery' ? '?go=delivery' : '?game=' + encodeURIComponent(mode));
     window.xmasChooseDestination = () => location.assign('?go=delivery');
     window.xmasOpenGym = () => location.assign('?gym');
+    // 학급 모드: the same games, but every way out leads back to the class map.
+    const inClass = Boolean(title) && params.has('class');
+    let classGame = null;
+    if (inClass) {
+      window.xmasBackToSelection = window.xmasOpenWorld = window.xmasChooseDestination = () => location.assign('?class');
+      window.xmasOpenGame = mode => location.assign('?game=' + encodeURIComponent(mode) + '&class=1');
+    }
 
     // The game calls this only after its destination receipt has committed.
     let arrivalOpen = false;
@@ -561,6 +571,12 @@
       canvas.inert = true;
       try {
         const details = JSON.parse(json);
+        if (inClass) {
+          const [{ showClassArrival }, { growth }, wallet] = await Promise.all([import('./web/class-page.mjs'), import('./web/santa-gym-core.mjs'), walletReady]);
+          await showClassArrival({ ...details, reducedMotion: details.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches },
+            { targets: classGame.view.targets, tier: growth('reindeer', (await wallet.summary()).reindeerExp).tier });
+          return;
+        }
         const { showDeliveryArrival } = await import('./world/map/delivery-arrival.mjs');
         await showDeliveryArrival({ ...details,
           reducedMotion: details.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -580,7 +596,7 @@
     window.xmasWallet = {
       request(json, id, callback) {
         walletReady
-          .then(wallet => wallet.command(JSON.parse(json)))
+          .then(wallet => (classGame?.game ?? wallet).command(JSON.parse(json)))
           .then(result => callback(id, JSON.stringify(result)))
           .catch(error => callback(id, JSON.stringify({ ok: false, code: error.code || 'SAVE_UNAVAILABLE' })));
       },
@@ -649,7 +665,15 @@
       await Promise.all([walletReady, new Promise(resolve => { style.onload = style.onerror = resolve; })]);
       const [panel, account] = await Promise.all([import('./web/account-panel.mjs'), import('./web/santa-account.mjs')]);
       window.santaAccount = account.usingAccount;
-      await panel.mountAccount({ bar: document.getElementById('account-bar'), dialog: document.getElementById('account') });
+      await panel.mountAccount({ bar: document.getElementById('account-bar'), dialog: document.getElementById('account'), onPlayer: showClassTile });
+    }
+    // Only a class sees its tile. Whether the teacher has it open now is one small question to the server.
+    async function showClassTile(player) {
+      if (!['student', 'teacher'].includes(player.role)) return;
+      document.getElementById('class-item').hidden = false;
+      const { classView } = await import('./web/santa-account.mjs');
+      const view = await classView().catch(() => null);
+      if (view?.round) document.getElementById('class-news').textContent = '지금 열려 있어요! 반 친구들과 함께해요';
     }
     // How far the last destination is, and how much of the world's children have their gifts.
     async function showProgress() {
@@ -979,6 +1003,33 @@
       if (!preview) walletReady.then(wallet => wallet.subscribe(() => location.reload())).catch(() => {});
     }
 
+    function classStyle() {
+      const style = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'web/class-page.css' });
+      document.head.append(style);
+      return new Promise(resolve => { style.onload = style.onerror = resolve; });
+    }
+    // `?class`: the class map, for students and the teacher's screen.
+    async function showClass() {
+      const root = document.getElementById('class');
+      document.getElementById('game-picker').hidden = true;
+      root.hidden = false;
+      document.title = '우리 반 함께 모으기 · 리듬 산타';
+      try {
+        const [{ mountClass }, wallet] = await Promise.all([import('./web/class-page.mjs'), walletReady, classStyle()]);
+        await mountClass(root, { wallet });
+      } catch (error) {
+        console.error(error);
+        root.innerHTML = '<p class="class-note">우리 반 지도를 열지 못했어요.</p><a class="choice" href="./">첫 화면으로</a>';
+      }
+    }
+    // `?game=...&class=1`: the class must be open before the engine starts. Otherwise the class page tells why.
+    async function prepareClass() {
+      const [{ prepareClassGame }, wallet] = await Promise.all([import('./web/class-mode.mjs'), walletReady, classStyle()]);
+      classGame = await prepareClassGame(wallet, { closed: () => location.assign('?class') }).catch(error => { console.error(error); return null; });
+      if (!classGame) { location.replace('?class'); return new Promise(() => {}); }
+      if (selected === 'delivery') window.xmasDestination = classGame.destination;
+    }
+
     // `?game=delivery&area=ID`: hand the destination to the game before the engine starts.
     async function prepareDestination(areaId) {
       try {
@@ -1018,7 +1069,7 @@
           // Godot titles the tab with its project name, which also names the save folder, so it
           // stays "산타의 선물 박자" there; the shell shows the current game names instead.
           document.title = title + ' · 리듬 산타';
-          if (selected === 'delivery' && window.xmasDestination) {
+          if (selected === 'delivery' && window.xmasDestination && !inClass) {
             import('./world/map/delivery-arrival.mjs')
               .then(module => module.prepareDeliveryArrival())
               .catch(error => console.warn('배달 장면 미리 읽기 실패', error));
@@ -1027,8 +1078,10 @@
           showLoadError(error);
         }
       };
-      const area = selected === 'delivery' ? params.get('area') : null;
-      (area ? prepareDestination(area) : Promise.resolve()).then(() => document.head.appendChild(engineScript));
+      const area = selected === 'delivery' && !inClass ? params.get('area') : null;
+      (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
+    } else if (params.has('class')) {
+      showClass();
     } else if (params.has('gym')) {
       showGym();
     } else if (params.get('go') === 'delivery') {

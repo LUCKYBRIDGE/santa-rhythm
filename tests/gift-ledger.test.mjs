@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore, createWallet } from "../web/gift-wallet.mjs";
-import { SONG_LIMITS } from "../web/gift-wallet-core.mjs";
+import { checkBackup, SONG_LIMITS } from "../web/gift-wallet-core.mjs";
 import { byRevision, emptyLedger, rebase, replay, replayAll, sameWallet } from "../web/gift-ledger.mjs";
 import { REGION_FIELDS, regions } from "../planning/world/data/regions.mjs";
 
@@ -110,4 +110,54 @@ test("a send that no longer fits sends what is left, and one with nothing left i
   assert.equal(rebase(partly, [send]).operations[0].args.amount, targets["798"] - 2_000);
   const full = { ...base, profile: { ...base.profile, ready: base.profile.ready - targets["798"], dispatched: targets["798"] }, deliveries: { "798/child": targets["798"] } };
   assert.deepEqual([rebase(full, [send]).operations.length, rebase(full, [send]).dropped], [0, 1]);
+});
+
+// 학급 모드: gifts of the class never move the player's own, growth is shared, and every check still adds up.
+const ROUND = "11111111-1111-4111-8111-111111111111";
+async function playClass() {
+  const played = await play(60);
+  const { wallet, store } = played;
+  const before = await wallet.summary();
+  assert.equal((await wallet.startRun({ kind: "delivery", songId: "silent", classRound: ROUND })).code, "INSUFFICIENT_STOCK");
+  const punch = await wallet.startRun({ kind: "punch", classRound: ROUND });
+  const collected = await wallet.finishRun(punch.receipt.runId, 120);
+  const song = await wallet.startRun({ kind: "delivery", songId: "carol", classRound: ROUND });
+  const sent = await wallet.finishRun(song.receipt.runId, 60, undefined, "great");
+  const own = await wallet.startRun({ kind: "punch" });
+  await wallet.finishRun(own.receipt.runId, 10);
+  const data = await store.snapshot();
+  return { ...played, before, collected, sent, after: await wallet.summary(), operations: data.operations.sort(byRevision),
+    ledger: { profile: data.profile[0], deliveries: Object.fromEntries(data.deliveries.map(row => [row.key, row.sent])) } };
+}
+
+test("class rounds keep their own gifts, grow the same santa and replay exactly", async () => {
+  const { before, collected, sent, after, operations, ledger, wallet, now } = await playClass();
+  assert.deepEqual(collected.summary.class, { owned: collected.receipt.gifts, sent: 0 });
+  assert.equal(collected.summary.owned, before.owned);
+  assert.ok(collected.summary.santaExp > before.santaExp);
+  assert.deepEqual(sent.summary.class, { owned: collected.receipt.gifts - 600_000, sent: sent.receipt.gifts });
+  assert.deepEqual([sent.summary.owned, sent.summary.ready, sent.summary.dispatched], [before.owned, before.ready, before.dispatched]);
+  assert.ok(sent.summary.reindeerExp > before.reindeerExp);
+  assert.ok(after.owned > before.owned);
+  const replayed = replayAll(emptyLedger("x"), operations, { targets, now, maxPunch: 3000 });
+  assert.equal(replayed.reason, undefined);
+  assert.ok(sameWallet(replayed.ledger, ledger));
+  assert.equal(checkBackup(await wallet.exportBackup(), { targets }).ok, true);
+  const moved = rebase(emptyLedger("x"), operations);
+  assert.equal(moved.dropped, 0);
+  assert.ok(sameWallet(moved.ledger, ledger));
+});
+
+test("a class receipt cannot be changed into own gifts or the other way round", async () => {
+  const { operations, wallet, now } = await playClass();
+  const options = { targets, now, maxPunch: 3000 };
+  const at = operations.findIndex(op => op.args.classRound);
+  const change = edit => { const copy = structuredClone(operations); edit(copy[at]); return replayAll(emptyLedger("x"), copy, options); };
+  assert.equal(change(op => { delete op.args.classRound; }).ok, false);
+  assert.equal(change(op => { op.args.classRound = "nope"; }).index, at);
+  assert.equal(change(op => { op.args.areaId = "410"; }).index, at);
+  const backup = await wallet.exportBackup();
+  backup.profile.class.owned += 10_000;
+  assert.equal(checkBackup(backup, { targets }).reason, "class");
+  assert.equal((await wallet.startRun({ kind: "punch", classRound: "x" })).code, "INVALID_AMOUNT");
 });

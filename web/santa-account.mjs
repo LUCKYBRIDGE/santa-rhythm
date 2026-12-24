@@ -7,6 +7,7 @@ import { clearStore, createSync, readStore, recordOf, uploadRecord } from "./san
 const MARK = "santa-account-v1";
 const ASKED = "santa-account-asked-v1";
 const ENDED = "santa-account-ended-v1";
+const LATE = "santa-class-late-v1";
 const STORY = "https://story.knolquiz.com";
 const RETRY_MS = [5_000, 15_000, 60_000, 180_000];
 
@@ -93,6 +94,23 @@ export function takeEndedNotice() {
   return label;
 }
 
+// Class rounds that were saved after the teacher had closed the class. Told once, on the class page.
+export function takeLateRounds() {
+  const count = Number(read(sessionStorage, LATE) ?? 0);
+  write(sessionStorage, LATE, null);
+  return count;
+}
+
+// 학급 모드: what the class map shows, and the teacher's two buttons. Rejects with { code }.
+async function classCall(path, body) {
+  const now = await checkSession();
+  if (!now.signedIn) throw Object.assign(new Error("SESSION_REQUIRED"), { code: "SESSION_REQUIRED" });
+  return call(path, { body, player: now.playerId });
+}
+export const classView = () => classCall("/class");
+export const openClass = minutes => classCall("/class/open", { minutes });
+export const closeClass = () => classCall("/class/close", {});
+
 let syncNow = async () => {};
 export const saveNow = () => syncNow();
 
@@ -117,7 +135,8 @@ async function openAccountWallet(mark, head) {
   const name = accountDatabase(mark.playerId);
   const store = await createIndexedDbStore(indexedDB, name);
   const wallet = createWallet(store, typeof BroadcastChannel === "function" ? { channel: new BroadcastChannel(name) } : {});
-  const sync = createSync({ store, api: apiFor(mark.playerId), onAdopted: () => wallet.announce() });
+  const sync = createSync({ store, api: apiFor(mark.playerId), onAdopted: () => wallet.announce(),
+    onLate: count => write(sessionStorage, LATE, String(Number(read(sessionStorage, LATE) ?? 0) + count)) });
   let timer;
   let failures = 0;
   const later = delay => { clearTimeout(timer); timer = setTimeout(syncNow, delay); };

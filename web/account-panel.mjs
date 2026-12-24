@@ -28,7 +28,7 @@ const ERRORS = {
 };
 const errorText = code => ERRORS[code] ?? "연결하지 못했어요. 기록은 바뀌지 않았어요. 잠시 뒤 다시 눌러 주세요.";
 
-export async function mountAccount({ bar, dialog, reload = () => location.reload() }) {
+export async function mountAccount({ bar, dialog, reload = () => location.reload(), onPlayer = () => {} }) {
   const show = (title, detail, action, status = "") => {
     const text = el("span", {}, el("b", { textContent: title }), detail);
     text.dataset.status = status;
@@ -119,6 +119,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
     el("button", { type: "button", textContent: "저장하기", onclick: () => ask(now, plan) }));
 
   if (usingAccount()) {
+    checkSession().then(now => { if (now.signedIn) onPlayer(now); }).catch(() => {});
     const label = playerLabel(usingAccount());
     watchAccount(({ status, dropped }) => {
       // The sign-in ended while this page was open: reopen on this browser's own wallet.
@@ -134,6 +135,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
     return ended ? show(ended + " 로그인이 끝났어요", "다시 로그인하면 이어서 할 수 있어요", link())
       : show("로그인하면 기록을 저장해요", "다른 기기에서도 이어서 할 수 있어요", link());
   }
+  onPlayer(now);
   const plan = await planConnection(now);
   if (plan.choice === "account") {
     show(playerLabel(now), "계정 기록을 불러오는 중이에요", manage());
