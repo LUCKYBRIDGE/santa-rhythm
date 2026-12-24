@@ -1,6 +1,6 @@
 // Gift ledger: replays wallet operations one at a time (planning/world/account.md).
 // The game and the account server run this same file: tools/export_server_rules.mjs copies it. Pure: no storage, DOM or clock.
-import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, levelPercent, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
+import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, isSpeed, levelPercent, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
 import { deliverySettle, isValidLoad, loadedBundles, punchSettle, useVigor } from "./santa-gym-core.mjs";
 
 const DAY_MS = 86_400_000;
@@ -71,9 +71,11 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
   const notes = Object.hasOwn(SONG_LIMITS, receipt.songId) ? SONG_LIMITS[receipt.songId] : 0;
   const percent = receipt.levelPct ?? 100;
   const load = receipt.loadBundles ?? notes;
+  // Receipts without a speed were played at the song's own tempo.
+  const speed = receipt.speed ?? 100;
   const grade = args.grade ?? "okay";
   if (!notes || bundles > notes || !isValidLoad(notes, load) || !Object.hasOwn(GRADE_BONUS, grade)
-    || (percent !== 100 && percent !== levelPercent(receipt.songId))) return refuse("amount");
+    || !isSpeed(speed) || (percent !== 100 && percent !== levelPercent(receipt.songId, speed))) return refuse("amount");
   const loaded = loadedBundles(load, notes, bundles);
   if ((receipt.loadedBundles ?? bundles) !== loaded || (inClass ? purse : profile).owned < loaded * BUNDLE) return refuse("amount");
   const settled = deliverySettle(loaded, grade, percent, legacy ? 0 : exp.reindeerExp);
@@ -153,6 +155,7 @@ function again({ profile, deliveries }, { args, receipt }) {
   const { runId, bundles, areaId = "", classRound } = args;
   const run = { type: "startRun", runId, kind: receipt.kind, songId: receipt.kind === "delivery" ? receipt.songId : "",
     ...(receipt.kind === "delivery" ? { loadBundles: receipt.loadBundles } : {}),
+    ...(receipt.speed !== undefined ? { speed: receipt.speed } : {}),
     ...(areaId ? { areaId, target: receipt.arrival?.target } : {}), ...(classRound ? { classRound } : {}) };
   const started = plan(run, { profile }, receipt.at);
   if (!started.ok) return null;

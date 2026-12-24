@@ -11,15 +11,21 @@ export const AREA_COUNT = 237;
 export const COHORTS = ["child", "youth", "mature", "middle", "senior"];
 // Formal songs: entry needs the chart's maximum bundles in stock. Practice and sections are free.
 // The limit is the chart's note count (two-hand charts count every chord tone and hold).
-export const SONG_LIMITS = Object.freeze({ silent: 47, carol: 69, wish: 82, jingle: 125, angels: 158, rush: 186 });
+export const SONG_LIMITS = Object.freeze({ silent: 47, saint: 48, carol: 69, noel: 72, joy: 100, wish: 82,
+  jingle: 125, godrest: 92, angels: 158, ode: 142, rush: 186, bells: 189 });
 // Difficulty 1–5 per song. Harder songs multiply what their successful notes deliver.
-export const SONG_LEVELS = Object.freeze({ silent: 1, carol: 2, wish: 3, jingle: 3, angels: 4, rush: 5 });
+export const SONG_LEVELS = Object.freeze({ silent: 1, saint: 1, carol: 2, noel: 2, joy: 2, wish: 3,
+  jingle: 3, godrest: 3, angels: 4, ode: 4, rush: 5, bells: 5 });
 export const LEVEL_PERCENT = Object.freeze([0, 100, 120, 150, 180, 220]);
+// 빠르기: how fast a song is played (percent of its own tempo) → percent on top of the song's difficulty.
+export const SPEED_BONUS = Object.freeze({ 100: 100, 125: 120, 150: 150, 175: 180, 200: 220 });
 export const PROFILE_KEY = "main";
 // Song grade → percent of the delivered bundles added as magic bonus (or lost off the sleigh when negative).
 export const GRADE_BONUS = Object.freeze({ perfect: 30, great: 20, good: 10, okay: 0, bad: -10 });
 
-export const levelPercent = songId => LEVEL_PERCENT[SONG_LEVELS[songId]] ?? 100;
+export const isSpeed = value => Number.isSafeInteger(value) && Object.hasOwn(SPEED_BONUS, value);
+// Difficulty × speed, rounded to a tenth so the ×1.4 on the song card is exactly what settles.
+export const levelPercent = (songId, speed = 100) => Math.floor(((LEVEL_PERCENT[SONG_LEVELS[songId]] ?? 100) * SPEED_BONUS[speed] + 500) / 1000) * 10;
 
 // Signed bundles a song adds to n delivered bundles: n × level% × (100 + grade%) − n.
 // Gains round down and losses round toward zero, so a small run never loses a whole bundle by rounding.
@@ -118,7 +124,7 @@ function bump(profile, change) {
   return { ...profile, ...change, revision: profile.revision + 1 };
 }
 
-function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBundles, classRound = "" }, { profile, run }, now) {
+function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBundles, classRound = "", speed = 100 }, { profile, run }, now) {
   if (typeof runId !== "string" || !runId || !["punch", "delivery"].includes(kind)) return fail(CODES.INVALID_AMOUNT);
   if (classRound && (!isRoundId(classRound) || areaId)) return fail(CODES.INVALID_AMOUNT);
   const maxBundles = kind === "delivery" ? SONG_LIMITS[songId] : 0;
@@ -127,12 +133,14 @@ function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBund
   if (kind === "punch" && loadBundles !== undefined) return fail(CODES.INVALID_AMOUNT);
   const load = kind === "delivery" ? loadBundles ?? maxBundles : 0;
   if (kind === "delivery" && !isValidLoad(maxBundles, load)) return fail(CODES.INVALID_AMOUNT);
+  if (!isSpeed(speed) || (kind === "punch" && speed !== 100)) return fail(CODES.INVALID_AMOUNT);
   // A destination (child cohort) makes the run deliver straight to that area when it settles.
   if (areaId && (kind !== "delivery" || typeof areaId !== "string" || !Number.isSafeInteger(target) || target < 1)) {
     return fail(CODES.INVALID_AMOUNT);
   }
   if (run) {
     if (run.kind !== kind || run.songId !== songId || (run.areaId ?? "") !== areaId || (run.classRound ?? "") !== classRound
+      || (run.speed ?? 100) !== speed
       || (kind === "delivery" && (run.loadBundles ?? run.maxBundles) !== load)) return fail(CODES.RUN_CONFLICT);
     return { ok: true, writes: {}, receipt: { runId, status: run.status, balances: balances(profile), replayed: true } };
   }
@@ -140,7 +148,7 @@ function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBund
     return { ...fail(CODES.INSUFFICIENT_STOCK), need: load * BUNDLE, balances: balances(profile) };
   }
   const record = { runId, kind, songId, maxBundles, status: "active", epoch: profile.epoch, startedAt: now,
-    ...(kind === "delivery" ? { loadBundles: load } : {}), ...(areaId ? { areaId, target } : {}), ...(classRound ? { classRound } : {}) };
+    ...(kind === "delivery" ? { loadBundles: load } : {}), ...(speed !== 100 ? { speed } : {}), ...(areaId ? { areaId, target } : {}), ...(classRound ? { classRound } : {}) };
   return { ok: true, writes: { run: record }, receipt: { runId, status: "active", balances: balances(profile) } };
 }
 
@@ -188,7 +196,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     const loaded = loadedBundles * BUNDLE;
     if ((purse ?? profile).owned < loaded) return { ...fail(CODES.INSUFFICIENT_STOCK), balances: balances(profile) };
     // Difficulty and grade, then the reindeer multiplier: magic gifts added, or a few dropped off the sleigh.
-    levelPct = sentGrade ? levelPercent(run.songId) : 100;
+    levelPct = sentGrade ? levelPercent(run.songId, run.speed) : 100;
     const settled = deliverySettle(loadedBundles, grade, levelPct, exp.reindeerExp);
     bonusBundles = settled.bonusBundles;
     gifts = settled.delivered * BUNDLE;
@@ -217,6 +225,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
   }
   const receipt = { operationId: "finish/" + runId, kind: run.kind, runId, songId: run.songId, bundles, gifts,
     ...(run.kind === "delivery" ? { grade, levelPct, bonusBundles } : {}),
+    ...(run.speed ? { speed: run.speed } : {}),
     ...growth,
     ...(arrival ? { arrival } : {}),
     ...(purse ? { class: { before: purse, after: classPurse(next) } } : {}),
@@ -427,7 +436,8 @@ export function checkBackup(data, { targets } = {}) {
       const notes = SONG_LIMITS[receipt.songId];
       // Receipts before difficulty levels carry no levelPct and were worth 100%.
       const percent = receipt.levelPct ?? 100;
-      if (!notes || bundles > notes || (percent !== 100 && percent !== levelPercent(receipt.songId))) return bad("history");
+      const speed = receipt.speed ?? 100;
+      if (!notes || bundles > notes || !isSpeed(speed) || (percent !== 100 && percent !== levelPercent(receipt.songId, speed))) return bad("history");
       const load = receipt.loadBundles ?? notes;
       if (!isValidLoad(notes, load)) return bad("history");
       const loaded = loadedFromHits(load, notes, bundles);

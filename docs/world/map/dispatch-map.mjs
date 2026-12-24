@@ -1,3 +1,4 @@
+import { readQuality } from '../../web/quality.mjs';
 import { countries } from './data/world-countries.mjs';
 import { detailedCountries } from './data/receiver-country-boundaries.mjs';
 import { disputedAreas, landRings, neutralRings, ordinaryLines, specialLines } from './data/boundary-lines.mjs';
@@ -6,6 +7,8 @@ import { receptionPlan, CATCH_TIME, catchPoint } from './dispatch-receive-plan.m
 import {
   COLORS, TIMING, cap, circle, deliveryShower, dispatchPhase, drawGlow, drawHouse, drawSpark, impactShake, paintDeliveryFlight, planGiftSweep,
 } from './dispatch-map-effects.mjs';
+// 저사양 모드 draws the map at fewer pixels (web/quality.mjs).
+const sharpest = readQuality().mode === 'low' ? 1.25 : 2;
 
 const PI_OVER_180 = Math.PI / 180;
 const WORLD_WIDTH = 5.4133;
@@ -626,7 +629,7 @@ export function createDeliveryMap(canvas, { places, onSelect, onCamera, onDisput
 
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
-    const density = cap(globalThis.devicePixelRatio || 1, 1, 2);
+    const density = cap(globalThis.devicePixelRatio || 1, 1, sharpest);
     if (width < 1 || height < 1) return;
     const oldScale = viewport.width ? fitScale() : fitScale({ width, height });
     viewport = { width, height };
