@@ -185,6 +185,7 @@
     .backup .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .backup button, .backup label.pick { display: grid; place-items: center; min-height: 48px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; text-align: center; }
     .backup label.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .backup label.pick[hidden] { display: none; }
     .backup .danger { background: #a12d45; border-color: #eda4a3; }
     .backup .quiet { margin-top: 10px; width: 100%; background: none; border-color: #ffffff33; font-weight: 400; }
     .backup table { width: 100%; margin: 4px 0 10px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -383,6 +384,7 @@
       <h1>리듬 산타</h1>
       <p>모으고 · 연주하고 · 온 세상에 보내요</p>
     </div>
+    <div class="account-bar" id="account-bar" role="group" aria-label="계정" hidden></div>
     <section class="mission" id="mission" aria-label="다음 할 일">
       <p class="quest" id="wallet-note" aria-live="polite">처음 오면 선물 500만 개를 드려요.</p>
       <div class="progress" id="trip-progress" hidden><span class="row"><span id="trip-name"></span><b id="trip-pct"></b></span><span class="bar"><i id="trip-bar"></i></span></div>
@@ -396,12 +398,13 @@
     </ol>
     <div class="lobby-links"><button class="backup-open" type="button" id="backup-open" hidden>선물 기록 저장·복원</button></div>
   </main>
+  <dialog class="backup account" id="account" aria-labelledby="account-title"></dialog>
   <dialog class="backup" id="backup" aria-labelledby="backup-title">
     <h2 id="backup-title">선물 기록 저장·복원</h2>
     <p>선물 수량과 지도 배달 내역을 파일로 저장해요. 다른 브라우저에서 이 파일로 복원할 수 있어요. 곡과 펀치의 최고기록은 파일에 포함되지 않아요.</p>
     <div class="row">
       <button type="button" id="backup-save">선물 기록 파일로 저장</button>
-      <label class="pick">가져올 파일 고르기<input type="file" id="backup-file" accept=".json,application/json"></label>
+      <label class="pick" id="backup-pick">가져올 파일 고르기<input type="file" id="backup-file" accept=".json,application/json"></label>
     </div>
     <section id="backup-compare" hidden aria-live="polite">
       <table>
@@ -639,6 +642,15 @@
         delete note.dataset.target;
       }
     }
+    // The account line waits for the wallet, so it always describes the wallet on screen.
+    async function showAccount() {
+      const style = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'web/account-panel.css' });
+      document.head.append(style);
+      await Promise.all([walletReady, new Promise(resolve => { style.onload = style.onerror = resolve; })]);
+      const [panel, account] = await Promise.all([import('./web/account-panel.mjs'), import('./web/santa-account.mjs')]);
+      window.santaAccount = account.usingAccount;
+      await panel.mountAccount({ bar: document.getElementById('account-bar'), dialog: document.getElementById('account') });
+    }
     // How far the last destination is, and how much of the world's children have their gifts.
     async function showProgress() {
       const places = await loadPlaces();
@@ -798,7 +810,10 @@
       });
     }
     document.getElementById('backup-open').addEventListener('click', () => {
-      say('');
+      // An account's record is replaced only from the account window, where both records are compared.
+      const account = Boolean(window.santaAccount?.());
+      document.getElementById('backup-pick').hidden = account;
+      say(account ? '계정 기록은 파일로 저장만 할 수 있어요. 파일로 복원하려면 먼저 로그아웃해 주세요.' : '');
       backupDialog.showModal();
     });
     document.getElementById('backup-close').addEventListener('click', () => backupDialog.close());
@@ -1029,6 +1044,7 @@
     } else {
       showWallet();
       startSnow();
+      showAccount().catch(error => console.error(error));
       window.addEventListener('pageshow', event => { if (event.persisted) showWallet(); });
       walletReady.then(wallet => wallet.subscribe(showWallet)).catch(() => {});
     }

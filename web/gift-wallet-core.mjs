@@ -224,7 +224,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
 }
 
 // Move `amount` from ready to an area and update completion and unlocking. The caller checked the limits.
-function arrive(profile, areaId, cohortId, sent, amount, target) {
+export function arrive(profile, areaId, cohortId, sent, amount, target) {
   const completedNow = sent + amount === target;
   const completed = { ...profile.completed, [cohortId]: (profile.completed[cohortId] ?? 0) + (completedNow ? 1 : 0) };
   const unlocking = cohortId === "child" && completedNow && completed.child === AREA_COUNT;

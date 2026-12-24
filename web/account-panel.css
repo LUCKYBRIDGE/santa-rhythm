@@ -1,0 +1,12 @@
+/* 첫 화면의 계정 줄과 계정 창. 색과 모서리는 셸의 변수를, 창 모양은 .backup을 쓴다. */
+.account-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 4px 6px 4px 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--glass); color: var(--ink-soft); font-size: 14px; line-height: 1.3; text-align: left; word-break: keep-all; }
+.account-bar[hidden] { display: none; }
+.account-bar b { display: block; color: var(--ink); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.account-bar [data-status="waiting"], .account-bar [data-status="refused"] { color: var(--warn); }
+.account-bar a, .account-bar button { flex: none; display: grid; place-items: center; min-height: 44px; min-width: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--gold); color: #2a1a08; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.account-bar button.quiet { background: var(--raised); color: var(--ink); }
+.account-bar a:focus-visible, .account-bar button:focus-visible, .account a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.account .choices { display: grid; gap: 8px; }
+.account .main { background: var(--gold); border-color: var(--gold); color: #2a1a08; font-weight: 700; }
+.account a { display: grid; place-items: center; min-height: 48px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); text-decoration: none; }
+.account button:disabled { opacity: .55; cursor: default; }

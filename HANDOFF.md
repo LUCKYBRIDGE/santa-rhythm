@@ -45,6 +45,7 @@ make web-build && make web-serve   # 현재 소스의 공개 게임을 http://12
 | `modes/gift_punch/` | 선물펀치. `DESIGN.md`, `IMPLEMENTATION.md`부터 읽기 | |
 | `modes/shared/` | 두 게임 공용: `feel.gd`(진동 패턴·화면 흔들림), `gift_wallet.gd`(지갑 연결), `fonts.gd`(보조 글꼴 설치) | 값은 [손맛과 화면 지침](planning/game-feel.md)과 함께 고친다 |
 | `web/gift-wallet-core.mjs`, `web/gift-wallet.mjs` | 지갑 규칙(순수 함수)과 IndexedDB 저장·탭 간 알림, 백업(`buildBackup`·`checkBackup`·`exportBackup`·`restore`). Godot는 `window.xmasWallet.request`로 부른다 | 계약 v1. 규칙을 바꾸면 `tests/gift-wallet.test.mjs` |
+| `web/santa-account.mjs`, `web/santa-sync.mjs`, `web/gift-ledger.mjs`, `web/account-panel.*` | 놀스토리 계정으로 지갑 저장(선택 로그인). 규격은 [계정별 저장](planning/world/account.md) | 서버가 꺼져 있으면 첫 화면에 계정 줄이 나오지 않는다 |
 | `planning/game-feel.md` | 손맛·화면 부품·재도전 장치 기준 | |
 | `tools/render_punch.gd`, `tools/render_delivery.gd` | 주요 장면을 PNG로 저장(`SHOT_DIR`) | 화면 확인용 |
 | `tools/punch_balance.gd` | 가상 플레이어 4종으로 펀치 한 판 묶음 수·메달 분포·곡 재고 회복 판 수 측정(`make punch-balance`, `ROUNDS=`) | 결과 표는 `modes/gift_punch/IMPLEMENTATION.md#밸런스-측정` |
@@ -148,7 +149,7 @@ make web-build && make web-serve   # 현재 소스의 공개 게임을 http://12
 2. **화음 곡 실기기 손맛.** ★4·★5에서 화음은 직전 음을 뗀 손으로 바로 누르는 경우가 있다(천사들의 노래 46곳, 썰매 질주 69곳). 휴대폰으로 쳐 보고 너무 빡빡하면 `tools/make_music.py`의 `harmonize`에서 화음 자리를 줄인다.
 3. **펀치 메달 기준 결정.** 압박 단계·무작위 쉼표 적용 후 가상 측정: 처음 하는 사람 평균 55묶음(놓침 43%), 보통 115(19%), 익숙한 사람 194(9%). 메달(동 20 · 은 45 · 금 75)은 보통 이상이면 늘 금메달이라, 실기기 몇 판과 함께 올릴지 사용자에게 확인. 표는 `modes/gift_punch/IMPLEMENTATION.md#밸런스-측정`.
 4. **연령대 해금 화면.** 지갑은 어린이 237곳 완료 시 `unlocked`에 성인 연령대를 넣지만, 지도에는 아직 연령대 고르기 화면이 없다. [world-delivery.md](planning/world-delivery.md#이어서-구현할-순서와-완료-기준) 진행표 순서.
-5. **선택 로그인.** 지갑 스키마 v1과 백업 형식 기준(`contract.md`). 백업·복원은 끝남.
+5. **선택 로그인.** 1단계(로그인·계정별 저장)는 `feat/account-save` 브랜치에서 구현하고 로컬에서 시험했다. 아직 배포하지 않았다. 다음은 학급이 함께 모으기다([계정별 저장](planning/world/account.md)).
 6. **시안 이미지 갱신.** `planning/world/dispatch-preview.png`.
 
 ## 알려진 문제와 남은 확인
@@ -168,7 +169,7 @@ make web-build && make web-serve   # 현재 소스의 공개 게임을 http://12
 - **예전 0% 기록.** 이번 수정 전에 한 음도 못 친 판은 `최고 0.0%`로 남아 있을 수 있다. 추천 강조는 60% 이상만 깬 곡으로 보므로 흐름에는 영향이 없다.
 - **네이티브 지갑은 보너스를 모른다.** 에디터 실행용 로컬 지갑(`gift_wallet.gd`의 `apply_local`)은 판정·난이도 보너스와 목적지 도착을 적용하지 않는다. 규칙의 기준은 웹 지갑이다.
 - **곡 음원 재생성.** `PATH="$PWD/.local/audio-venv/bin:$PATH" .local/audio-venv/bin/python tools/make_music.py silent wish angels rush`처럼 곡 이름을 주면 그 곡만 다시 만든다. 썰매 질주는 징글벨 음원을 같이 쓴다. 음표 수가 바뀌면 두 지갑의 `SONG_LIMITS`도 바꾼다(지갑 테스트가 알려 줌).
-- **지갑은 기기별이다.** 다른 브라우저·기기와 자동 공유되지 않는다. 메인 메뉴의 백업 파일로 옮긴다. 복원하면 그 전에 시작한 판의 결과는 적립되지 않는다(새 세대). 백업 파일은 사용자가 손으로 고칠 수 있으나 보존식·거래 이력이 맞지 않으면 거절된다.
+- **지갑은 기기별이다.** 로그인하지 않으면 다른 브라우저·기기와 자동 공유되지 않는다. 메인 메뉴의 백업 파일로 옮긴다. 복원하면 그 전에 시작한 판의 결과는 적립되지 않는다(새 세대). 백업 파일은 사용자가 손으로 고칠 수 있으나 보존식·거래 이력이 맞지 않으면 거절된다.
 
 ## 작업 방식
 

@@ -6,7 +6,6 @@ export { BACKUP_MAX_BYTES, checkBackup, SONG_LIMITS } from "./gift-wallet-core.m
 
 export const DB_NAME = "santa-gift-wallet";
 const STORES = ["profile", "runs", "operations", "deliveries"];
-const CHANNEL = "santa-gift-wallet";
 
 // In-memory store with the same transaction shape. Used by tests and native tools; never as a silent fallback.
 export function createMemoryStore() {
@@ -51,9 +50,9 @@ function request(req) {
   });
 }
 
-export async function createIndexedDbStore(factory = globalThis.indexedDB) {
+export async function createIndexedDbStore(factory = globalThis.indexedDB, name = DB_NAME) {
   if (!factory) throw Object.assign(new Error("IndexedDB unavailable"), { code: CODES.SAVE_UNAVAILABLE });
-  const open = factory.open(DB_NAME, 1);
+  const open = factory.open(name, 1);
   open.onupgradeneeded = () => {
     const db = open.result;
     for (const name of STORES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
@@ -115,7 +114,7 @@ export async function createIndexedDbStore(factory = globalThis.indexedDB) {
 // Wallet API on top of a store. Results are delivered only after the transaction commits.
 export function createWallet(store, { now = () => Date.now(), channel } = {}) {
   const listeners = new Set();
-  const broadcast = channel === undefined && typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL) : channel;
+  const broadcast = channel === undefined && typeof BroadcastChannel === "function" ? new BroadcastChannel(DB_NAME) : channel;
   if (broadcast) broadcast.onmessage = event => listeners.forEach(listener => listener(event.data));
 
   function keysFor(command) {
@@ -187,10 +186,12 @@ export function createWallet(store, { now = () => Date.now(), channel } = {}) {
   async function exportBackup() {
     await run({ type: "summary" }); // makes sure a profile exists
     const data = await store.snapshot();
-    return buildBackup({ profile: data.profile[0], deliveries: data.deliveries, operations: data.operations, runs: data.runs }, now());
+    return buildBackup({ profile: data.profile.find(row => row.key === PROFILE_KEY), deliveries: data.deliveries, operations: data.operations, runs: data.runs }, now());
   }
 
   return {
+    // Tell every listener and tab that the stored records changed outside a command (account sync).
+    announce: async () => notify({ type: "changed", summary: await run({ type: "summary" }).then(result => result.receipt.balances) }),
     summary: () => run({ type: "summary" }).then(result => result.receipt.balances),
     exportBackup,
     restore,
@@ -222,8 +223,9 @@ export function createWallet(store, { now = () => Date.now(), channel } = {}) {
 
 let shared;
 // Browser entry: one wallet per page, backed by IndexedDB. Rejects with SAVE_UNAVAILABLE when storage is blocked.
+// Someone signed in gets their account's own database (web/santa-account.mjs); everyone else the wallet of this browser.
 export function openWallet() {
-  shared ??= createIndexedDbStore().then(store => createWallet(store)).catch(error => {
+  shared ??= import("./santa-account.mjs").then(module => module.openActiveWallet()).catch(error => {
     shared = undefined;
     throw Object.assign(error, { code: error.code ?? CODES.SAVE_UNAVAILABLE });
   });
