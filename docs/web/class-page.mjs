@@ -1,5 +1,5 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
-import { accountLink, checkSession, classView, closeClass, openClass, playerLabel, resetClass, returnToClass, saveNow, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
+import { accountLink, checkSession, classView, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
 import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
 import { growth } from "./santa-gym-core.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
@@ -46,11 +46,23 @@ export async function mountClass(root, { wallet }) {
     layout.replaceWith(el("section", { className: "class-card class-stop" }, el("p", { role: "status", textContent: text }), ...next));
   };
   const away = (text, href, detail = "") => el("a", { className: "main", href, onclick: returnToClass }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
-  const signIn = () => away("로그인", accountLink(), "끝나면 이 화면으로 돌아와요");
+  // Kakao and Google leave this page, so remember it; whoever finishes in the window is still here.
+  const account = (text, detail) => {
+    const link = away(text, accountLink(), detail);
+    link.onclick = event => { returnToClass(); openAccount(event, () => { takeClassReturn(); location.reload(); }); };
+    return link;
+  };
+  const signIn = (text = "로그인") => account(text, "끝나면 이 화면으로 돌아와요");
 
   let now;
   try { now = await checkSession(); } catch { return stop("지금은 연결할 수 없어요. 잠시 뒤 다시 열어 주세요."); }
-  if (!now.signedIn) return stop("선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
+  if (!now.signedIn) {
+    const as = new URLSearchParams(location.search).get("class");
+    if (as === "teacher" || as === "student") title.textContent = as === "teacher" ? "교사 페이지" : "학생 페이지";
+    if (now.member) return stop("선생님과 학생만 로그인할 수 있어요. 선생님이라면 교사 등록을 해 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", signIn("교사 등록 · 계정 바꾸기"));
+    return stop(as === "teacher" ? "선생님 계정으로 로그인하면 학급 시간을 열고 우리 반 지도와 순위를 볼 수 있어요."
+      : as === "student" ? "선생님이 준 학급 코드로 로그인하면 반 친구들과 선물을 모아 보낼 수 있어요." : "선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
+  }
   if (now.role === "student" && !usingAccount()) return stop("먼저 내 기록을 계정에 저장해 주세요. 첫 화면에서 ‘저장하기’를 누르면 돼요.", away("첫 화면에서 저장하기", "./", "저장하면 이 화면으로 돌아와요"));
   if (now.role === "student") await Promise.race([saveNow(), new Promise(resolve => setTimeout(resolve, 5_000))]);
 
@@ -236,7 +248,6 @@ export async function mountClass(root, { wallet }) {
   }
   if (!view.joined) {
     if (now.role === "teacher") return stop("놀스토리에서 학급과 학생 계정을 만들면 우리 반 모으기를 열 수 있어요.", el("a", { className: "main", href: teacherLink() }, el("b", { textContent: "놀스토리에서 학급 만들기" })));
-    if (now.role === "member") return stop("선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들어 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", away("계정 바꾸기", accountLink()));
     return stop("선생님이 만든 학급의 학생만 함께할 수 있어요.");
   }
   if (now.role === "student") {
@@ -244,6 +255,7 @@ export async function mountClass(root, { wallet }) {
     mine = summary.class;
     header.append(el("p", { className: "class-me" }, face({ santa: growth("santa", summary.santaExp).tier }), el("span", { textContent: playerLabel(now) })));
   }
+  title.prepend(el("small", { textContent: view.teaches ? "교사 페이지" : "학생 페이지" }));
   accept(view, true);
   const late = takeLateRounds();
   if (late) note.textContent = `닫힌 뒤에 끝난 ${late}판은 우리 반 지도에 더하지 못했어요. 산타와 순록은 그만큼 자랐어요.`;
