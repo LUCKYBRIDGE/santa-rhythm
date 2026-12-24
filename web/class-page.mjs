@@ -94,13 +94,13 @@ export async function mountClass(root, { wallet }) {
     const open = timeLeft() > 0;
     time.classList.toggle("is-open", open);
     if (view.teaches) {
-      hint.textContent = open ? "" : "몇 분 동안 열까요?";
+      hint.textContent = open ? "" : view.total.sent || view.total.collected ? "몇 분 동안 열까요? 지난 기록에 이어서 모아요." : "몇 분 동안 열까요?";
       actions.className = "class-actions " + (open ? "two" : "four");
       actions.replaceChildren(...(open ? [button("10분 더 열기", () => change(() => openClass(Math.min(60, 10 + Math.round(timeLeft() / 60_000)))), "main"), button("지금 닫기", () => change(closeClass))]
         : [10, 20, 30, 40].map(minutes => button(minutes + "분", () => change(() => openClass(minutes)), minutes === 20 ? "main" : ""))));
       return;
     }
-    hint.textContent = open ? "" : "선생님이 열면 함께할 수 있어요.";
+    hint.textContent = open ? "" : view.total.sent || view.total.collected ? "선생님이 다시 열면 이어서 할 수 있어요." : "선생님이 열면 함께할 수 있어요.";
     actions.className = "class-actions two";
     if (!open) return actions.replaceChildren();
     const ready = mine.owned >= LEAST_SONG;
@@ -118,16 +118,13 @@ export async function mountClass(root, { wallet }) {
 
   function rankingPanel() {
     const list = sentRanking(view.players);
-    const waiting = view.players.filter(player => !(player.sent > 0));
     const me = list.find(player => player.mine);
+    if (!list.length) return [el("p", { className: "class-hint", textContent: "아직 학생이 없어요." })];
     return [
-      ...(me ? [el("p", { className: "class-mine", textContent: `나는 ${me.rank}위예요` })] : []),
-      list.length ? el("ul", { className: "class-ranking" }, ...list.map(player =>
-        el("li", { className: (player.rank <= 3 ? "top" : "") + (player.mine ? " mine" : "") }, el("b", { textContent: player.rank + "위" }), face(player),
-          el("span", { textContent: player.number + "번" + (player.mine ? " (나)" : "") }), el("span", { className: "sent", textContent: formatGifts(player.sent) + "개" }))))
-        : el("p", { className: "class-hint", textContent: "아직 보낸 선물이 없어요. 처음 보내면 여기에 순위가 나와요." }),
-      ...(waiting.length ? [el("h3", { textContent: "선물을 모으는 중" }), el("ul", { className: "class-waiting" }, ...waiting.map(player =>
-        el("li", { className: player.mine ? "mine" : "" }, face(player), el("span", { textContent: player.mine ? "나" : player.number + "번" }))))] : []),
+      ...(me ? [el("p", { className: "class-mine", textContent: me.rank ? `나는 ${me.rank}위 · ${formatGifts(me.sent)}개 보냈어요` : "아직 보낸 선물이 없어요. 보내면 순위가 나와요." })] : []),
+      el("ul", { className: "class-ranking" }, ...list.map(player =>
+        el("li", { className: [player.rank ? (player.rank <= 3 ? "top" : "") : "none", player.mine ? "mine" : ""].join(" ").trim() }, el("b", { textContent: player.rank ? player.rank + "위" : "–" }), face(player),
+          el("span", { textContent: player.number + "번" + (player.mine ? " (나)" : "") }), el("span", { className: "sent", textContent: formatGifts(player.sent) + "개" })))),
     ];
   }
   // By number only: this panel is on the classroom's big screen.

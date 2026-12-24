@@ -80,8 +80,8 @@ export function studentGroups({ students = [], players }) {
     missing: pick(({ number, ready }) => !ready && !here.has(number)) };
 }
 
-// 선물 보낸 순위: whoever sent something, most first. The same amount is the same rank.
+// 선물 보낸 순위: everyone, most first. The same amount is the same rank; who sent nothing yet follows by number, with rank 0.
 export function sentRanking(players) {
-  const sorted = players.filter(player => player.sent > 0).sort((a, b) => b.sent - a.sent || a.number - b.number);
-  return sorted.map(player => ({ ...player, rank: 1 + sorted.filter(other => other.sent > player.sent).length }));
+  const sorted = players.map(player => ({ ...player, sent: player.sent ?? 0 })).sort((a, b) => b.sent - a.sent || a.number - b.number);
+  return sorted.map(player => ({ ...player, rank: player.sent > 0 ? 1 + sorted.filter(other => other.sent > player.sent).length : 0 }));
 }

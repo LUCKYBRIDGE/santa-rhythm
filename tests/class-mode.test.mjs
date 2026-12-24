@@ -83,8 +83,8 @@ test("the teacher sees every student once: playing now, ready, or not started", 
   assert.deepEqual(studentGroups({ players: [] }), { all: 0, here: [], ready: [], missing: [] });
 });
 
-test("the ranking puts the most sent first, shares ties and leaves out who sent nothing", () => {
+test("the ranking puts the most sent first, shares ties and lists who sent nothing at the end", () => {
   const players = [{ number: 1, sent: 5 }, { number: 2, sent: 9 }, { number: 3, sent: 0 }, { number: 4, sent: 5 }, { number: 5, sent: 1 }];
-  assert.deepEqual(sentRanking(players).map(({ rank, number }) => [rank, number]), [[1, 2], [2, 1], [2, 4], [4, 5]]);
-  assert.deepEqual(sentRanking([{ number: 1 }]), []); // a server that does not send amounts yet
+  assert.deepEqual(sentRanking(players).map(({ rank, number }) => [rank, number]), [[1, 2], [2, 1], [2, 4], [4, 5], [0, 3]]);
+  assert.deepEqual(sentRanking([{ number: 1 }]), [{ number: 1, sent: 0, rank: 0 }]); // a server that does not send amounts yet
 });
