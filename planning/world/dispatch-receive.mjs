@@ -1,4 +1,7 @@
+import { readQuality } from "../../web/quality.mjs";
 import { receivingPose, receptionPlan, CATCH_TIME, RECEIVER_CUTS as cuts, RECEIVER_HANDS as hands } from "./dispatch-receive-plan.mjs";
+// 저사양 모드 draws the map at fewer pixels (web/quality.mjs).
+const sharpest = readQuality().mode === "low" ? 1.25 : 2;
 
 const atlas = new Image();
 atlas.src = new URL("./art/gift-receivers.webp", import.meta.url).href;
@@ -190,7 +193,7 @@ export function createReception(canvas) {
   const render = elapsed => {
     if (!active) return;
     const { width, height } = canvas.getBoundingClientRect();
-    const density = Math.min(devicePixelRatio || 1, 2);
+    const density = Math.min(devicePixelRatio || 1, sharpest);
     const pixelWidth = Math.round(width * density);
     const pixelHeight = Math.round(height * density);
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;

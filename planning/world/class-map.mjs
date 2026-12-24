@@ -1,3 +1,4 @@
+import { readQuality } from '../../web/quality.mjs';
 // 학급 모드 지도 (planning/world/account.md): 한국과 세계 지도 모양이 비커처럼 아래에서 위로 금빛으로 차오르고,
 // 선물을 보낸 학생의 썰매가 지도 위를 날며 선물을 뿌린다. 합계 하나로 두 지도를 채운다.
 import { REGION_FIELDS, regions } from "./data/regions.mjs";
@@ -5,6 +6,8 @@ import { countries } from "./data/world-countries.mjs";
 import { detailedCountries } from "./data/receiver-country-boundaries.mjs";
 import { projectedPaths } from "./dispatch-boundaries.mjs";
 import { cap, drawGlow, drawSpark } from "./dispatch-map-effects.mjs";
+// 저사양 모드 draws the map at fewer pixels (web/quality.mjs).
+const sharpest = readQuality().mode === 'low' ? 1.25 : 2;
 
 export const FLIGHT_MS = 3600;
 const FILL_MS = 2600;
@@ -61,7 +64,7 @@ let parcels;
 
 function fitCanvas(canvas) {
   const { width, height } = canvas.getBoundingClientRect();
-  const density = Math.min(globalThis.devicePixelRatio || 1, 2);
+  const density = Math.min(globalThis.devicePixelRatio || 1, sharpest);
   const size = [Math.round(width * density), Math.round(height * density)];
   if (canvas.width !== size[0] || canvas.height !== size[1]) [canvas.width, canvas.height] = size;
   const ctx = canvas.getContext("2d");

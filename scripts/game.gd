@@ -19,6 +19,7 @@ const Review = preload("res://scripts/round_review.gd")
 const Records = preload("res://scripts/delivery_records.gd")
 const DeliveryRoute = preload("res://scripts/delivery_route.gd")
 const Feel = preload("res://modes/shared/feel.gd")
+const Quality = preload("res://modes/shared/quality.gd")
 const GiftWallet = preload("res://modes/shared/gift_wallet.gd")
 
 const Fonts = preload("res://modes/shared/fonts.gd")
@@ -42,6 +43,10 @@ const RESULT_ART = preload("res://assets/art/santa-delivery-result.webp")
 const SLEIGH_MOTION = preload("res://scripts/sleigh.gdshader")
 const VIEW := Vector2(720.0,1280.0)
 const GAME_TITLE := "리듬 산타"
+# 저사양 모드: the 3D village is drawn at this share of its size, and the sky's mood is a plain tint.
+const LOW_VILLAGE_SCALE := 0.7
+const WARM_SKY := Color(1.22, 1.17, 1.16)
+const COLD_SKY := Color(0.56, 0.63, 0.75)
 const MenuNavigation = preload("res://modes/menu_navigation.gd")
 const Kit = preload("res://modes/shared/ui_kit.gd")
 const Motion = preload("res://modes/shared/motion.gd")
@@ -65,6 +70,9 @@ var state: Run = Run.MENU
 var chart: Chart
 var judge: Judge
 var village: Village
+var world_window: SubViewportContainer
+var space: SubViewport
+var frame_watch := Quality.Watch.new()
 var track: Track
 var score: Score
 var score_visible := false
@@ -90,6 +98,8 @@ var active_section: Dictionary = {}
 var section_offer: Dictionary = {}
 var elapsed := -10.0
 var soundtrack_offset := 0.0
+var backing_from := 0.0
+var backing_started := 0
 var output_latency := 0.0
 var timestamp := -10.0
 var ambient := 0.0
@@ -137,7 +147,13 @@ var web_touch_callback: JavaScriptObject
 var menu: PanelContainer
 var home_songs: Dictionary = {}
 var home_tabs: Array[Button] = []
-var home_hint: Label
+var home_grids: Array[GridContainer] = []
+var page_buttons: Array[Button] = []
+# -1 until a page is picked: the menu then opens on the page with the recommended song.
+var home_page := -1
+# 빠르기: the player's last choice for every song.
+var speed_preference := 100
+var speed_buttons: Array[Button] = []
 var home_practice := false
 var guide: PanelContainer
 var guide_button: Button
@@ -184,6 +200,7 @@ var delivery_tally: Label
 
 func _ready() -> void:
 	Fonts.install()
+	Quality.install()
 	get_window().title = GAME_TITLE
 	var ui_theme := Theme.new()
 	ui_theme.default_font = UI_FONT
@@ -198,21 +215,24 @@ func _ready() -> void:
 	sky.size = VIEW + Vector2(28,36)
 	sky_material = ShaderMaterial.new()
 	sky_material.shader = SKY_MOTION
-	sky.material = sky_material
+	if not Quality.low:
+		sky.material = sky_material
 	add_child(sky)
 
-	var world_window := SubViewportContainer.new()
+	world_window = SubViewportContainer.new()
 	world_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	world_window.stretch = true
 	world_window.stretch_shrink = 1
 	add_child(world_window)
 	world_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var space := SubViewport.new()
+	space = SubViewport.new()
 	space.transparent_bg = true
 	space.own_world_3d = true
 	space.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	space.msaa_3d = Viewport.MSAA_2X
+	space.msaa_3d = Viewport.MSAA_DISABLED if Quality.low else Viewport.MSAA_2X
+	if Quality.low:
+		space.scaling_3d_scale = LOW_VILLAGE_SCALE
 	world_window.add_child(space)
 	village = Village.new()
 	space.add_child(village)
@@ -276,6 +296,8 @@ func _ready() -> void:
 		score_visible = settings.get_value("accessibility", "score", false)
 		reduced_effects = settings.get_value("accessibility", "reduced_effects", false)
 		load_preference = int(settings.get_value("delivery", "load_percent", 200))
+		var saved_speed := int(settings.get_value("delivery", "speed_percent", 100))
+		speed_preference = saved_speed if SPEED_NAMES.has(saved_speed) else 100
 	track.reduced_effects = reduced_effects
 	shake.reduced = reduced_effects
 	Motion.reduced = reduced_effects
@@ -325,7 +347,7 @@ func build_interface() -> void:
 	vibration_button.focus_mode = Control.FOCUS_NONE
 	vibration_button.add_theme_font_size_override("font_size", Fonts.step(23))
 	vibration_button.disabled = not haptics.supported() and OS.has_feature("web")
-	vibration_button.text = "진동 미지원" if vibration_button.disabled else ("진동 켬" if vibration_enabled else "진동 끔")
+	vibration_button.text = "진동 미지원" if vibration_button.disabled else haptics.label()
 	vibration_button.pressed.connect(toggle_vibration)
 	add_child(vibration_button)
 
@@ -555,7 +577,6 @@ func build_home() -> void:
 			note.add_theme_font_override("font", Track.MUSIC_FONT)
 			note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			wordmark.add_child(note)
-	home_hint = label("", 22, GOLD, true)
 	wallet_line = label("", 24, GOLD, true)
 	wallet_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wallet_line.add_theme_stylebox_override("normal", Kit.inset())
@@ -577,16 +598,38 @@ func build_home() -> void:
 		tab.custom_minimum_size.y = 64.0
 		tabs.add_child(tab)
 		home_tabs.append(tab)
-	# Says where the game starts: a song card, not the buttons under the list.
-	home.add_child(home_hint)
-	# Six formal songs in a two-column grid, easiest first, so the whole list fits one screen.
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	home.add_child(grid)
-	for which in HOME_SONGS:
-		add_home_song(grid, which)
+	# How fast every song plays. The cards below show the length, gifts and best result at this speed.
+	var speeds := HBoxContainer.new()
+	speeds.add_theme_constant_override("separation", 10)
+	home.add_child(speeds)
+	var speed_caption := label("빠르기", 24, GOLD)
+	speed_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	speed_caption.size_flags_vertical = Control.SIZE_FILL
+	speeds.add_child(speed_caption)
+	for percent in SPEED_NAMES:
+		var chip := choice_button(SPEED_NAMES[percent], set_speed_preference.bind(percent))
+		chip.custom_minimum_size.y = 64.0
+		chip.add_theme_font_size_override("font_size", Fonts.step(24))
+		speeds.add_child(chip)
+		speed_buttons.append(chip)
+	var pages := HBoxContainer.new()
+	pages.add_theme_constant_override("separation", 12)
+	home.add_child(pages)
+	# Formal songs in two-column pages, easiest first, so the whole list fits one screen.
+	for page in range(PAGE_NAMES.size()):
+		var chip := choice_button(PAGE_NAMES[page], set_home_page.bind(page))
+		chip.custom_minimum_size.y = 64.0
+		chip.add_theme_font_size_override("font_size", Fonts.step(24))
+		pages.add_child(chip)
+		page_buttons.append(chip)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		home.add_child(grid)
+		home_grids.append(grid)
+		for which in HOME_SONGS.slice(page * SONGS_PER_PAGE, (page + 1) * SONGS_PER_PAGE):
+			add_home_song(grid, which)
 	# Secondary actions share one quiet row, so nothing there looks like the way into the game.
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 8)
@@ -624,7 +667,12 @@ func build_home() -> void:
 	guide.hide()
 
 # Formal songs from easiest to hardest. Difficulty and multiplier live in GiftWallet.SONG_LEVELS.
-const HOME_SONGS := ["silent", "carol", "wish", "jingle", "angels", "rush"]
+const HOME_SONGS := ["silent", "saint", "carol", "noel", "joy", "wish", "jingle", "godrest", "angels", "ode", "rush", "bells"]
+# The list shows one page of songs at a time, so six cards still fit one screen.
+const SONGS_PER_PAGE := 6
+const PAGE_NAMES := ["쉬운 곡 ★1~3", "어려운 곡 ★3~5"]
+# 빠르기, as a percent of each song's own tempo. Faster songs deliver more (GiftWallet.SPEED_BONUS).
+const SPEED_NAMES := {100: "보통", 125: "1.25배", 150: "1.5배", 175: "1.75배", 200: "2배"}
 const HANDS_RED := Kit.WARN
 
 static func song_length(seconds: float) -> String:
@@ -649,7 +697,7 @@ func add_home_song(grid: GridContainer, which: String) -> void:
 	name_label.add_theme_color_override("font_outline_color", Kit.OUTLINE)
 	name_label.add_theme_constant_override("outline_size", 6)
 	card.add_child(name_label)
-	var sub := label("%s  %s" % [level_stars(which), GiftWallet.multiplier_text(which)], 20, GOLD)
+	var sub := label("", 20, GOLD)
 	sub.position = Vector2(19, 48)
 	card.add_child(sub)
 	var detail := label("", 19, CREAM)
@@ -677,8 +725,8 @@ func add_home_song(grid: GridContainer, which: String) -> void:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	track_bar.add_child(fill)
-	home_songs[which] = {"card": card, "detail": detail, "best": best, "fill": fill,
-		"duration": song_length(song.duration_seconds), "bars": song.measure_count(), "compact": false}
+	home_songs[which] = {"card": card, "sub": sub, "detail": detail, "best": best, "fill": fill,
+		"seconds": song.duration_seconds, "bars": song.measure_count(), "compact": false}
 
 func open_home_song(which: String) -> void:
 	if home_practice:
@@ -690,23 +738,26 @@ func set_home_practice(practice: bool) -> Button:
 	home_practice = practice
 	home_tabs[0].set_pressed_no_signal(not practice)
 	home_tabs[1].set_pressed_no_signal(practice)
-	home_hint.text = "곡을 고르고 연습할 마디를 골라요." if practice else "곡을 고른 뒤 연주를 시작해요."
+	for i in range(speed_buttons.size()):
+		speed_buttons[i].set_pressed_no_signal(SPEED_NAMES.keys()[i] == speed_preference)
 	destination_button.visible = OS.has_feature("web") and not practice
 	# Featured: the easiest song not yet cleared once; the one red card on the screen.
 	# Cleared means a best of at least "보통이에요" (60%), so a run where nothing landed doesn't skip a song.
-	var cleared := func(song: String) -> bool: return float(records.best_for(song).get("accuracy", 0.0)) >= 60.0
+	var cleared := func(song: String) -> bool: return float(records.best_for(record_key(song)).get("accuracy", 0.0)) >= 60.0
 	var featured: String = HOME_SONGS[HOME_SONGS.size() - 1]
 	for song in HOME_SONGS:
 		if not cleared.call(song):
 			featured = song
 			break
+	show_home_page(home_page if home_page >= 0 else HOME_SONGS.find(featured) / SONGS_PER_PAGE)
 	for song in home_songs:
 		var entry: Dictionary = home_songs[song]
 		if entry["compact"]:
 			continue
 		style_button(entry["card"], song == featured, 18.0)
+		entry["sub"].text = "%s  %s" % [level_stars(song), GiftWallet.multiplier_text(song, speed_preference)]
 		var detail: Label = entry["detail"]
-		var best := records.best_for(song)
+		var best := records.best_for(record_key(song))
 		var accuracy := float(best.get("accuracy", 0.0))
 		var grade := Grades.for_accuracy(accuracy)
 		var accent: Color = Grades.FEEDBACK[grade]["accent"]
@@ -719,7 +770,7 @@ func set_home_practice(practice: bool) -> Button:
 		fill.color = accent
 		fill.anchor_right = clampf(accuracy / 100.0, 0.0, 1.0)
 		fill.offset_right = 0.0
-		detail.text = "%d마디" % entry["bars"] if practice else entry["duration"]
+		detail.text = "%d마디" % entry["bars"] if practice else song_length(entry["seconds"] * 100.0 / speed_preference)
 		detail.add_theme_color_override("font_color", MUTED)
 		var missing := missing_gifts(song)
 		# Short of gifts: that line takes the whole row, so the best result steps aside.
@@ -730,7 +781,43 @@ func set_home_practice(practice: bool) -> Button:
 	# The featured card gently swells so the eye finds where the game starts.
 	for song in home_songs:
 		Motion.breathe(home_songs[song]["card"], song == featured and not practice)
-	return home_songs[featured]["card"]
+	# On the other page the recommended card is out of sight, so the first card there takes the focus.
+	return home_songs[featured]["card"] if home_songs[featured]["card"].is_visible_in_tree() \
+		else home_songs[HOME_SONGS[shown_page() * SONGS_PER_PAGE]]["card"]
+
+func shown_page() -> int:
+	return maxi(0, home_grids.find_custom(func(grid: GridContainer) -> bool: return grid.visible))
+
+func show_home_page(page: int) -> void:
+	for i in range(home_grids.size()):
+		home_grids[i].visible = i == page
+		page_buttons[i].set_pressed_no_signal(i == page)
+
+func set_home_page(page: int) -> void:
+	home_page = page
+	show_home_page(page)
+
+func set_speed_preference(percent: int) -> void:
+	speed_preference = percent
+	home_page = shown_page()  # a new speed changes the recommended song, not the page being read
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS_PATH)
+	settings.set_value("delivery", "speed_percent", percent)
+	settings.save(SETTINGS_PATH)
+	haptics.play("tick")
+	set_home_practice(home_practice)
+
+## The first practice always keeps its own tempo.
+func speed_for(which: String) -> int:
+	return speed_preference if GiftWallet.is_formal(which) else 100
+
+func load_chart(which: String) -> Chart:
+	return Chart.load_song("res://assets/audio/%s.json" % which, speed_for(which) / 100.0)
+
+## Each speed keeps its own best results. A song's own tempo keeps the plain name older records use.
+func record_key(which: String) -> String:
+	var speed := speed_for(which)
+	return which if speed == 100 else "%s@%d" % [which, speed]
 
 func show_guide() -> void:
 	menu.hide()
@@ -747,10 +834,11 @@ func close_guide() -> void:
 
 func load_round(which: String) -> void:
 	round_id = which
-	chart = Chart.load_song("res://assets/audio/%s.json" % which)
+	chart = load_chart(which)
 	if not active_section.is_empty():
 		chart = chart.excerpt(active_section["from"], active_section["until"])
 	melody.sample = load(chart.melody_sample) if not chart.melody_sample.is_empty() else preload("res://assets/audio/jingle-tone.ogg")
+	melody.speed = chart.speed
 	judge = Judge.new(chart)
 	judge.resolved.connect(on_resolved)
 	judge.hold_interrupted.connect(func(note: Chart.Entry): melody.release(note.lane, note.id))
@@ -765,16 +853,19 @@ func load_round(which: String) -> void:
 func show_briefing(which: String) -> void:
 	stop_audio()
 	briefing_song = which
-	var song: Chart = Chart.load_song("res://assets/audio/%s.json" % which)
+	var song := load_chart(which)
 	briefing_title.text = song.title
-	var best := records.best_for(which)
+	var best := records.best_for(record_key(which))
 	# One line under the title: how hard, how many gifts per note, and the best so far.
-	var level := "%s  %s" % [level_stars(which), GiftWallet.multiplier_text(which)] if GiftWallet.is_formal(which) else "첫 배달 연습"
+	var level := "%s  %s" % [level_stars(which), GiftWallet.multiplier_text(which, speed_for(which))] if GiftWallet.is_formal(which) else "첫 배달 연습"
+	if speed_for(which) != 100:
+		level += "  ·  " + str(SPEED_NAMES[speed_for(which)])
 	briefing_record.text = level + "  ·  " + ("첫 도전!" if best.is_empty() else "최고기록 %d%%" % floori(float(best.get("accuracy", 0.0))))
 	Motion.breathe(start_button)
 	briefing_record.show()
 	briefing_view.configure(song)
 	briefing_harmony = song.has_harmony
+	village.prepare(song)
 	update_briefing_cost()
 	map_panel.hide()
 	reveal(briefing_panel)
@@ -805,6 +896,7 @@ func start_round(which: String, section: Dictionary = {}) -> void:
 	visible_mood = 0.0
 	backing_finished = false
 	music.stream = load(chart.song_audio)
+	music.pitch_scale = chart.speed
 	track.clear_effects()
 	queued.clear()
 	cursor = 0
@@ -812,9 +904,10 @@ func start_round(which: String, section: Dictionary = {}) -> void:
 	elapsed = -chart.intro_seconds
 	track.time = elapsed
 	timestamp = elapsed
+	frame_watch.start()
 	last_haptic_beat = -roundi(chart.intro_seconds / chart.beat_seconds) - 1
 	soundtrack_offset = chart.backing_at
-	output_latency = AudioServer.get_output_latency()
+	output_latency = backing_latency()
 	count_from = 0.0
 	title_label.text = chart.title
 	if qa_window != null:
@@ -825,7 +918,7 @@ func start_round(which: String, section: Dictionary = {}) -> void:
 		return
 	show_play()
 	state = Run.PLAYING
-	music.play(0)
+	play_backing(0.0)
 
 func show_route_map() -> void:
 	if state != Run.BRIEFING and state != Run.COMPLETE:
@@ -835,8 +928,8 @@ func show_route_map() -> void:
 
 func open_route_map(which: String, preferred: Dictionary = {}) -> void:
 	map_song = which
-	var song: Chart = Chart.load_song("res://assets/audio/%s.json" % which)
-	route_view.configure(song, records.measure_bests(map_song), preferred)
+	var song := load_chart(which)
+	route_view.configure(song, records.measure_bests(record_key(map_song)), preferred)
 	menu.hide()
 	briefing_panel.hide()
 	intermission.hide()
@@ -1009,7 +1102,7 @@ func start_count_in(at: float) -> void:
 	elapsed = at
 	timestamp = at
 	track.time = at
-	output_latency = AudioServer.get_output_latency()
+	output_latency = backing_latency()
 	count_started = Time.get_ticks_usec()
 	previous_count = 0
 	last_haptic_beat = roundi(at / chart.beat_seconds) - 1
@@ -1026,6 +1119,7 @@ func retry_song() -> void:
 
 func complete_round() -> void:
 	state = Run.COMPLETE
+	frame_watch.report()
 	clear_controls()
 	show_side_pads(false)
 	melody.stop()
@@ -1064,7 +1158,7 @@ func complete_round() -> void:
 	intermission_title.add_theme_color_override("font_color", CREAM)
 	intermission_title.visible = is_excerpt
 	if is_excerpt:
-		var map_report := records.record_measures(round_id, measure_scores)
+		var map_report := records.record_measures(record_key(round_id), measure_scores)
 		var reward := map_reward_line(map_report)
 		intermission_record.text = reward
 		if active_section.has("baseline"):
@@ -1082,7 +1176,8 @@ func complete_round() -> void:
 	result_map_button.visible = is_excerpt
 	vibration_test_button.hide()
 	effects_button.hide()
-	intermission_body.text = "%s  ·  정확도 %d%%" % [chart.title, floori(accuracy)]
+	var played: String = chart.title if speed_for(round_id) == 100 else "%s  ·  %s" % [chart.title, SPEED_NAMES[speed_for(round_id)]]
+	intermission_body.text = "%s  ·  정확도 %d%%" % [played, floori(accuracy)]
 	var counts := grade_counts()
 	for i in range(metric_values.size()):
 		var tile: MetalTile = metric_values[i]
@@ -1148,9 +1243,9 @@ func fit_intermission(top: float) -> void:
 func record_full_round(accuracy: float, measure_scores: Dictionary) -> String:
 	# A run with no note played is not a finished performance: keep "첫 도전!" and the old best.
 	if accuracy <= 0.0:
-		var best: Dictionary = records.best_for(round_id)
+		var best: Dictionary = records.best_for(record_key(round_id))
 		return (record_line(best) + "\n" if not best.is_empty() else "") + "한 음도 못 쳐서 기록은 남기지 않았어요."
-	var report := records.record(round_id, {"accuracy": accuracy, "score": song_progress.score,
+	var report := records.record(record_key(round_id), {"accuracy": accuracy, "score": song_progress.score,
 		"delivered": delivered, "combo": song_progress.best_combo}, measure_scores)
 	if not report["saved"]:
 		return "기기에 기록을 저장하지 못했어요."
@@ -1190,6 +1285,8 @@ func next_goal_line(accuracy: float) -> String:
 	for goal in [[60.0, "보통"], [90.0, "훌륭"], [95.0, "최고"]]:
 		if accuracy < goal[0]:
 			return "다음 목표  %s · 정확도 %d%%" % [goal[1], int(goal[0])]
+	if GiftWallet.is_formal(round_id) and speed_preference < 150:
+		return "최고예요! 더 빠르게도 도전해 봐요"
 	return "최고예요! 더 어려운 곡에도 도전해 봐요"
 
 func update_tally() -> void:
@@ -1212,9 +1309,16 @@ func hint_for_next_round(section: Dictionary = {}) -> String:
 	return "음표의 길이를 잘 맞췄어요."
 
 func _process(delta: float) -> void:
-	if state != Run.PAUSED:
-		ambient += delta
-		update_atmosphere(delta)
+	if state == Run.PAUSED:
+		# Nothing moves behind the pause panel, so the scene is drawn once more and then left alone.
+		if space.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			space.render_target_update_mode = SubViewport.UPDATE_ONCE
+			track.queue_redraw()
+		return
+	if space.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		space.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	ambient += delta
+	update_atmosphere(delta)
 	animate_flight(delta)
 	track.ambient = ambient
 
@@ -1226,7 +1330,7 @@ func _process(delta: float) -> void:
 			var beat := floori(progress/chart.beat_seconds)
 			if beat >= chart.beats_per_measure:
 				backing_finished = false
-				music.play(soundtrack_offset + count_from)
+				play_backing(soundtrack_offset + count_from)
 				state = Run.PLAYING
 			else:
 				var count := chart.beats_per_measure - beat
@@ -1237,6 +1341,7 @@ func _process(delta: float) -> void:
 					previous_count = count
 			village.update_time(elapsed, find_target())
 		Run.PLAYING:
+			frame_watch.add(delta)
 			elapsed = elapsed + delta if backing_finished else reading()
 			if qa_window != null:
 				qa_window.xmasClock = elapsed
@@ -1259,7 +1364,7 @@ func _process(delta: float) -> void:
 				update_tally()
 				var pitch: int = chart.entries[gift["id"]].pitch
 				var pitch_scale := 1.0 if grade == "bad" else pow(2.0, (pitch - 60) / 12.0)
-				play_effect(Grades.FEEDBACK[grade]["sound"], -14.0 if grade == "bad" else -9.5, pitch_scale)
+				play_effect(Grades.FEEDBACK[grade]["sound"], -14.0 if grade == "bad" else -9.5, pitch_scale * chart.speed)
 			var beats := elapsed / chart.beat_seconds
 			show_count(ceili(-beats) if elapsed < -0.04 else 0, beats)
 			if elapsed >= chart.duration_seconds + 0.85 and judge.results.size() == chart.notes.size() \
@@ -1280,15 +1385,19 @@ func show_count(count: int, beat: float) -> void:
 func update_atmosphere(delta: float) -> void:
 	var target := song_progress.village_mood if state in [Run.PLAYING, Run.COUNT_IN, Run.COMPLETE] else 0.0
 	visible_mood = move_toward(visible_mood, target, delta * 0.42)
-	sky_material.set_shader_parameter("mood", visible_mood)
-	sky_material.set_shader_parameter("drift", ambient)
+	if Quality.low:
+		# The aurora and fog run for every pixel of the screen; a plain tint tells the same mood.
+		sky.modulate = Color.WHITE.lerp(WARM_SKY, visible_mood) if visible_mood > 0.0 else Color.WHITE.lerp(COLD_SKY, -visible_mood)
+	else:
+		sky_material.set_shader_parameter("mood", visible_mood)
+		sky_material.set_shader_parameter("drift", ambient)
 	village.update_lighting(visible_mood)
 	track.village_mood = visible_mood
 
 func animate_flight(delta: float) -> void:
 	var coast := 1.0 if state != Run.MENU else 0.72
 	score_layout = move_toward(score_layout, float(score.visible), delta * 5.0)
-	var flight_height := 116.0 if state == Run.MENU else 173.0
+	var flight_height := 34.0 if state == Run.MENU else 173.0
 	var sleigh_size := 1.0 if state == Run.MENU else 1.06
 	var recoil := smoothstep(0.0, 0.16, track.launch_timer)
 	santa.position = Vector2(223.5 + sin(ambient*1.35)*5.5*coast,
@@ -1304,11 +1413,47 @@ func animate_flight(delta: float) -> void:
 	sky.position = Vector2(-14.0 + sin(ambient*0.52)*6.0,-18.0 - sin(ambient*0.85)*5.0) + jolt * 0.5
 	track.departure = santa.get_transform() * Vector2(santa.size.x*0.5, santa.size.y*sleigh_bag)
 
+## Starts the recording at a moment given in played seconds. The recording itself runs `speed` times as long.
+func play_backing(from: float) -> void:
+	backing_from = from
+	music.play(from * chart.speed)
+	backing_started = 0
+	# The browser starts a sample as soon as the engine hands control back, in the microtask right before this one.
+	# Waiting for the next frame would be late: the first look at the track can stall that one for a second.
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.xmasSoundAt = 0; Promise.resolve().then(() => { window.xmasSoundAt = performance.now(); });", true)
+
+## Seconds between the backing leaving the mixer and being heard. On the web the engine's figure also counts its own mix
+## buffer (the closest power of two to 50 ms), which a sample played by the browser never goes through.
+func backing_latency() -> float:
+	var latency := AudioServer.get_output_latency()
+	if not OS.has_feature("web"):
+		return latency
+	var frames := AudioServer.get_mix_rate() * float(ProjectSettings.get_setting_with_override("audio/driver/output_latency")) / 1000.0
+	var above := nearest_po2(ceili(frames))
+	var buffer := above if above - frames <= frames - above / 2.0 else above / 2
+	return maxf(0.0, latency - buffer / AudioServer.get_mix_rate())
+
+## Played seconds of the recording that have left the mixer.
+## On the web the browser plays the recording as a sample, and the engine's position report stays at the start for the
+## first second (its position worklet is held in reset), so it trails the sound by about 1.08 s for the whole song.
+## There the time since the start is the clock.
+func backing_position() -> float:
+	var playback := music.get_stream_playback()
+	if playback == null or playback.get_sample_playback() == null:
+		return music.get_playback_position() / chart.speed + AudioServer.get_time_since_last_mix()
+	if backing_started == 0:
+		var since := float(JavaScriptBridge.eval("window.xmasSoundAt ? performance.now() - window.xmasSoundAt : -1", true))
+		if since < 0.0:
+			return backing_from
+		backing_started = Time.get_ticks_usec() - roundi(since * 1000.0)
+	return backing_from + (Time.get_ticks_usec() - backing_started) / 1000000.0
+
 func reading() -> float:
 	if not music.playing:
 		return elapsed
 	# Heard music time, between audio mixes. Render and judge share this clock.
-	var raw := music.get_playback_position() + AudioServer.get_time_since_last_mix() - output_latency - soundtrack_offset
+	var raw := backing_position() - output_latency - soundtrack_offset
 	timestamp = maxf(timestamp, raw)
 	return timestamp
 
@@ -1338,20 +1483,34 @@ func on_resolved(result: Dictionary) -> void:
 		haptics.play("fever")
 		shake.add(0.55)
 		track.call_out("피버!", Track.GOLD)
+		track.start_wave(Track.GOLD)
 	elif song_progress.combo_tier(song_progress.combo) > previous_tier:
 		haptics.play("combo_tier")
 		shake.add(0.3)
 		track.call_out("%d 콤보!" % song_progress.combo, Track.GOLD)
+		track.start_wave(Track.IVORY)
 	elif previous_combo >= 8 and song_progress.combo == 0:
 		haptics.play("combo_break")
 		shake.add(0.2)
 		track.call_out("콤보 끊김", Track.LILAC)
+	if judge.results.size() == chart.notes.size():
+		celebrate_finish()
 	if grade != "miss":
 		track.show_judgment(result)
 		if grade in ["okay", "good", "great", "perfect"]:
 			haptics.play(grade)
 		if Grades.delivered(grade):
-			play_effect("release", -16.0, pow(2.0, (note.pitch - 71) / 12.0))
+			play_effect("release", -16.0, pow(2.0, (note.pitch - 71) / 12.0) * chart.speed)
+
+## The last note is in: a clean run gets the loudest cheer, any other finished song a smaller one.
+func celebrate_finish() -> void:
+	var clean := judge.results.values().all(func(result): return Grades.keeps_combo(result["grade"]))
+	if not clean and judge.song_accuracy() < 60.0:
+		return
+	track.call_out("모두 성공!" if clean else "끝까지 연주!", Track.GOLD)
+	track.start_wave(Track.GOLD)
+	haptics.play("record" if clean else "reward")
+	shake.add(0.4 if clean else 0.2)
 
 func run_delivery_queue() -> void:
 	for i in range(queued.size() - 1,-1,-1):
@@ -1377,11 +1536,9 @@ func clear_controls() -> void:
 	stop_vibration()
 
 func toggle_vibration() -> void:
-	vibration_enabled = not vibration_enabled
-	haptics.set_enabled(vibration_enabled)
-	if vibration_enabled:
-		haptics.play("reward")
-	vibration_button.text = "진동 켬" if vibration_enabled else "진동 끔"
+	haptics.next_level()
+	vibration_enabled = haptics.enabled
+	vibration_button.text = haptics.label()
 
 func toggle_score() -> void:
 	set_score_mode(not score_visible)
@@ -1397,7 +1554,7 @@ func set_score_mode(use_score: bool) -> void:
 	settings.save(SETTINGS_PATH)
 
 func update_mode_controls() -> void:
-	score_button.text = "떨어지는 음표" if score_visible else "악보로 연주"
+	score_button.text = "음표로 연주" if score_visible else "악보로 연주"
 	mode_buttons[0].set_pressed_no_signal(not score_visible)
 	mode_buttons[1].set_pressed_no_signal(score_visible)
 	mode_hint.text = "편한 쪽 버튼으로 음표 길이만큼 눌러요." if score_visible else "음표가 내려오는 쪽 버튼을 눌러요."
@@ -1407,6 +1564,7 @@ func toggle_effects() -> void:
 	track.reduced_effects = reduced_effects
 	shake.reduced = reduced_effects
 	Motion.reduced = reduced_effects
+	track.queue_redraw()
 	shake.clear()
 	effects_button.text = "효과 줄이기 켬" if reduced_effects else "효과 줄이기"
 	var settings := ConfigFile.new()
@@ -1535,7 +1693,7 @@ func press_pad(pad: int, contact: int) -> void:
 		haptics.play("tap_exact" if exact else "tap")
 	melody.play(note, at, hold["release_at"])
 	if not hold["resumed"]:
-		play_effect("tap", -14.0, pow(2.0, (note.pitch - 64) / 12.0))
+		play_effect("tap", -14.0, pow(2.0, (note.pitch - 64) / 12.0) * chart.speed)
 
 func end_contact(contact: int, canceled := false) -> void:
 	if not pad_contacts.has(contact):
@@ -1710,7 +1868,7 @@ func update_briefing_cost() -> void:
 		start_button.text = "선물펀치에서 모으기"
 	else:
 		# The gift story in three lines: what goes on the sleigh, what each note delivers, where it lands.
-		var percent: int = GiftWallet.SONG_LEVELS.get(briefing_song, [1, 100])[1]
+		var percent := GiftWallet.level_percent(briefing_song, speed_for(briefing_song))
 		var notes: int = GiftWallet.SONG_LIMITS[briefing_song]
 		var carried := current_load(briefing_song)
 		if carried <= 0:
@@ -1737,7 +1895,7 @@ func update_briefing_growth() -> void:
 		if carried <= 0:
 			carried = GiftWallet.SONG_LIMITS[briefing_song]
 		preview = GiftWallet.growth_preview("reindeer", reindeer_exp,
-			GiftWallet.delivery_expectation(briefing_song, carried, reindeer_exp),
+			GiftWallet.delivery_expectation(briefing_song, carried, reindeer_exp, speed_for(briefing_song)),
 			GiftWallet.vigor_left(wallet.summary, "reindeer"))
 	briefing_growth.text = str(preview["text"])
 	briefing_growth.add_theme_color_override("font_color", GOLD if preview["gold"] else MUTED)
@@ -1806,7 +1964,7 @@ func request_start(which: String, section: Dictionary = {}) -> void:
 		return
 	start_round(which)
 	var token := run_token
-	wallet.start_run("delivery", which, on_delivery_run.bind(token), destination, current_load(which))
+	wallet.start_run("delivery", which, on_delivery_run.bind(token), destination, current_load(which), speed_for(which))
 
 func on_delivery_run(result: Dictionary, token: int) -> void:
 	if token != run_token:
@@ -1895,7 +2053,7 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	# A ★5 run graded 별로예요 still gains overall, and must not read as a reward for 별로예요.
 	var causes: PackedStringArray = []
 	if level_pct > 100:
-		causes.append("난이도 ×%d.%d" % [level_pct / 100, level_pct % 100 / 10])
+		causes.append(("난이도·빠르기" if int(result["receipt"].get("speed", 100)) != 100 else "난이도") + " ×%d.%d" % [level_pct / 100, level_pct % 100 / 10])
 	var grade_pct := int(GiftWallet.GRADE_BONUS.get(str(result["receipt"].get("grade", "")), 0))
 	if grade_pct != 0 and not grade_label.is_empty():
 		causes.append("%s %s%d%%" % [grade_label, "+" if grade_pct > 0 else "-", absi(grade_pct)])

@@ -6,6 +6,8 @@ const Village = preload("res://scripts/village.gd")
 const Grades = preload("res://scripts/delivery_grade.gd")
 const Progress = preload("res://scripts/song_progress.gd")
 const BeatMarks = preload("res://scripts/beat_marks.gd")
+const Specks = preload("res://modes/shared/specks.gd")
+const Quality = preload("res://modes/shared/quality.gd")
 
 const HIT := 888.0
 const HORIZON := 344.0
@@ -59,6 +61,9 @@ var score_mode := false
 var reduced_effects := false
 var gifts: Array[Dictionary] = []
 var departing_boxes: Dictionary = {}
+# Entries before this one are over, so a long song costs the same at its end as at its start.
+var first_entry := 0
+var entry_clock := -INF
 var notices: Array[Dictionary] = [{}, {}]
 var hit_timers: Array[float] = [0.0, 0.0]
 var accepted_hits: Array[bool] = [false, false]
@@ -78,12 +83,33 @@ const PRESS_BURST := 0.26
 const RELEASE_BURST := 0.42
 const CALLOUT_TIME := 0.85
 const MAX_BURSTS := 8
+# The grade in big letters where the note just ended, between the line and the pads.
+const VERDICT_TIME := 0.62
+const VERDICT_Y := 972.0
+const WAVE_TIME := 0.55
+const FLINCH_TIME := 0.24
 var bursts: Array[Dictionary] = []
 var pad_push: Array[float] = [0.0, 0.0]
+var wave_left := 0.0
+var wave_tint := GOLD
+var flinch: Array[float] = [0.0, 0.0]
 var callout := ""
 var callout_tint := GOLD
 var callout_left := 0.0
 var launch_power := 1.0
+# The road's notes are gathered first and drawn kind by kind: every box, every outline, every glyph, every word.
+# Going note by note would switch pictures for each one, and every switch is another trip to the graphics chip.
+const CAPTION_SIZES: Array[int] = [26, 40, 62]
+var box_corners := PackedVector2Array()
+var box_colors := PackedColorArray()
+var box_order := PackedInt32Array()
+var outlines: Array[Array] = []
+var gathering := false
+var caption_at := Transform2D.IDENTITY
+var glyph_queue: Array[Array] = []
+var word_queue: Array[Array] = []
+var mark_queue: Array[Array] = []
+static var widths := {}
 var fever_style := StyleBoxFlat.new()
 var rest_style := StyleBoxFlat.new()
 
@@ -91,7 +117,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 638
-	for i in range(72):
+	for i in range(26 if Quality.low else 72):
 		snow.append(Vector4(rng.randf(), rng.randf(), rng.randf_range(0.35, 1.0), rng.randf_range(0.0, TAU)))
 	for i in range(PAD_NAMES.size()):
 		var style := StyleBoxFlat.new()
@@ -118,6 +144,7 @@ func clear_effects() -> void:
 	gifts.clear()
 	count_visible = false
 	departing_boxes.clear()
+	entry_clock = INF
 	notices = [{}, {}]
 	hit_timers.fill(0.0)
 	accepted_hits.fill(false)
@@ -127,6 +154,8 @@ func clear_effects() -> void:
 	bursts.clear()
 	pad_push.fill(0.0)
 	callout_left = 0.0
+	wave_left = 0.0
+	flinch.fill(0.0)
 	launch_power = 1.0
 	result_rank = -1
 
@@ -149,6 +178,11 @@ func call_out(text: String, tint: Color) -> void:
 	callout_tint = tint
 	callout_left = CALLOUT_TIME
 
+## A band of light runs up the road from the hit line: a new combo level, fever, a finished song.
+func start_wave(tint: Color) -> void:
+	wave_tint = tint
+	wave_left = WAVE_TIME
+
 func show_judgment(result: Dictionary) -> void:
 	var lane: int = result.get("pad", result["lane"])
 	if notices[lane].get("id", -1) <= result["id"]:
@@ -159,6 +193,8 @@ func show_judgment(result: Dictionary) -> void:
 			var feedback: Dictionary = Grades.FEEDBACK[result["grade"]]
 			add_burst({"lane": result["lane"], "age": 0.0, "life": RELEASE_BURST, "rank": feedback["rank"],
 				"press": false, "tint": feedback["accent"]})
+		else:
+			flinch[lane] = FLINCH_TIME
 
 func finish_box(note: Chart.Entry, missed := false) -> void:
 	if score_mode or span_bounds(note).x >= size.y:
@@ -180,6 +216,9 @@ func update_effects(delta: float) -> void:
 	launch_timer = maxf(0.0, launch_timer - delta)
 	combo_flash = move_toward(combo_flash, 0.0, delta * 3.3)
 	callout_left = maxf(0.0, callout_left - delta)
+	wave_left = maxf(0.0, wave_left - delta)
+	for pad in range(flinch.size()):
+		flinch[pad] = maxf(0.0, flinch[pad] - delta)
 	for i in range(bursts.size() - 1, -1, -1):
 		bursts[i]["age"] += delta
 		if bursts[i]["age"] >= bursts[i]["life"]:
@@ -226,6 +265,9 @@ func _draw() -> void:
 	if not score_mode and not count_visible:
 		draw_measure()
 	draw_control_hints()
+	if not count_visible:
+		for pad in range(PAD_NAMES.size()):
+			draw_verdict(pad)
 	draw_callout()
 
 func draw_snow() -> void:
@@ -240,20 +282,21 @@ func draw_snow() -> void:
 		var tint := Color(0.89, 0.93, 1.0, 0.13 + depth * 0.38)
 		var where := Vector2(x, y)
 		var edge := absf(point.x - 0.5) > 0.32
-		if not reduced_effects and edge and cold > 0.13:
+		var lively := not reduced_effects and not Quality.low
+		if lively and edge and cold > 0.13:
 			var tail := Vector2(16.0, -8.0) * cold * depth
-			draw_line(where, where + tail, Color("#9fb1cf", cold * depth * 0.46), 1.4, true)
-		elif not reduced_effects and edge and warm > 0.13 and depth > 0.67:
+			Specks.line(self, where, where + tail, Color("#9fb1cf", cold * depth * 0.46), 1.4)
+		elif lively and edge and warm > 0.13 and depth > 0.67:
 			var twinkle := 0.5 + 0.5 * sin(ambient * 2.8 + point.w)
 			draw_sparkle(where, (3.1 + twinkle * 4.1) * warm, Color(GOLD, warm * (0.32 + twinkle * 0.44)))
-		draw_circle(where, 0.55 + 1.8 * depth, tint, true, -1.0, true)
+		Specks.disc(self, where, 0.55 + 1.8 * depth, tint)
 	if reduced_effects:
 		return
-	for i in range(11):
+	for i in range(5 if Quality.low else 11):
 		var age := fposmod(ambient * 0.62 + i * 0.138, 1.0)
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var where := departure + Vector2(side*(18+i*5+27*age), -17+age*61)
-		draw_circle(where, 2.2*(1.0-age)+0.4, Color(1.0,0.77,0.44,(1.0-age)*0.63), true, -1.0, true)
+		Specks.disc(self, where, 2.2*(1.0-age)+0.4, Color(1.0,0.77,0.44,(1.0-age)*0.63))
 	if gameplay and song_progress != null:
 		draw_sleigh_trail()
 
@@ -262,7 +305,9 @@ func draw_sleigh_trail() -> void:
 	var fever := song_progress.fever_active(time)
 	var color := GOLD if tier == 2 or fever else Color("#a8daf6")
 	var extra := 8 if fever else 0
-	for i in range(tier * 6 + extra):
+	@warning_ignore("integer_division")
+	var count := (tier * 6 + extra) / (2 if Quality.low else 1)
+	for i in range(count):
 		var age := fposmod(ambient * 1.19 + i * 0.17, 1.0)
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var point := departure + Vector2(side * (18.0 + age * (64.0 + tier * 11.0)), age * (78.0 + tier * 19.0) - 8.0)
@@ -274,8 +319,8 @@ func draw_combo_hud() -> void:
 	var points := Rect2(21.0, 106.0, 170.0, 74.0)
 	var streak := Rect2(191.0, 106.0, 188.0, 74.0)
 	draw_style_box(combo_style, Rect2(21.0, 106.0, size.x - 42.0, 74.0))
-	draw_line(Vector2(191.0, 119.0), Vector2(191.0, 167.0), Color(LILAC, 0.35), 1.4, true)
-	draw_line(Vector2(379.0, 119.0), Vector2(379.0, 167.0), Color(LILAC, 0.35), 1.4, true)
+	Specks.line(self, Vector2(191.0, 119.0), Vector2(191.0, 167.0), Color(LILAC, 0.35), 1.4)
+	Specks.line(self, Vector2(379.0, 119.0), Vector2(379.0, 167.0), Color(LILAC, 0.35), 1.4)
 	centered(font, points.get_center() + Vector2(0, -12.0), "점수", 19, LILAC)
 	centered(font, points.get_center() + Vector2(0, 25.0), str(song_progress.score), 38, GOLD)
 	var bonus := song_progress.combo_bonus_percent()
@@ -294,9 +339,9 @@ func draw_song_progress() -> void:
 	var start := Vector2(23.0, 186.0)
 	var width := size.x - 46.0
 	var fraction := clampf(time / chart.duration_seconds, 0.0, 1.0)
-	draw_line(start, start + Vector2(width, 0.0), Color(LILAC, 0.29), 4.0, true)
+	Specks.line(self, start, start + Vector2(width, 0.0), Color(LILAC, 0.29), 4.0)
 	if fraction > 0.0:
-		draw_line(start, start + Vector2(width * fraction, 0.0), Color("#c9defb"), 4.0, true)
+		Specks.line(self, start, start + Vector2(width * fraction, 0.0), Color("#c9defb"), 4.0)
 	for part in range(1, 4):
 		var point := start + Vector2(width * part * 0.25, 0.0)
 		draw_line(point - Vector2(0, 2.0), point + Vector2(0, 2.0), Color(NIGHT, 0.82), 1.6)
@@ -322,19 +367,19 @@ func draw_fever_gauge() -> void:
 		amount = "완료"
 	var text_y := frame.position.y + 27.0
 	draw_string(font, Vector2(frame.position.x + 16.0, text_y), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, tint)
-	var amount_width := font.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var amount_width := width_of(font, amount, 22)
 	draw_string(font, Vector2(frame.end.x - 16.0 - amount_width, text_y), amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, IVORY)
 	var bar := Rect2(frame.position.x + 16.0, frame.position.y + 40.0, frame.size.x - 32.0, 11.0)
 	draw_rect(bar, Color("#313958"))
 	var fill := Rect2(bar.position, Vector2(bar.size.x * fraction, bar.size.y))
 	if fill.size.x > 0.0:
 		draw_rect(fill, tint.darkened(0.12))
-		draw_line(fill.position + Vector2(0, 2.0), fill.position + Vector2(fill.size.x, 2.0),
-			Color(tint.lightened(0.46), 0.72), 2.0, true)
+		Specks.line(self, fill.position + Vector2(0, 2.0), fill.position + Vector2(fill.size.x, 2.0),
+			Color(tint.lightened(0.46), 0.72), 2.0)
 	var count := Progress.FEVER_BEATS if fever else 5
 	for segment in range(1, count):
 		var x := bar.position.x + bar.size.x * segment / count
-		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0.08, 0.12, 0.21, 0.58), 2.0, true)
+		Specks.line(self, Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0.08, 0.12, 0.21, 0.58), 2.0)
 
 func draw_track() -> void:
 	var distant := project_y(LOOK_AHEAD)
@@ -349,14 +394,17 @@ func draw_track() -> void:
 		var top_edge := Vector2(middle + side * side_top, distant)
 		var bottom_edge := Vector2(middle + side * side_bottom, HIT)
 		var edge: Color = LANE_ACCENTS[0] if side < 0.0 else LANE_ACCENTS[1]
-		draw_line(top_edge, bottom_edge, Color(edge, 0.16), 12.0, true)
-		draw_line(top_edge, bottom_edge, Color(edge, 0.54), 2.6, true)
-	draw_line(Vector2(middle, distant), Vector2(middle, HIT), Color(IVORY, 0.48), 2.2, true)
+		Specks.line(self, top_edge, bottom_edge, Color(edge, 0.16), 12.0)
+		Specks.line(self, top_edge, bottom_edge, Color(edge, 0.54), 2.6)
+	if not reduced_effects:
+		draw_road_light(distant, middle)
+	Specks.line(self, Vector2(middle, distant), Vector2(middle, HIT), Color(IVORY, 0.48), 2.2)
 	for box in departing_boxes.values():
 		draw_departing_box(box)
 	var approaching: Array[Chart.Entry] = []
 	var at_line: Array[Chart.Entry] = []
-	for note in chart.entries:
+	for index in range(first_open_entry(), chart.entries.size()):
+		var note := chart.entries[index]
 		if note.start > time + LOOK_AHEAD * chart.beat_seconds:
 			break
 		if judge.results.has(note.id):
@@ -370,6 +418,7 @@ func draw_track() -> void:
 		draw_span(note, false)
 	for note in at_line:
 		draw_span(note, true)
+	flush_spans()
 
 	var current_beat := time / chart.beat_seconds
 	var first_tick := maxi(0, ceili(current_beat * 2.0))
@@ -381,27 +430,30 @@ func draw_track() -> void:
 		if tick % 2 == 0:
 			var bar_line := tick % (chart.beats_per_measure * 2) == 0
 			if bar_line:
-				draw_line(Vector2(middle-span,y), Vector2(middle+span,y), Color(NIGHT, alpha * 1.9), 6.0, true)
-			draw_line(Vector2(middle-span,y), Vector2(middle+span,y),
-				Color(GOLD, 0.36 + alpha * 1.02) if bar_line else tint, 3.1 if bar_line else 1.5, true)
+				Specks.line(self, Vector2(middle-span,y), Vector2(middle+span,y), Color(NIGHT, alpha * 1.9), 6.0)
+			Specks.line(self, Vector2(middle-span,y), Vector2(middle+span,y),
+				Color(GOLD, 0.36 + alpha * 1.02) if bar_line else tint, 3.1 if bar_line else 1.5)
 		elif y < HIT - 2.0:
 			draw_dashes(y, middle-span, middle+span, tint)
+	gathering = true
 	for note in approaching:
 		draw_caption(note, false)
 	for note in at_line:
 		draw_caption(note, true)
+	gathering = false
+	flush_captions()
 
 	var beat_distance := absf(current_beat - roundf(current_beat))
 	var pulse := clampf(1.0 - beat_distance * 5.0, 0.0, 1.0)
-	draw_line(Vector2(middle-side_bottom,HIT+4.0), Vector2(middle+side_bottom,HIT+4.0), Color(NIGHT, 0.68), 12.0, true)
-	draw_line(Vector2(middle-side_bottom,HIT), Vector2(middle+side_bottom,HIT),
-		Color(1.0,0.62,0.25,0.30+pulse*0.19), 16.0, true)
-	draw_line(Vector2(middle-side_bottom,HIT), Vector2(middle+side_bottom,HIT), GOLD.lerp(IVORY,pulse), 5.0, true)
+	Specks.line(self, Vector2(middle-side_bottom,HIT+4.0), Vector2(middle+side_bottom,HIT+4.0), Color(NIGHT, 0.68), 12.0)
+	Specks.line(self, Vector2(middle-side_bottom,HIT), Vector2(middle+side_bottom,HIT),
+		Color(1.0,0.62,0.25,0.30+pulse*0.19), 16.0)
+	Specks.line(self, Vector2(middle-side_bottom,HIT), Vector2(middle+side_bottom,HIT), GOLD.lerp(IVORY,pulse), 5.0)
 	for lane in range(2):
 		var x := middle + (-side_bottom if lane == 0 else 0.0)
 		var strike := hit_timers[lane] / 0.21 if accepted_hits[lane] else 0.0
 		if strike > 0.0:
-			draw_line(Vector2(x,HIT+4.0), Vector2(x+side_bottom,HIT+4.0), Color(LANE_ACCENTS[lane], strike), 8.0, true)
+			Specks.line(self, Vector2(x,HIT+4.0), Vector2(x+side_bottom,HIT+4.0), Color(LANE_ACCENTS[lane], strike), 8.0)
 		if release_timers[lane] > 0.0:
 			var bloom := 1.0 - release_timers[lane] / 0.24
 			var center := Vector2(x + side_bottom * 0.5, HIT + 10)
@@ -412,6 +464,63 @@ func draw_track() -> void:
 				draw_hold_sparks(lane)
 		for burst in bursts:
 			draw_line_burst(burst)
+
+## Fever turns the road's edges to gold with lights running down them on the beat; a wave sweeps up it.
+func draw_road_light(distant: float, middle: float) -> void:
+	if song_progress != null and song_progress.fever_active(time):
+		var beat := 1.0 - fposmod(time / chart.beat_seconds, 1.0)
+		for side in [-1.0, 1.0]:
+			Specks.line(self, Vector2(middle + side * outer_at(distant), distant), Vector2(middle + side * outer_at(HIT), HIT),
+				Color(GOLD, 0.38 + 0.42 * beat * beat), 7.0)
+			for i in range(4 if Quality.low else 8):
+				var y := project_y(fposmod(i * LOOK_AHEAD / (4.0 if Quality.low else 8.0) - time / chart.beat_seconds, LOOK_AHEAD))
+				var near := clampf((y - distant) / (HIT - distant), 0.0, 1.0)
+				draw_sparkle(Vector2(middle + side * outer_at(y), y), 5.0 + near * 11.0, Color(IVORY.lerp(GOLD, 0.35), 0.35 + near * 0.6))
+	if wave_left > 0.0:
+		var t := 1.0 - wave_left / WAVE_TIME
+		var y := lerpf(HIT, distant, 1.0 - pow(1.0 - t, 2.0))
+		var span := outer_at(y)
+		var fade := 1.0 - t * t
+		for i in range(3):
+			var trail := y + i * 15.0 * (1.0 - t)
+			if trail <= HIT:
+				Specks.line(self, Vector2(middle - span, trail), Vector2(middle + span, trail),
+					Color(wave_tint, fade * (0.85 - i * 0.26)), lerpf(15.0, 4.0, t) * (1.0 - i * 0.2))
+
+func draw_verdict(pad: int) -> void:
+	var notice: Dictionary = notices[pad]
+	if notice.is_empty():
+		return
+	var age := time - float(notice["start"])
+	if age < 0.0 or age >= VERDICT_TIME:
+		return
+	var feedback: Dictionary = Grades.FEEDBACK[notice["grade"]]
+	var rank := maxi(0, int(feedback["rank"]))
+	var fade := clampf((VERDICT_TIME - age) / 0.20, 0.0, 1.0)
+	var pop := 1.0 if reduced_effects else 1.0 + (0.22 + rank * 0.08) * pow(maxf(0.0, 1.0 - age / 0.13), 2.0)
+	var rise := 0.0 if reduced_effects else 18.0 * (1.0 - pow(1.0 - age / VERDICT_TIME, 3.0))
+	var where := Vector2(lane_center(pad), VERDICT_Y - rise)
+	var px := 38 + rank * 3
+	var word: String = feedback["label"]
+	var width := width_of(font, word, px)
+	draw_set_transform(where, 0.0, Vector2.ONE * pop)
+	draw_string_outline(font, Vector2(-width * 0.5, 0.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 12, Color(NIGHT, fade * 0.92))
+	draw_string(font, Vector2(-width * 0.5, 0.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(feedback["accent"], fade))
+	draw_set_transform(Vector2.ZERO)
+	if rank >= 4 and not reduced_effects:
+		for side in [-1.0, 1.0]:
+			draw_sparkle(where + Vector2(side * (width * 0.5 + 24.0), -14.0), (12.0 + 8.0 * sin(age * 14.0)) * fade, Color(IVORY, fade))
+
+## Going back in the song (practice, replaying a bar after a pause) starts the search over.
+func first_open_entry() -> int:
+	if time < entry_clock:
+		first_entry = 0
+	entry_clock = time
+	var over := time - chart.beat_seconds
+	while first_entry < chart.entries.size() and chart.entries[first_entry].finish < over \
+			and (chart.entries[first_entry].lane < 0 or judge.results.has(chart.entries[first_entry].id)):
+		first_entry += 1
+	return first_entry
 
 func lane_center(lane: int) -> float:
 	return size.x * 0.5 + outer_at(HIT) * (-0.5 if lane == 0 else 0.5)
@@ -424,7 +533,8 @@ func draw_hold_sparks(lane: int) -> void:
 	var center := lane_center(lane)
 	var half := outer_at(HIT) * 0.46
 	var edge := maxf(HIT, span_bounds(note).y)
-	for i in range(12):
+	var sparks := 6 if Quality.low else 12
+	for i in range(sparks):
 		var turn := ambient * 2.4 + i * 0.137
 		var age := fposmod(turn, 1.0)
 		var seat := sin(floorf(turn) * 12.9898 + i * 78.233)
@@ -457,6 +567,8 @@ func draw_line_burst(burst: Dictionary) -> void:
 			draw_arc(Vector2.ZERO, ring * 0.66, 0.0, TAU, 28, Color(IVORY, fade * fade), 3.5, true)
 		draw_set_transform(Vector2.ZERO)
 	var count := 6 + rank * 2 if burst["press"] else 4 + rank * 3
+	if Quality.low:
+		count = ceili(count * 0.5)
 	# A press sprays below the line; a release bursts up from it. Better timing throws more and farther.
 	var way := 1.0 if burst["press"] else -1.0
 	for i in range(count):
@@ -472,7 +584,7 @@ func draw_callout() -> void:
 	var fade := clampf(callout_left / 0.25, 0.0, 1.0)
 	var pop := 1.0 if reduced_effects else 1.0 + 0.45 * maxf(0.0, 1.0 - age / 0.14)
 	draw_set_transform(Vector2(size.x * 0.5, 246.0), 0.0, Vector2.ONE * pop)
-	var width := font.get_string_size(callout, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	var width := width_of(font, callout, 44)
 	draw_string_outline(font, Vector2(-width * 0.5, 0.0), callout, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, 12, Color(NIGHT, fade))
 	centered(font, Vector2.ZERO, callout, 44, Color(callout_tint, fade))
 	draw_set_transform(Vector2.ZERO)
@@ -485,13 +597,13 @@ func draw_house_beacon() -> void:
 	if chimney.y < HIT + 12.0 or chimney.y > PAD_TOP - 36.0:
 		return
 	var glow := 0.5 + sin(ambient * 7.0) * 0.5
-	draw_circle(chimney, 10.0 + glow * 4.0, Color(GOLD, 0.16), true, -1.0, true)
+	Specks.disc(self, chimney, 10.0 + glow * 4.0, Color(GOLD, 0.16))
 	draw_arc(chimney, 10.0 + glow * 2.0, 0.0, TAU, 18, Color(GOLD, 0.55), 2.0, true)
 
 func draw_count_pulse() -> void:
 	var center := Vector2(size.x * 0.5, SCORE_COUNT_CENTER if score_mode else COUNT_CENTER)
 	var pulse := 1.0 - smoothstep(0.0, 0.50, count_phase)
-	draw_circle(center, 67.0 + pulse * 7.0, Color("#212344e8"), true, -1.0, true)
+	Specks.disc(self, center, 67.0 + pulse * 7.0, Color("#212344e8"))
 	draw_arc(center, 66.0, 0.0, TAU, 48, Color(GOLD, 0.25), 3.0, true)
 	draw_arc(center, 66.0, -PI * 0.5, -PI * 0.5 + maxf(0.01, count_phase) * TAU, 40,
 		Color(GOLD, 0.96), 4.0, true)
@@ -512,7 +624,7 @@ func draw_measure() -> void:
 		var point := Vector2(box.position.x + 108.0 + i * 33.0, center.y)
 		var active := floori(beat) - first == i
 		if active:
-			draw_circle(point, 12.0 + pulse * 4.0, Color(GOLD, 0.19 + pulse * 0.50), true, -1.0, true)
+			Specks.disc(self, point, 12.0 + pulse * 4.0, Color(GOLD, 0.19 + pulse * 0.50))
 		centered(font, point + Vector2(0.0, 6.0), str(i + 1), 18, IVORY if active else LILAC.darkened(0.21))
 
 func is_retained(note: Chart.Entry) -> bool:
@@ -557,13 +669,69 @@ func draw_span(note: Chart.Entry, emphasized: bool) -> void:
 	fill.a = (0.97 if emphasized else 0.91) * visibility
 	outline.a = visibility
 	var points := box_points(note, bounds)
-	draw_colored_polygon(points, fill)
-	draw_line(points[0], points[3], outline, 3.4 if emphasized else 1.9, true)
-	draw_line(points[1], points[2], outline, 3.4 if emphasized else 1.9, true)
+	var first := box_corners.size()
+	box_corners.append_array(points)
+	for i in range(4):
+		box_colors.append(fill)
+	box_order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+	outlines.append([points[0], points[3], outline, 3.4 if emphasized else 1.9])
+	outlines.append([points[1], points[2], outline, 3.4 if emphasized else 1.9])
 	if holding or waiting or (note.tick + note.ticks) % 2 == 0:
-		draw_line(points[0], points[1], Color(outline, 0.80 * visibility), 2.2 if holding or waiting else 1.4, true)
+		outlines.append([points[0], points[1], Color(outline, 0.80 * visibility), 2.2 if holding or waiting else 1.4])
 	if emphasized or note.tick % 2 == 0:
-		draw_line(points[3], points[2], outline, 3.6 if emphasized else 2.2, true)
+		outlines.append([points[3], points[2], outline, 3.6 if emphasized else 2.2])
+
+func flush_spans() -> void:
+	if not box_order.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), box_order, box_corners, box_colors)
+	for edge in outlines:
+		Specks.line(self, edge[0], edge[1], edge[2], edge[3])
+	box_corners.clear()
+	box_colors.clear()
+	box_order.clear()
+	outlines.clear()
+
+func flush_captions() -> void:
+	for item in glyph_queue:
+		draw_set_transform_matrix(item[0])
+		draw_string(MUSIC_FONT, item[1], item[2], HORIZONTAL_ALIGNMENT_LEFT, -1, item[3], item[4])
+	for item in word_queue:
+		draw_set_transform_matrix(item[0])
+		draw_string(font, item[1], item[2], HORIZONTAL_ALIGNMENT_LEFT, -1, item[3], item[4])
+	for item in mark_queue:
+		draw_set_transform_matrix(item[0])
+		(item[1] as Callable).call()
+	draw_set_transform(Vector2.ZERO)
+	glyph_queue.clear()
+	word_queue.clear()
+	mark_queue.clear()
+
+func put_glyph(where: Vector2, symbol: String, px: int, ink: Color) -> void:
+	if gathering:
+		glyph_queue.append([caption_at, where, symbol, px, ink])
+	else:
+		draw_string(MUSIC_FONT, where, symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
+
+func put_word(where: Vector2, word: String, px: int, ink: Color) -> void:
+	if gathering:
+		word_queue.append([caption_at, where, word, px, ink])
+	else:
+		draw_string(font, where, word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
+
+func put_mark(mark: Callable) -> void:
+	if gathering:
+		mark_queue.append([caption_at, mark])
+	else:
+		mark.call()
+
+## Text widths never change for the same words and size, so each is measured once.
+static func width_of(face: Font, words: String, px: int) -> float:
+	var key := [face, words, px]
+	if not widths.has(key):
+		if widths.size() > 600:
+			widths.clear()
+		widths[key] = face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return widths[key]
 
 func held_progress(note: Chart.Entry) -> float:
 	var holding := judge.is_holding(note)
@@ -588,24 +756,35 @@ func draw_caption(note: Chart.Entry, emphasized: bool) -> void:
 	var width := lane_width * (2.0 if note.lane < 0 else 1.0) - 17.0
 	var limit := 62 if emphasized else roundi(lerpf(22.0, 52.0, depth))
 	var stacked := height >= 92.0
-	var text_size := mini(limit, floori(minf(height * (0.52 if stacked else 0.64), width * 0.235)))
-	if text_size < 16:
+	var text_size := minf(limit, minf(height * (0.52 if stacked else 0.64), width * 0.235))
+	if text_size < 16.0:
 		return
+	# Letters are kept at three sizes and scaled between them: a note coming closer would otherwise need new letters
+	# painted at every size on its way.
+	var painted: int = CAPTION_SIZES[-1]
+	for candidate in CAPTION_SIZES:
+		if text_size <= candidate:
+			painted = candidate
+			break
+	var shrink := text_size / painted
 	var progress := held_progress(note) if judge.is_holding(note) or judge.can_resume(note, time) else 1.0
 	if stacked:
 		var beat_width := minf(text_size * 0.46, 26.0)
-		draw_note_caption(note, Vector2(center, bounds.x + height * 0.36), text_size, NOTE_INK, width)
-		BeatMarks.draw(self, Vector2(center, bounds.x + height * 0.76), note.ticks, NOTE_INK, beat_width, progress, note.lane < 0)
+		caption_at = Transform2D(0.0, Vector2.ONE * shrink, 0.0, Vector2(center, bounds.x + height * 0.36))
+		draw_note_caption(note, Vector2.ZERO, painted, NOTE_INK, width / shrink)
+		caption_at = Transform2D(0.0, Vector2(center, bounds.x + height * 0.76))
+		put_mark(BeatMarks.draw.bind(self, Vector2.ZERO, note.ticks, NOTE_INK, beat_width, progress, note.lane < 0))
 	else:
-		draw_note_caption(note, Vector2(center, y), text_size, NOTE_INK, width,
-			minf(text_size * 0.42, 23.0), progress)
+		caption_at = Transform2D(0.0, Vector2.ONE * shrink, 0.0, Vector2(center, y))
+		draw_note_caption(note, Vector2.ZERO, painted, NOTE_INK, width / shrink,
+			minf(text_size * 0.42, 23.0) / shrink, progress)
 
 func draw_note_caption(note: Chart.Entry, where: Vector2, text_size: int, ink: Color,
 		max_width := INF, beat_width := 0.0, progress := 1.0) -> void:
 	var rest := note.lane < 0
 	var symbol := String.chr(note_symbol(note.ticks, rest))
 	var glyph_size := roundi(text_size * (1.55 if note.ticks == 8 else 1.20))
-	var glyph_width := MUSIC_FONT.get_string_size(symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size).x
+	var glyph_width := width_of(MUSIC_FONT, symbol, glyph_size)
 	var dotted := note.ticks in [3, 6]
 	var gap := text_size * (0.37 if dotted else 0.20)
 	var y_shift := 0.51
@@ -619,8 +798,8 @@ func draw_note_caption(note: Chart.Entry, where: Vector2, text_size: int, ink: C
 	var half := note.ticks % 2 == 1
 	var suffix := "박자 쉼" if rest else "박자"
 	var suffix_size := maxi(15, roundi(text_size * 0.77))
-	var digits := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
-	var tail_width := font.get_string_size(suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, suffix_size).x
+	var digits := width_of(font, number, text_size)
+	var tail_width := width_of(font, suffix, suffix_size)
 	var fraction_width := text_size * 0.69 if half else 0.0
 	var width := glyph_width + gap + digits + fraction_width + tail_width
 	if width > max_width:
@@ -629,30 +808,30 @@ func draw_note_caption(note: Chart.Entry, where: Vector2, text_size: int, ink: C
 	var marks_gap := text_size * 0.35
 	var with_marks := beat_width > 0.0 and width + marks_width + marks_gap <= max_width
 	var x := where.x - (width + (marks_width + marks_gap if with_marks else 0.0)) * 0.5
-	draw_string(MUSIC_FONT, Vector2(x, where.y + glyph_size * y_shift), symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size, ink)
+	put_glyph(Vector2(x, where.y + glyph_size * y_shift), symbol, glyph_size, ink)
 	if dotted:
 		# A note's dot sits beside its head, just above the head's middle (the head is the glyph's
 		# bottom 0.27 em); a rest's dot stays at the rest's middle.
 		var dot_y := where.y + text_size * 0.05 if rest else where.y + glyph_size * (y_shift - NOTE_DOT_RISE)
-		draw_circle(Vector2(x + glyph_width + gap * 0.26, dot_y), maxf(1.4, text_size*0.061), ink, true, -1, true)
+		put_mark(Specks.disc.bind(self, Vector2(x + glyph_width + gap * 0.26, dot_y), maxf(1.4, text_size*0.061), ink))
 	x += glyph_width + gap
 	var baseline := where.y + text_size * 0.36
 	if not number.is_empty():
-		draw_string(font, Vector2(x,baseline), number, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, ink)
+		put_word(Vector2(x,baseline), number, text_size, ink)
 	x += digits
 	if half:
 		draw_fraction(x, where.y, text_size, ink)
 		x += fraction_width
-	draw_string(font, Vector2(x,baseline), suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, suffix_size, ink)
+	put_word(Vector2(x,baseline), suffix, suffix_size, ink)
 	if with_marks:
 		var marks_x := x + tail_width + marks_gap + marks_width * 0.5
-		BeatMarks.draw(self, Vector2(marks_x, where.y), note.ticks, ink, beat_width, progress, rest)
+		put_mark(BeatMarks.draw.bind(self, Vector2(marks_x, where.y), note.ticks, ink, beat_width, progress, rest))
 
 func draw_fraction(x: float, y: float, size_px: int, ink: Color) -> void:
 	var small := maxi(7, roundi(size_px*0.60))
-	draw_string(font,Vector2(x,y-2.0),"1",HORIZONTAL_ALIGNMENT_LEFT,-1,small,ink)
-	draw_line(Vector2(x-1.0,y+1.0),Vector2(x+size_px*0.50,y+1.0),ink,1.0,true)
-	draw_string(font,Vector2(x,y+small*0.93),"2",HORIZONTAL_ALIGNMENT_LEFT,-1,small,ink)
+	put_word(Vector2(x,y-2.0), "1", small, ink)
+	put_mark(Specks.bar.bind(self, Vector2(x-1.0,y+1.0), Vector2(x+size_px*0.50,y+1.0), ink, 1.0))
+	put_word(Vector2(x,y+small*0.93), "2", small, ink)
 
 static func note_name(ticks: int, rest: bool) -> String:
 	return NOTE_NAMES.get(ticks, "") + ("쉼표" if rest else "음표")
@@ -762,6 +941,9 @@ func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 	plate.size.y -= sink
 	if not reduced_effects:
 		plate = plate.grow_individual(-pad_push[pad] * 3.0, 0.0, -pad_push[pad] * 3.0, 0.0)
+	# A note that got away: the pad shakes its head.
+	if flinch[pad] > 0.0 and not reduced_effects:
+		plate.position.x += sin(flinch[pad] * 78.0) * 7.0 * flinch[pad] / FLINCH_TIME
 	draw_style_box(style, plate)
 	if active:
 		var shine := Rect2(plate.position + Vector2(19, 9), Vector2(plate.size.x - 38, 4))
@@ -781,8 +963,8 @@ func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 			var fraction := clampf(inverse_lerp(hold["lifted_at"], hold["resume_by"], time), 0.0, 1.0)
 			var width := (plate.size.x - 46.0) * (1.0 - fraction)
 			var center := Vector2(x, plate.end.y - 13.0)
-			draw_line(center - Vector2(width * 0.5, 0.0), center + Vector2(width * 0.5, 0.0), RECOVERY_INK, 4.0, true)
-		elif has_notice and not holding:
+			Specks.line(self, center - Vector2(width * 0.5, 0.0), center + Vector2(width * 0.5, 0.0), RECOVERY_INK, 4.0)
+		elif has_notice and not holding and not str(notice["hint"]).is_empty():
 			draw_judgment(rect, notice, true)
 		else:
 			centered(font, Vector2(x, plate.end.y - 10.0), note_name(note.ticks, false), 17, Color(IVORY, 0.86))
@@ -814,12 +996,9 @@ func draw_judgment(rect: Rect2, notice: Dictionary, compact := false) -> void:
 	var font_size := 18 if compact else 34 + maxi(rank, 0) + roundi(pop * (2.0 + maxi(rank, 0)))
 	var baseline := Vector2(rect.get_center().x, rect.position.y + (163.0 if compact else 106.0))
 	tint.a = fade
-	var caption: String = feedback["label"]
 	var hint: String = notice["hint"]
-	if compact and not hint.is_empty():
-		caption += " · " + hint
-	elif rank >= 0:
-		caption += " %.1f%%" % notice["accuracy"]
+	# The grade itself pops up by the line (draw_verdict); the pad adds how close it was and what to change.
+	var caption: String = hint if compact else "정확도 %.1f%%" % notice["accuracy"] if rank >= 0 else feedback["label"]
 	centered(font, baseline + Vector2(1.0, 2.0), caption, font_size, Color(0.08, 0.06, 0.16, 0.77 * fade))
 	centered(font, baseline, caption, font_size, tint)
 	if not compact and not hint.is_empty():
@@ -861,7 +1040,7 @@ func draw_falling_gift(gift: Dictionary, target: Vector2, fraction: float, feedb
 				6.0 * (1.0 - launch), Color(accent, 1.0 - launch))
 	if rank > 0 and fraction > 0.53:
 		draw_arc(target, 8.0 + rank * 1.8, 0.0, TAU, 18, Color(accent, 0.28 + rank * 0.055), 2.5, true)
-	for i in range(2 if reduced_effects else 7, 0, -1):
+	for i in range(2 if reduced_effects else 4 if Quality.low else 7, 0, -1):
 		var past := fraction - i * 0.034
 		if past < 0.0:
 			continue
@@ -870,7 +1049,7 @@ func draw_falling_gift(gift: Dictionary, target: Vector2, fraction: float, feedb
 		if spark.y > HIT or spark.y < HORIZON:
 			draw_sparkle(spark, (5.2 - i * 0.43) * (1.35 if fever else 1.0), Color(accent, opacity))
 		else:
-			draw_circle(spark, 2.9 - i * 0.21, Color(accent, opacity * 0.52), true, -1, true)
+			Specks.disc(self, spark, 2.9 - i * 0.21, Color(accent, opacity * 0.52))
 	var pos := gift_position(origin, target, drift, fraction)
 	var width := gift_width(fraction, rank, fever)
 	var tilt := sin(fraction * TAU) * (0.93 - rank * 0.11)
@@ -888,7 +1067,7 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 	var accent: Color = feedback["accent"]
 	var fever: bool = gift["fever"]
 	if fever:
-		draw_circle(target, 13.0 + age * 44.0, Color(1.0, 0.83, 0.32, fade * fade * 0.32), true, -1, true)
+		Specks.disc(self, target, 13.0 + age * 44.0, Color(1.0, 0.83, 0.32, fade * fade * 0.32))
 	if rank == 0:
 		var bounce := sin(clampf(age / 0.18, 0.0, 1.0) * PI) * 12.0
 		draw_gift(target + Vector2(0.0, -bounce), 30.0, 0.65, feedback["wrap"], accent, fade)
@@ -903,7 +1082,7 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 		var window_glow := village.window_point(gift["id"], size)
 		var light := fade * smoothstep(0.015, 0.12, age)
 		for i in range(3):
-			draw_circle(window_glow, 21.0 + i * (12.0 + rank), Color(accent, light * (0.105 - i * 0.019)), true, -1, true)
+			Specks.disc(self, window_glow, 21.0 + i * (12.0 + rank), Color(accent, light * (0.105 - i * 0.019)))
 		if rank >= 2 and age < 0.17:
 			draw_sparkle(target - Vector2(0.0, 3.0), (14.0 + rank * 3.0) * (1.0 - age / 0.17),
 				Color(IVORY, fade * 0.90))
@@ -915,8 +1094,8 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 		if rank >= 3 and target.y > HIT + 30.0 and not reduced_effects:
 			var offset := Vector2(-1.0 if gift["lane"] == 0 else 1.0, -0.28) * 41.0
 			draw_firework(target + offset, age, float(feedback["settle"]), accent, 49.0 + rank * 7.0,
-				9 + rank + (4 if fever else 0))
-	for i in range(2 if reduced_effects else 4 + rank * 2):
+				(5 if Quality.low else 9) + rank + (4 if fever else 0))
+	for i in range(2 if reduced_effects else 3 + rank if Quality.low else 4 + rank * 2):
 		var angle := i * 2.399
 		var distance := 5.0 + age * (38.0 + rank * 10.0)
 		var bit := target + Vector2(cos(angle) * distance, sin(angle) * distance * 0.56 - age * 23.0)
@@ -924,7 +1103,7 @@ func draw_landing(gift: Dictionary, target: Vector2, age: float, feedback: Dicti
 		if rank >= 3 and i % 3 == 0:
 			draw_sparkle(bit, (3.5 + rank) * fade, tint)
 		else:
-			draw_circle(bit, 1.3 + fade * 2.0, tint, true, -1, true)
+			Specks.disc(self, bit, 1.3 + fade * 2.0, tint)
 
 func draw_firework(where: Vector2, age: float, duration: float, tint: Color, reach: float, count: int) -> void:
 	if age < 0.0 or age >= duration:
@@ -938,7 +1117,7 @@ func draw_firework(where: Vector2, age: float, duration: float, tint: Color, rea
 		var tip := where + ray * expansion + Vector2(0.0, t * t * reach * 0.32)
 		if gameplay and time >= 0.0 and tip.y < HIT + 10.0:
 			continue
-		draw_line(tip - ray * (0.11 * fade), tip, Color(tint, fade * 0.76), 1.3, true)
+		Specks.line(self, tip - ray * (0.11 * fade), tip, Color(tint, fade * 0.76), 1.3)
 		draw_sparkle(tip, (3.2 if i % 3 == 0 else 2.0) * sqrt(fade), Color(tint.lightened(0.26), fade))
 
 func draw_result_fireworks() -> void:
@@ -955,13 +1134,7 @@ func draw_result_fireworks() -> void:
 func draw_sparkle(where: Vector2, radius: float, tint: Color) -> void:
 	if radius < 0.9 or tint.a < 0.025:
 		return
-	var short := radius * 0.26
-	draw_colored_polygon(PackedVector2Array([
-		where + Vector2(0, -radius), where + Vector2(short, -short),
-		where + Vector2(radius, 0), where + Vector2(short, short),
-		where + Vector2(0, radius), where + Vector2(-short, short),
-		where + Vector2(-radius, 0), where + Vector2(-short, -short),
-	]), tint)
+	Specks.star(self, where, radius, tint)
 
 func gift_position(origin: Vector2, target: Vector2, drift: float, fraction: float) -> Vector2:
 	return Vector2(lerpf(origin.x, target.x, smoothstep(0.0, 1.0, fraction)) + sin(fraction * PI) * drift,
@@ -1022,9 +1195,9 @@ func draw_dashes(y: float, from: float, to: float, tint: Color) -> void:
 	var x := from
 	var gap := maxf(6.0,(to-from)/45.0)
 	while x < to:
-		draw_line(Vector2(x,y),Vector2(minf(x+gap,to),y),tint,1.3,true)
+		Specks.line(self, Vector2(x,y),Vector2(minf(x+gap,to),y),tint,1.3)
 		x += gap * 1.75
 
 func centered(face: Font, where: Vector2, value: String, size_px: int, tint: Color) -> void:
-	var width := face.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x
+	var width := width_of(face, value, size_px)
 	draw_string(face,where-Vector2(width*0.5,0),value,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,tint)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Specks = preload("res://modes/shared/specks.gd")
 const MUSIC = preload("res://assets/fonts/music.ttf")
 const NAMES := ["4분음표", "2분음표", "점2분음표", "온음표"]
 const REST_NAMES := ["4분쉼표", "2분쉼표", "점2분쉼표", "온쉼표"]
@@ -22,7 +23,7 @@ static func draw_glyph(canvas: CanvasItem, center: Vector2, count: int, height: 
 	var y := center.y + (height * 0.16 if count == 4 else height * 0.36)
 	canvas.draw_string(MUSIC, Vector2(x, y), symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 	if count == 3:
-		canvas.draw_circle(Vector2(x + width + 4.0, y - height * 0.12), height * 0.066, ink, true, -1.0, true)
+		Specks.disc(canvas, Vector2(x + width + 4.0, y - height * 0.12), height * 0.066, ink)
 
 # Half and whole rests sit on (half) or hang from (whole) a short staff line so the two shapes read apart.
 # Sized like the notes beside them; the dotted half's dot sits close to its block, and the group is centered.
@@ -47,4 +48,4 @@ static func draw_rest(canvas: CanvasItem, center: Vector2, count: int, height: i
 	canvas.draw_line(Vector2(x - line_half, line_y), Vector2(x + line_half, line_y), ink, maxf(2.0, h * 0.07), true)
 	canvas.draw_rect(Rect2(Vector2(x - block.x * 0.5, top), block), ink)
 	if count == 3:
-		canvas.draw_circle(Vector2(x + block.x * 0.5 + dot_gap + dot_r, top + block.y * 0.5), dot_r, ink, true, -1.0, true)
+		Specks.disc(canvas, Vector2(x + block.x * 0.5 + dot_gap + dot_r, top + block.y * 0.5), dot_r, ink)

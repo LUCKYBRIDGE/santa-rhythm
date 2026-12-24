@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createMemoryStore, createWallet, shortGifts } from "../web/gift-wallet.mjs";
-import { AREA_COUNT, BUNDLE, checkBackup, conserved, gradeBonus, levelPercent, plan, newProfile, songBonus, SONG_LEVELS, SONG_LIMITS, START_GIFTS } from "../web/gift-wallet-core.mjs";
+import { AREA_COUNT, BUNDLE, checkBackup, conserved, gradeBonus, levelPercent, plan, newProfile, songBonus, SONG_LEVELS, SONG_LIMITS, SPEED_BONUS, START_GIFTS } from "../web/gift-wallet-core.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("../planning/world/examples.json", import.meta.url)));
 const wallet = () => createWallet(createMemoryStore(), { channel: null });
@@ -284,7 +284,7 @@ test("the song grade adds magic gifts or drops some off the sleigh, and every gi
 });
 
 test("harder songs multiply what they deliver, enough that a shaky hard run beats a clean easy one", () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(level => Object.keys(SONG_LEVELS).find(song => SONG_LEVELS[song] === level)).map(levelPercent),
+  assert.deepEqual([1, 2, 3, 4, 5].map(level => Object.keys(SONG_LEVELS).find(song => SONG_LEVELS[song] === level)).map(song => levelPercent(song)),
     [100, 120, 150, 180, 220]);
   assert.equal(songBonus(100, "okay", 220), 120);
   assert.equal(songBonus(100, "bad", 220), 98, "even a poor run on the hardest song keeps a bonus");
@@ -303,6 +303,26 @@ test("song limits match the charts and the Godot wallet table", () => {
     assert.match(godot, new RegExp(`"${song}": ${limit}\\b`), `Godot SONG_LIMITS ${song}`);
     assert.match(godot, new RegExp(`"${song}": \\[${SONG_LEVELS[song]}, ${levelPercent(song)}\\]`), `Godot SONG_LEVELS ${song}`);
   }
+  assert.ok(godot.includes(`SPEED_BONUS := {${Object.entries(SPEED_BONUS).map(([speed, bonus]) => `${speed}: ${bonus}`).join(", ")}}`), "Godot SPEED_BONUS");
+});
+
+test("a faster song delivers more, keeps its speed on the receipt and survives a backup", async () => {
+  assert.deepEqual(["silent", "carol", "wish", "angels", "rush"].map(song => [100, 125, 150, 175, 200].map(speed => levelPercent(song, speed))),
+    [[100, 120, 150, 180, 220], [120, 140, 180, 220, 260], [150, 180, 230, 270, 330], [180, 220, 270, 320, 400], [220, 260, 330, 400, 480]]);
+  const w = wallet();
+  const run = await w.startRun({ kind: "delivery", songId: "carol", speed: 150 });
+  assert.equal((await w.startRun({ runId: run.receipt.runId, kind: "delivery", songId: "carol" })).code, "RUN_CONFLICT");
+  const { receipt } = await w.finishRun(run.receipt.runId, 50, "", "okay");
+  assert.deepEqual([receipt.speed, receipt.levelPct, receipt.gifts], [150, 180, 90 * BUNDLE]);
+  const plain = await w.startRun({ kind: "delivery", songId: "carol" });
+  assert.equal("speed" in (await w.finishRun(plain.receipt.runId, 10, "", "okay")).receipt, false);
+  const backup = await w.exportBackup();
+  assert.equal(checkBackup(backup).ok, true);
+  const forged = structuredClone(backup);
+  delete forged.operations.find(op => op.receipt.speed).receipt.speed;
+  assert.equal(checkBackup(forged).reason, "history");
+  for (const speed of [0, 110, "150", 225, null]) assert.equal((await w.startRun({ kind: "delivery", songId: "carol", speed })).code, "INVALID_AMOUNT");
+  assert.equal((await w.startRun({ kind: "punch", speed: 150 })).code, "INVALID_AMOUNT");
 });
 
 test("map replay reads the settled song without changing the wallet, including zero arrivals", async () => {

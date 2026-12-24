@@ -16,6 +16,13 @@ func run() -> void:
 	game.wallet = preload("res://modes/shared/gift_wallet.gd").new("user://render-wallet-d.cfg")
 	root.add_child(game)
 	await snap("delivery-home")
+	var speed: int = game.speed_preference
+	game.set_speed_preference(150)
+	game.set_home_page(1)
+	await snap("delivery-home-fast")
+	game.show_briefing("bells")
+	await snap("delivery-briefing-fast")
+	game.set_speed_preference(speed)
 	game.show_briefing("jingle")
 	await snap("delivery-briefing")
 	game.show_briefing("rush")
@@ -49,6 +56,20 @@ func run() -> void:
 	game.track.update_effects(0.12)
 	game.track.queue_redraw()
 	await snap("delivery-release")
+	# Fever, the wave up the road and a miss on the other pad.
+	game.song_progress.start_fever(note.id, note.finish)
+	game.track.start_wave(game.Track.GOLD)
+	game.track.call_out("피버!", game.Track.GOLD)
+	game.track.flinch[1] = 0.2
+	game.track.update_effects(0.12)
+	game.track.queue_redraw()
+	await snap("delivery-fever")
+	game.set_score_mode(true)
+	game.score.time = game.elapsed
+	game.track.queue_redraw()
+	game.score.queue_redraw()
+	await snap("delivery-score")
+	game.set_score_mode(false)
 	game.set_process(true)
 	for i in range(3):
 		await process_frame

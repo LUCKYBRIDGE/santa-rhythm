@@ -37,6 +37,7 @@ CAROL_CHORDS = [0, 0, 5, 0, 0, 0, 5, 0, 5, 0, 7, 7, 0, 0, 5, 7, 0]
 # The traditional melody of J. Pierpont's Jingle Bells, arranged in C.
 JINGLE_VOICE = "jingle-tone"
 CAROL_VOICE = "carol-tone"
+BELL_VOICE = "bell-tone"
 JINGLE_VERSE = [
     [(2, 55), (2, 64), (2, 62), (2, 60)],
     [(6, 55), (1, 55), (1, 55)],
@@ -122,6 +123,85 @@ ANGELS = ANGELS_VERSE + ANGELS_GLORIA + [[(6, 60), (2, REST)]] + ANGELS_VERSE + 
 ANGELS_VERSE_CHORDS = [0, 0, 7, 0] * 2
 ANGELS_GLORIA_CHORDS = [0, (2, 3), (9, 3), 7, 5]
 ANGELS_CHORDS = ANGELS_VERSE_CHORDS + ANGELS_GLORIA_CHORDS + [0] + ANGELS_VERSE_CHORDS + ANGELS_GLORIA_CHORDS + [0]
+
+
+def quarters(text):
+    """Bars of four quarter notes, written as pitches: '64 71 71 69 / 67 66 64 62'."""
+    return [[(2, int(pitch)) for pitch in bar.split()] for bar in text.split("/")]
+
+
+# American traditional 'Jolly Old Saint Nicholas' (19th century), in C.
+SAINT_LINE = quarters("64 64 64 64") + [[(2, 62), (2, 62), (4, 62)]] + quarters("60 60 60 60")
+SAINT_ANSWER = quarters("57 57 57 57") + [[(2, 55), (2, 55), (4, 60)]] + quarters("62 60 62 64")
+SAINT = SAINT_LINE + [[(8, 64)]] + SAINT_ANSWER + [[(4, 62), (4, REST)]] \
+    + SAINT_LINE + [[(8, 64)]] + SAINT_ANSWER + [[(8, 60)]]
+SAINT_CHORDS = [0, 7, (9, 3), (4, 3), 5, 0, 7, 7, 0, 7, (9, 3), (4, 3), 5, 0, 7, 0]
+
+# Traditional English 'The First Nowell', in C, three beats a bar.
+NOEL_RISE = [(3, 60), (1, 62), (1, 64), (1, 65)]
+NOEL_FALL = [[(2, 72), (2, 71), (2, 69)], [(2, 67), (2, 69), (2, 71)], [(2, 72), (2, 67), (2, 65)]]
+NOEL_VERSE = [NOEL_RISE, [(4, 67), (1, 69), (1, 71)], [(2, 72), (2, 71), (2, 69)], [(4, 67), (1, 69), (1, 71)]] + NOEL_FALL
+NOEL_REFRAIN = [NOEL_RISE, [(4, 67), (1, 72), (1, 71)], [(4, 69), (2, 69)], [(6, 67)]] + NOEL_FALL
+NOEL_PICKUP = [(4, 64), (1, 64), (1, 62)]
+NOEL = [[(4, REST), (1, 64), (1, 62)]] + NOEL_VERSE + [NOEL_PICKUP] + NOEL_VERSE + [NOEL_PICKUP] + NOEL_REFRAIN + [[(6, 64)]]
+NOEL_CHORDS = [0] + [0, 0, 5, 0, 5, 7, 0, 0] * 3
+
+# Lowell Mason's 'Joy to the World' (1839), in C. The refrain comes back once.
+JOY_VERSE = [
+    [(4, 72), (3, 71), (1, 69)], [(6, 67), (2, 65)], [(4, 64), (4, 62)], [(6, 60), (2, 67)],
+    [(6, 69), (2, 69)], [(6, 71), (2, 71)], [(6, 72), (2, 72)],
+]
+JOY_REFRAIN = [
+    [(2, 72), (2, 71), (2, 69), (2, 67)], [(3, 67), (1, 65), (2, 64), (2, 72)],
+    [(2, 72), (2, 71), (2, 69), (2, 67)], [(3, 67), (1, 65), (2, 64), (2, 64)],
+    [(2, 64), (2, 64), (2, 64), (1, 64), (1, 65)], [(6, 67), (1, 65), (1, 64)],
+    [(2, 62), (2, 62), (2, 62), (1, 62), (1, 64)], [(6, 65), (1, 64), (1, 62)],
+    [(2, 60), (4, 72), (2, 69)], [(3, 67), (1, 65), (2, 64), (2, 65)], [(4, 64), (4, 62)],
+]
+JOY = JOY_VERSE + JOY_REFRAIN + [[(4, 60), (2, REST), (2, 72)]] + JOY_REFRAIN + [[(8, 60)]]
+JOY_REFRAIN_CHORDS = [0, 0, 0, 0, 0, 0, 7, 7, 0, 0, 0]
+JOY_CHORDS = [0, 0, 0, 0, 5, 7, 0] + JOY_REFRAIN_CHORDS + [0] + JOY_REFRAIN_CHORDS + [0]
+
+# Traditional English 'God Rest Ye Merry, Gentlemen', in E minor. The tidings of joy come back once.
+GODREST_LINE = quarters("64 71 71 69 / 67 66 64 62 / 64 66 67 69")
+GODREST_TIDINGS = [
+    [(4, 71), (2, 72), (2, 71)], *quarters("71 69 67 66"), [(4, 64), (1, 67), (1, 66), (2, 64)],
+    [(4, 69), (2, 67), (2, 69)], *quarters("71 72 74 76 / 71 69 67 66"),
+]
+GODREST = [[(6, REST), (2, 64)]] + GODREST_LINE + [[(6, 71), (2, 64)]] + GODREST_LINE + [[(6, 71), (2, 71)]] \
+    + quarters("72 69 71 72 / 74 76 71 69 / 67 64 66 67") + [[(4, 69), (2, 67), (2, 69)]] \
+    + GODREST_TIDINGS + [[(4, 64), (2, 67), (2, 69)]] + GODREST_TIDINGS + [[(8, 64)]]
+E_MINOR, A_MINOR, B_MAJOR, D_MAJOR = (4, 3), (9, 3), (11, 4), (2, 4)
+GODREST_TIDINGS_CHORDS = [7, B_MAJOR, E_MINOR, D_MAJOR, 7, B_MAJOR]
+GODREST_CHORDS = [E_MINOR] + [E_MINOR, E_MINOR, 0, B_MAJOR] * 2 + [A_MINOR, 7, E_MINOR, D_MAJOR] \
+    + GODREST_TIDINGS_CHORDS + [E_MINOR] + GODREST_TIDINGS_CHORDS + [E_MINOR]
+
+# The 'Ode to Joy' theme from Beethoven's Ninth Symphony (1824), in C.
+ODE_LINE = quarters("64 64 65 67 / 67 65 64 62 / 60 60 62 64")
+ODE_CLOSE = [(3, 62), (1, 60), (4, 60)]
+ODE_SECOND = quarters("62 62 64 60") + [
+    [(2, 62), (1, 64), (1, 65), (2, 64), (2, 60)], [(2, 62), (1, 64), (1, 65), (2, 64), (2, 62)],
+    [(2, 60), (2, 62), (4, 55)],
+] + ODE_LINE
+ODE = ODE_LINE + [[(3, 64), (1, 62), (4, 62)]] + ODE_LINE + [ODE_CLOSE] \
+    + ODE_SECOND + [[(3, 62), (1, 60), (2, 60), (2, REST)]] + ODE_SECOND + [ODE_CLOSE]
+ODE_CHORDS = [0, 7, 0, 7, 0, 7, 0, 7] + [7, 7, 7, 7, 0, 7, 0, 7] * 2
+
+# Mykola Leontovych's 'Shchedryk' (1916), known as Carol of the Bells, in A minor. The famous four-note bell
+# figure is his; the middle section is shortened and arranged for this game.
+BELL = [[(2, 72), (1, 71), (1, 72), (2, 69)]] * 4
+BELL_HIGH = [[(2, 76), (1, 74), (1, 76), (2, 72)]] * 4
+BELL_MIDDLE = [
+    [(2, 69), (1, 69), (1, 69), (1, 67), (1, 65)], [(2, 64), (1, 64), (1, 64), (1, 62), (1, 60)],
+    [(2, 62), (1, 62), (1, 62), (1, 64), (1, 62)], [(4, 57), (2, REST)],
+]
+BELL_RUN = [[(1, 64), (1, 66), (1, 68), (1, 69), (1, 71), (1, 72)], [(2, 71), (4, 69)]]
+BELLS = BELL + BELL_HIGH + BELL_MIDDLE * 2 + BELL_RUN * 2 + BELL + BELL_HIGH + BELL_MIDDLE + BELL_RUN + BELL + [[(6, 69)]]
+BELL_CHORDS = [A_MINOR, 0, 5, A_MINOR]
+BELL_MIDDLE_CHORDS = [5, 0, (2, 3), A_MINOR]
+BELL_RUN_CHORDS = [(4, 4), A_MINOR]
+BELLS_CHORDS = BELL_CHORDS * 2 + BELL_MIDDLE_CHORDS * 2 + BELL_RUN_CHORDS * 2 + BELL_CHORDS * 2 \
+    + BELL_MIDDLE_CHORDS + BELL_RUN_CHORDS + BELL_CHORDS + [A_MINOR]
 
 
 def chord_of(chord):
@@ -237,7 +317,34 @@ def place_clap(out, onset, sample, level):
     out[start:end] += sample[:end-start] * level
 
 
-def write_audio(name, audio):
+def accompany(audio, style, start, beat, beats, root, third, clap):
+    """One bar of backing. Every style keeps a clap on each beat, so the pulse to play along with stays clear."""
+    for j in range(beats):
+        onset = start + j * beat
+        place_clap(audio, onset, clap, .20 if j == 0 else .11 if style in ("musicbox", "waltz") else .15)
+        if style == "musicbox":  # light broken chords, almost no bass
+            if j % 2 == 0:
+                synth(audio, onset, beat * 1.8, 48 + root, .13, "bass", -.2)
+            for half, step in enumerate([0, 7] if j % 2 == 0 else [12, 7]):
+                synth(audio, onset + half * beat * .5, beat * .8, 60 + root + step, .075, "bell", .4 - half * .8)
+        elif style == "waltz":  # bass, chord, chord
+            if j == 0:
+                synth(audio, onset, beat * 1.9, 36 + root, .21, "bass", -.2)
+            else:
+                for step in (third, 7):
+                    synth(audio, onset, beat * .7, 60 + root + step, .062, "bell", .35)
+        elif style == "march":  # bass on the beat, a short chord after it
+            synth(audio, onset, beat * .5, (43 if j % 2 else 36) + root, .21, "bass", -.2)
+            for step in (0, third, 7):
+                synth(audio, onset + beat * .5, beat * .35, 60 + root + step, .05, "bell", .3)
+        elif style == "drive":  # running bass and sleigh bells between the beats
+            for half in range(2):
+                synth(audio, onset + half * beat * .5, beat * .42, 36 + root + 12 * half, .17, "bass", -.2)
+            synth(audio, onset + beat * .5, .12, 84, .046, "jingle", .3 if j % 2 else -.3)
+            synth(audio, onset, beat * .8, 60 + root + [0, 7, third, 7][j % 4], .07, "bell", .4)
+
+
+def write_audio(name, audio, quality=5):
     with tempfile.TemporaryDirectory() as directory:
         wav = Path(directory) / "original.wav"
         with wave.open(str(wav), "wb") as handle:
@@ -246,11 +353,11 @@ def write_audio(name, audio):
             handle.setframerate(RATE)
             handle.writeframes((np.clip(audio, -.98, .98) * 32767).astype("<i2").tobytes())
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis",
-                        "-q:a", "5", str(OUT / f"{name}.ogg")], check=True)
+                        "-q:a", str(quality), str(OUT / f"{name}.ogg")], check=True)
 
-def build(name, title, bpm, measures, chords, *, melody_sample, beats=4, hands=None, audio_of=None):
+def build(name, title, bpm, measures, chords, *, melody_sample, beats=4, hands=None, audio_of=None, style=None):
     """Write the backing recording and chart. `hands` = (spans, extra) for a two-hand chart;
-    `audio_of` reuses another song's recording instead of rendering one."""
+    `audio_of` reuses another song's recording instead of rendering one; `style` picks a backing from accompany()."""
     assert all(sum(length for length, _ in m) == beats * 2 for m in measures)
     assert len(measures) == len(chords)
     beat = 60.0 / bpm
@@ -264,6 +371,9 @@ def build(name, title, bpm, measures, chords, *, melody_sample, beats=4, hands=N
         for bar, chord in enumerate(chords):
             root, third = chord_of(chord)
             start = (intro + bar*beats) * beat
+            if style is not None:
+                accompany(audio, style, start, beat, beats, root, third, clap)
+                continue
             sleigh_level = .054 if bar >= len(JINGLE_OPENING) + len(JINGLE_VERSE) else .036
             for j in range(beats):
                 onset = start + j*beat
@@ -277,7 +387,7 @@ def build(name, title, bpm, measures, chords, *, melody_sample, beats=4, hands=N
         # A quiet stereo tail, kept out of the attack.
         delay = round(.105 * RATE)
         audio[delay:, :] += audio[:-delay, ::-1] * .10
-        write_audio(name, audio * (.78 / max(.78, np.max(np.abs(audio)))))
+        write_audio(name, audio * (.78 / max(.78, np.max(np.abs(audio)))), 5 if style is None else 3)
     spans = [list(event) for bar in measures for event in bar] if hands is None else hands[0]
     chart = {"title": title, "audio": f"res://assets/audio/{audio_of or name}.ogg", "bpm": bpm,
              "intro_beats": intro, "meter": [beats, 4], "spans": spans}
@@ -304,12 +414,21 @@ SONGS = {
     # Jingle Bells for two hands: left holds under the right hand's melody, chords everywhere else.
     "rush": lambda: build("rush", "징글벨 썰매 질주", 112, JINGLE, JINGLE_CHORDS, melody_sample=JINGLE_VOICE,
                           hands=harmonize(JINGLE, JINGLE_CHORDS, holds=3), audio_of="jingle"),
+    "saint": lambda: build("saint", "산타 할아버지", 108, SAINT, SAINT_CHORDS, melody_sample=JINGLE_VOICE, style="musicbox"),
+    "noel": lambda: build("noel", "저 들 밖에 한밤중에", 108, NOEL, NOEL_CHORDS, melody_sample=BELL_VOICE, beats=3, style="waltz"),
+    "joy": lambda: build("joy", "기쁘다 구주 오셨네", 126, JOY, JOY_CHORDS, melody_sample=CAROL_VOICE, style="march"),
+    "godrest": lambda: build("godrest", "만백성 기뻐하여라", 144, GODREST, GODREST_CHORDS, melody_sample=CAROL_VOICE, style="drive"),
+    "ode": lambda: build("ode", "환희의 송가", 132, ODE, ODE_CHORDS, melody_sample=JINGLE_VOICE, style="march",
+                         hands=harmonize(ODE, ODE_CHORDS, holds=0)),
+    "bells": lambda: build("bells", "종소리 캐럴", 144, BELLS, BELLS_CHORDS, melody_sample=BELL_VOICE, beats=3, style="drive",
+                           hands=harmonize(BELLS, BELLS_CHORDS, holds=0)),
 }
 
 
 def build_songs(names=None):
     build_voice(JINGLE_VOICE, "lead")
     build_voice(CAROL_VOICE, "chime")
+    build_voice(BELL_VOICE, "bell")
     for name in names or SONGS:
         SONGS[name]()
     write_audio("count", clap_sample() * .26)

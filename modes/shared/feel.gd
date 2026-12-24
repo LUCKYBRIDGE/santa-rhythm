@@ -35,8 +35,12 @@ const PATTERNS := {
 	"test": [3, 1.00, [160]],
 }
 
+## 진동 세게: a phone's motor cannot be turned up from a web page, but a longer pulse is felt as a stronger one.
+const STRONG_PULSE := 1.7
+
 class Haptics:
 	var enabled := true
+	var strong := false
 	var busy_until := 0
 	var busy_priority := -1
 	var navigator: JavaScriptObject
@@ -49,19 +53,31 @@ class Haptics:
 		var settings := ConfigFile.new()
 		if settings.load(SETTINGS) == OK:
 			enabled = settings.get_value("accessibility", "vibration", true)
+			strong = settings.get_value("accessibility", "vibration_strong", false)
 		if OS.has_feature("web") and str(JavaScriptBridge.eval("typeof navigator.vibrate")) == "function":
 			navigator = JavaScriptBridge.get_interface("navigator")
 			activation = navigator.userActivation
-			for name in PATTERNS:
-				var steps: Array = PATTERNS[name][2]
-				# new Array(n) with one number makes an empty array, so single pulses stay plain numbers.
-				if steps.size() > 1:
-					var pattern: JavaScriptObject = JavaScriptBridge.create_object("Array")
-					for step in steps:
-						pattern.push(step)
-					arrays[name] = pattern
-				else:
-					arrays[name] = steps[0]
+			prepare()
+
+	## The pulses and gaps in ms as they are sent: only the pulses (every other number) grow.
+	func steps_for(name: String) -> Array:
+		var steps: Array = PATTERNS[name][2].duplicate()
+		if strong:
+			for i in range(0, steps.size(), 2):
+				steps[i] = roundi(steps[i] * STRONG_PULSE)
+		return steps
+
+	func prepare() -> void:
+		for name in PATTERNS:
+			var steps := steps_for(name)
+			# new Array(n) with one number makes an empty array, so single pulses stay plain numbers.
+			if steps.size() > 1:
+				var pattern: JavaScriptObject = JavaScriptBridge.create_object("Array")
+				for step in steps:
+					pattern.push(step)
+				arrays[name] = pattern
+			else:
+				arrays[name] = steps[0]
 
 	func supported() -> bool:
 		return navigator != null or OS.get_name() in ["Android", "iOS"]
@@ -92,13 +108,13 @@ class Haptics:
 	func fire(name: String) -> bool:
 		var spec: Array = PATTERNS[name]
 		var total := 0
-		for step in spec[2]:
+		for step in steps_for(name):
 			total += int(step)
 		if navigator != null:
 			if not bool(navigator.vibrate(arrays[name])):
 				return false
 		elif OS.get_name() in ["Android", "iOS"]:
-			Input.vibrate_handheld(total, spec[1])
+			Input.vibrate_handheld(total, minf(1.0, spec[1] * (1.4 if strong else 1.0)))
 		else:
 			return false
 		busy_until = Time.get_ticks_msec() + total
@@ -112,6 +128,18 @@ class Haptics:
 		busy_until = 0
 		busy_priority = -1
 
+	func label() -> String:
+		return "진동 끔" if not enabled else "진동 세게" if strong else "진동 켬"
+
+	## One button goes round: 켬 → 세게 → 끔.
+	func next_level() -> void:
+		var was_strong := strong
+		strong = enabled and not strong
+		if navigator != null:
+			prepare()
+		set_enabled(not (enabled and was_strong))
+		play("reward")
+
 	func set_enabled(value: bool) -> void:
 		enabled = value
 		if not value:
@@ -119,6 +147,7 @@ class Haptics:
 		var settings := ConfigFile.new()
 		settings.load(SETTINGS)
 		settings.set_value("accessibility", "vibration", enabled)
+		settings.set_value("accessibility", "vibration_strong", strong)
 		settings.save(SETTINGS)
 
 ## Trauma shake: offset = max * trauma², so small hits barely move and big moments really land.
@@ -128,7 +157,9 @@ class Shake:
 	const DECAY := 2.6
 	const PUSH_STIFFNESS := 900.0
 	const PUSH_DAMPING := 32.0
+	const ZOOM := 0.022
 	var trauma := 0.0
+	var swell := 0.0
 	var time := 0.0
 	var push := Vector2.ZERO
 	var push_speed := Vector2.ZERO
@@ -143,8 +174,17 @@ class Shake:
 		if not reduced:
 			push = (push + direction * pixels).limit_length(MAX_OFFSET)
 
+	## The whole picture jumps toward the player and settles back.
+	func bump(amount: float) -> void:
+		if not reduced:
+			swell = minf(1.0, maxf(swell, amount))
+
+	func zoom() -> float:
+		return 1.0 + ZOOM * swell * swell
+
 	func update(delta: float) -> void:
 		time += delta
+		swell = maxf(0.0, swell - delta * 5.0)
 		var left := minf(delta, 0.1)
 		while left > 0.0:
 			var step := minf(left, 1.0 / 120.0)
@@ -165,6 +205,7 @@ class Shake:
 
 	func clear() -> void:
 		trauma = 0.0
+		swell = 0.0
 		push = Vector2.ZERO
 		push_speed = Vector2.ZERO
 

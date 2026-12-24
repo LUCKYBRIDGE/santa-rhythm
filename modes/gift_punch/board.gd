@@ -2,6 +2,8 @@ extends Control
 
 signal gifts_landed(count: int)
 
+const Specks = preload("res://modes/shared/specks.gd")
+const Quality = preload("res://modes/shared/quality.gd")
 const Round = preload("res://modes/gift_punch/round.gd")
 const Notes = preload("res://modes/gift_punch/notes.gd")
 const FONT = preload("res://modes/shared/fonts.gd").DISPLAY
@@ -32,8 +34,13 @@ const BURST_MS := 360
 const HITSTOP_MS := 55
 const SPAWN_MS := 300
 const MAX_PARTICLES := 260
+const LOW_MAX_PARTICLES := 90
 
 var round_data: Round
+# The same few ovals (shadows, fur, coat) are drawn every frame, so their corners are worked out once.
+var ellipses := {}
+var cutouts := {}
+var box_place := Transform2D.IDENTITY
 var strength_tier := 1
 var reduced_effects := false
 var now := 0
@@ -144,12 +151,13 @@ func strike(point: Vector2, gift: Round.Gift, combo: int) -> void:
 	if combo > 0 and combo % 10 == 0:
 		streak_at = gift.last_hit_ms
 		streak_count = combo
+		burst_streak(combo)
 		combo_break_at = -1000
 
 func freeze(gift: Round.Gift, at_ms: int) -> void:
 	frost.append({"gift": gift, "start": at_ms})
 	if not reduced_effects:
-		for i in range(10):
+		for i in range(plenty(10)):
 			spawn_particle("snow", CENTERS[gift.slot] + Vector2(rng.randf_range(-80, 80), rng.randf_range(-60, 60)),
 				Vector2(rng.randf_range(-60, 60), rng.randf_range(-140, -20)), Color("#cfe7f6"), rng.randf_range(3, 6), 700)
 
@@ -185,7 +193,7 @@ func advance(at_ms: int) -> void:
 			landed += box.required_hits
 			flights.remove_at(index)
 			if not reduced_effects:
-				for i in range(6 + box.required_hits * 2):
+				for i in range(plenty(6 + box.required_hits * 2)):
 					spawn_particle("spark", BAG + Vector2(rng.randf_range(-30, 30), -20),
 						Vector2.from_angle(rng.randf_range(PI * 1.05, TAU - 0.1)) * rng.randf_range(120, 260),
 						GOLD, rng.randf_range(2.5, 4.5), 420)
@@ -205,7 +213,7 @@ func advance(at_ms: int) -> void:
 			if not seen.has(gift.id):
 				seen[gift.id] = true
 				if not reduced_effects:
-					for i in range(8):
+					for i in range(plenty(8)):
 						spawn_particle("snow", CENTERS[gift.slot] + Vector2(rng.randf_range(-90, 90), 84),
 							Vector2(rng.randf_range(-90, 90), rng.randf_range(-120, -40)), Color("#e8f3ff"),
 							rng.randf_range(2.5, 5.0), 480)
@@ -218,27 +226,41 @@ func settled() -> bool:
 # Particles -----------------------------------------------------------------
 
 func spawn_particle(kind: String, at: Vector2, velocity: Vector2, tint: Color, size_px: float, life_ms: int) -> void:
-	if particles.size() >= MAX_PARTICLES:
+	if particles.size() >= (LOW_MAX_PARTICLES if Quality.low else MAX_PARTICLES):
 		particles.pop_front()
 	particles.append({"kind": kind, "p": at, "v": velocity, "c": tint, "s": size_px, "life": life_ms / 1000.0,
 		"age": 0.0, "r": rng.randf() * TAU, "spin": rng.randf_range(-9.0, 9.0)})
 
+## 저사양 모드 throws half as many of everything, never none.
+func plenty(count: int) -> int:
+	return ceili(count * 0.5) if Quality.low else count
+
+## Every tenth hit in a row: gold rings out from the combo line, larger each time it happens.
+func burst_streak(combo: int) -> void:
+	if reduced_effects:
+		return
+	var count := plenty(14 + mini(combo, 50) / 5 * 2)
+	for i in range(count):
+		spawn_particle("star" if i % 2 else "confetti", Vector2(360, COMBO_Y - 14.0), Vector2.from_angle(TAU * i / count)
+			* Vector2(1.7, 1.0) * rng.randf_range(240, 420), combo_color(combo) if i % 3 else CREAM, rng.randf_range(7, 13), 700)
+
 func burst_confetti(at: Vector2, count: int, hits: int) -> void:
 	if reduced_effects:
 		count = mini(count, 6)
+	count = plenty(count)
 	for i in range(count):
 		var angle := rng.randf_range(-PI * 0.92, -PI * 0.08)
 		var speed := rng.randf_range(260, 520) * (1.0 + hits * 0.08)
 		var tint: Color = [COLORS[hits - 1].lightened(0.25), RIBBONS[hits - 1], GOLD, CREAM][i % 4]
 		spawn_particle("confetti", at, Vector2.from_angle(angle) * speed, tint, rng.randf_range(7, 12), 900)
-	for i in range(10 if not reduced_effects else 0):
+	for i in range(0 if reduced_effects or Quality.low else 10):
 		spawn_particle("spark", at, Vector2.from_angle(TAU * i / 10.0) * rng.randf_range(300, 420), GOLD, 4.0, 300)
 
 ## 산타 힘 (planning/santa-gym.md): from body tier 3 an opened box throws gold glints, more from tier 6.
 func burst_strength(at: Vector2) -> void:
 	if reduced_effects or strength_tier < 3:
 		return
-	var count := 14 if strength_tier >= 6 else 7
+	var count := plenty(14 if strength_tier >= 6 else 7)
 	for i in range(count):
 		spawn_particle("star", at, Vector2.from_angle(TAU * i / count + rng.randf_range(-0.15, 0.15)) * rng.randf_range(260, 460),
 			GOLD if i % 3 else Color.WHITE, rng.randf_range(6, 11), 620)
@@ -246,6 +268,7 @@ func burst_strength(at: Vector2) -> void:
 func burst_stars(at: Vector2, count: int) -> void:
 	if reduced_effects:
 		count = mini(count, 6)
+	count = plenty(count)
 	for i in range(count):
 		var angle := TAU * i / count + rng.randf_range(-0.2, 0.2)
 		spawn_particle("star", at, Vector2.from_angle(angle) * rng.randf_range(200, 420),
@@ -254,6 +277,7 @@ func burst_stars(at: Vector2, count: int) -> void:
 func burst_sparks(at: Vector2, count: int, tint: Color) -> void:
 	if reduced_effects:
 		return
+	count = plenty(count)
 	for i in range(count):
 		spawn_particle("spark", at, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(160, 300), tint,
 			rng.randf_range(2.0, 3.5), 220)
@@ -288,12 +312,14 @@ func draw_particles() -> void:
 				draw_rect(Rect2(-item.s * 0.5, -item.s * 0.3, item.s, item.s * 0.6), Color(tint, minf(1.0, fade * 2.0)))
 				draw_set_transform(Vector2.ZERO)
 			"star":
-				draw_star(item.p, item.s * (0.6 + fade * 0.6), item.r, Color(tint, fade))
+				draw_set_transform(item.p, item.r)
+				Specks.star(self, Vector2.ZERO, item.s * (0.6 + fade * 0.6), Color(tint, fade))
+				draw_set_transform(Vector2.ZERO)
 			"snow":
-				draw_circle(item.p, item.s * fade, Color(tint, fade * 0.85), true, -1.0, true)
+				Specks.disc(self, item.p, item.s * fade, Color(tint, fade * 0.85))
 			_:
 				var tail: Vector2 = item.v * 0.035
-				draw_line(item.p, item.p - tail, Color(tint, fade), item.s, true)
+				Specks.line(self, item.p, item.p - tail, Color(tint, fade), item.s)
 
 func draw_star(center: Vector2, radius: float, angle: float, tint: Color) -> void:
 	var points := PackedVector2Array()
@@ -308,10 +334,10 @@ func _draw() -> void:
 	if round_data == null:
 		return
 	if not reduced_effects:
-		for i in range(24):
+		for i in range(8 if Quality.low else 24):
 			var x := fposmod(37.0 + i * 143.0 + sin(now * 0.001 + i) * 21.0, 720.0)
 			var y := fposmod(i * 163.0 + now * (0.026 + (i % 3) * 0.007), 960.0) + 228.0
-			draw_circle(Vector2(x, y), 1.2 + (i % 3) * 0.7, Color(0.82, 0.91, 1.0, 0.52), true, -1.0, true)
+			Specks.disc(self, Vector2(x, y), 1.2 + (i % 3) * 0.7, Color(0.82, 0.91, 1.0, 0.52))
 	draw_vignette()
 	draw_santa()
 	draw_bag()
@@ -334,8 +360,8 @@ func _draw() -> void:
 	if miss_age >= 0 and miss_age < 220:
 		var fade := 1.0 - miss_age / 220.0
 		var arm := 12.0 + miss_age * 0.03
-		draw_line(miss_point + Vector2(-arm, -arm), miss_point + Vector2(arm, arm), Color(DANGER, fade * 0.8), 4.0, true)
-		draw_line(miss_point + Vector2(arm, -arm), miss_point + Vector2(-arm, arm), Color(DANGER, fade * 0.8), 4.0, true)
+		Specks.line(self, miss_point + Vector2(-arm, -arm), miss_point + Vector2(arm, arm), Color(DANGER, fade * 0.8), 4.0)
+		Specks.line(self, miss_point + Vector2(arm, -arm), miss_point + Vector2(-arm, arm), Color(DANGER, fade * 0.8), 4.0)
 	var break_age := now - combo_break_at
 	if break_age >= 0 and break_age < 760:
 		var drop := minf(break_age, 200.0) * 0.08
@@ -428,14 +454,14 @@ func draw_santa() -> void:
 	draw_colored_polygon(ellipse(Vector2(0, -3), Vector2(100, 29)), fur)
 	# White hair at the back of the head, beard tufts poking out at both sides.
 	for side in [-1.0, 1.0]:
-		draw_circle(Vector2(side * 58.0, -14.0), 21.0, fur_shade, true, -1.0, true)
-		draw_circle(Vector2(side * 56.0, -17.0), 19.0, fur, true, -1.0, true)
+		Specks.disc(self, Vector2(side * 58.0, -14.0), 21.0, fur_shade)
+		Specks.disc(self, Vector2(side * 56.0, -17.0), 19.0, fur)
 	# Hair: a soft white mass, wider at the bottom where it meets the collar, with curls along its edge.
 	draw_colored_polygon(ellipse(Vector2(0, -46), Vector2(60, 46)), Color("#e9e3d8"))
 	draw_colored_polygon(ellipse(Vector2(0, -22), Vector2(72, 30)), Color("#e9e3d8"))
 	for i in range(7):
 		var x := -60.0 + i * 20.0
-		draw_circle(Vector2(x, -8.0 - absf(x) * 0.12), 13.0, Color("#e9e3d8"), true, -1.0, true)
+		Specks.disc(self, Vector2(x, -8.0 - absf(x) * 0.12), 13.0, Color("#e9e3d8"))
 	draw_arc(Vector2(0, -30), 40.0, PI * 0.15, PI * 0.85, 12, Color(fur_shade, 0.7), 2.5, true)
 	# Red hat flopping to the right, white brim and pom-pom.
 	var hat := PackedVector2Array([Vector2(-66, -92), Vector2(-58, -140), Vector2(-26, -176), Vector2(20, -182),
@@ -446,8 +472,8 @@ func draw_santa() -> void:
 	draw_line(Vector2(-44, -150), Vector2(-10, -172), Color(1, 1, 1, 0.22), 5.0, true)
 	draw_colored_polygon(ellipse(Vector2(0, -90), Vector2(74, 22)), fur_shade)
 	draw_colored_polygon(ellipse(Vector2(0, -94), Vector2(71, 19)), fur)
-	draw_circle(Vector2(110, -104), 19.0, fur_shade, true, -1.0, true)
-	draw_circle(Vector2(108, -107), 17.0, fur, true, -1.0, true)
+	Specks.disc(self, Vector2(110, -104), 19.0, fur_shade)
+	Specks.disc(self, Vector2(108, -107), 17.0, fur)
 	draw_set_transform(Vector2.ZERO)
 
 func draw_bag() -> void:
@@ -462,7 +488,7 @@ func draw_bag() -> void:
 		draw_burst(anchor + Vector2(0, -12), GOLD, 1.0 - pop, 0.62)
 	draw_set_transform(anchor, 0.0, Vector2(1.0 + pop * 0.21 + fullness * 0.86,
 		1.0 - pop * 0.13 + bounce * 0.13 + fullness * 0.44) * BAG_SCALE)
-	draw_circle(Vector2(4, 14), 36, Color("#3a0a1640"), true, -1.0, true)
+	Specks.disc(self, Vector2(4, 14), 36, Color("#3a0a1640"))
 	draw_colored_polygon(PackedVector2Array([Vector2(-24, -31), Vector2(24, -31),
 		Vector2(17, -9), Vector2(-17, -9)]), Color("#896636"))
 	var visible_gifts := mini(5, ceili(displayed_gifts / 4.0))
@@ -488,6 +514,87 @@ func draw_bag() -> void:
 func gradient_rect(rect: Rect2, top: Color, bottom: Color) -> void:
 	draw_polygon(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
 		Vector2(rect.position.x, rect.end.y)]), PackedColorArray([top, top, bottom, bottom]))
+
+## A flat-coloured picture kept as triangles: many shapes that are always drawn together go out as one.
+class Cutout:
+	var corners := PackedVector2Array()
+	var colors := PackedColorArray()
+	var order := PackedInt32Array()
+
+	func rect(area: Rect2, top: Color, bottom := top) -> void:
+		var first := corners.size()
+		corners.append_array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
+		colors.append_array([top, top, bottom, bottom])
+		order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+
+	func frame(area: Rect2, width: float, tint: Color) -> void:
+		rect(Rect2(area.position - Vector2.ONE * width * 0.5, Vector2(area.size.x + width, width)), tint)
+		rect(Rect2(Vector2(area.position.x - width * 0.5, area.end.y - width * 0.5), Vector2(area.size.x + width, width)), tint)
+		for x in [area.position.x, area.end.x]:
+			rect(Rect2(x - width * 0.5, area.position.y + width * 0.5, width, area.size.y - width), tint)
+
+	func shape(points: PackedVector2Array, tint: Color) -> void:
+		var first := corners.size()
+		corners.append_array(points)
+		for i in range(points.size()):
+			colors.append(tint)
+		for index in Geometry2D.triangulate_polygon(points):
+			order.append(first + index)
+
+	func draw(canvas: RID) -> void:
+		RenderingServer.canvas_item_add_triangle_array(canvas, order, corners, colors)
+
+## The parts of a box that never change for its kind, cut out the first time that kind appears.
+func draw_wrapping(part: String, box: Round.Gift, frozen: bool, wrap: Color, ribbon: Color, at: Vector2) -> void:
+	var kind := box.required_hits + (10 if box.rest else 0) + (20 if frozen else 0)
+	var pieces: Dictionary = cutouts.get_or_add(part, {})
+	if not pieces.has(kind):
+		pieces[kind] = cut_body(box, wrap, ribbon) if part == "body" else cut_lid(wrap, ribbon)
+	# The lid rises as the box fills, so its picture is moved for a moment and then put back.
+	if at == Vector2.ZERO:
+		(pieces[kind] as Cutout).draw(get_canvas_item())
+	else:
+		draw_set_transform_matrix(box_place * Transform2D(0.0, at))
+		(pieces[kind] as Cutout).draw(get_canvas_item())
+		draw_set_transform_matrix(box_place)
+
+func cut_body(box: Round.Gift, wrap: Color, ribbon: Color) -> Cutout:
+	var cut := Cutout.new()
+	var body := Rect2(-91, -50, 182, 136)
+	cut.rect(body, wrap.lightened(0.16), wrap.darkened(0.30))
+	cut.rect(Rect2(62, -50, 29, 136), Color(0, 0, 0, 0.16))
+	cut.rect(Rect2(-14, -50, 28, 136), ribbon.darkened(0.08))
+	cut.rect(Rect2(-14, -50, 5, 136), Color(1, 1, 1, 0.25))
+	if box.required_hits == 2 and not box.rest:
+		cut.rect(Rect2(-28, -50, 6, 136), ribbon)
+		cut.rect(Rect2(22, -50, 6, 136), ribbon)
+	cut.frame(body, 2.0, wrap.darkened(0.45))
+	cut.rect(Rect2(-86, -42, 4, 112), Color(1, 1, 1, 0.22))
+	return cut
+
+func cut_lid(wrap: Color, ribbon: Color) -> Cutout:
+	var cut := Cutout.new()
+	var lid := Rect2(-99, 0, 198, 36)
+	cut.rect(lid, wrap.lightened(0.30), wrap.lightened(0.02))
+	cut.rect(Rect2(-99, 30, 198, 6), Color(0, 0, 0, 0.18))
+	cut.frame(lid, 2.0, wrap.darkened(0.40))
+	cut.rect(Rect2(-93, 3.5, 186, 3), Color(1, 1, 1, 0.32))
+	cut.rect(Rect2(-15, 0, 30, 36), ribbon)
+	if Quality.low:
+		# 저사양: the bow is part of the lid and holds still.
+		for side in [-1.0, 1.0]:
+			cut.shape(bow_loop(Vector2(0, -4), side, 0.0, 1.12), ribbon.darkened(0.35))
+			cut.shape(bow_loop(Vector2(0, -4), side, 0.0), ribbon)
+			cut.shape(PackedVector2Array([Vector2(4 * side, 2), Vector2(22 * side, 26), Vector2(12 * side, 28), Vector2(0, 4)]), ribbon.darkened(0.12))
+	return cut
+
+func bow_loop(at: Vector2, side: float, wiggle: float, grow := 1.0) -> PackedVector2Array:
+	var loop := PackedVector2Array()
+	for i in range(14):
+		var t := TAU * i / 14.0
+		var p := Vector2(cos(t) * 20.0 * grow + 18.0, sin(t) * 11.0 * grow)
+		loop.append(at + p.rotated(-0.35 + wiggle) * Vector2(side, 1.0))
+	return loop
 
 func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 	if now < box.spawned_ms:
@@ -527,28 +634,23 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 	var tip: float = tips.get(box.id, 0.0)
 	origin.x -= tip * compression * 12.0
 	var tilt := spring * 0.067 * (1.0 if box.hits % 2 == 0 else -1.0) - tip * compression * 0.11
-	draw_set_transform(origin, tilt, squash * BOX_SCALE)
+	box_place = Transform2D(tilt, squash * BOX_SCALE, 0.0, origin)
+	draw_set_transform_matrix(box_place)
 	if box.rest and not frozen and not reduced_effects:
 		var glow := 0.45 + 0.25 * sin(now * 0.008)
 		draw_rect(Rect2(-100, -92, 200, 186), Color(TIME_BLUE, 0.16 * glow), false, 10.0)
 	# Body with a vertical gradient, side shade and gloss.
-	var body := Rect2(-91, -50, 182, 136)
-	gradient_rect(body, wrap.lightened(0.16), wrap.darkened(0.30))
-	draw_rect(Rect2(62, -50, 29, 136), Color(0, 0, 0, 0.16))
+	draw_wrapping("body", box, frozen, wrap, ribbon, Vector2.ZERO)
 	if box.required_hits == 3 and not box.rest:
 		for row in range(3):
 			for col in range(5):
-				draw_circle(Vector2(-74 + col * 37 + (row % 2) * 18, -30 + row * 44), 5.0, Color(ribbon, 0.35))
+				var x := -74 + col * 37 + (row % 2) * 18
+				if absf(x) > 16.0:
+					Specks.disc(self, Vector2(x, -30 + row * 44), 5.0, Color(ribbon, 0.35))
 	if box.rest:
 		for i in range(5):
-			draw_star(Vector2(-70 + i * 35, -28 + (i % 2) * 90), 5.0, now * 0.002 + i, Color(1, 1, 1, 0.35))
-	draw_rect(Rect2(-14, -50, 28, 136), ribbon.darkened(0.08))
-	draw_rect(Rect2(-14, -50, 5, 136), Color(1, 1, 1, 0.25))
-	if box.required_hits == 2 and not box.rest:
-		draw_rect(Rect2(-28, -50, 6, 136), ribbon)
-		draw_rect(Rect2(22, -50, 6, 136), ribbon)
-	draw_rect(body, wrap.darkened(0.45), false, 2.0)
-	draw_line(Vector2(-84, -42), Vector2(-84, 70), Color(1, 1, 1, 0.22), 4.0)
+			if i != 2:
+				draw_star(Vector2(-70 + i * 35, -28 + (i % 2) * 90), 5.0, now * 0.002 + i, Color(1, 1, 1, 0.35))
 	# Light leaks from the seam as the box fills, so the next hit feels close to opening.
 	var lift := progress * 12.0 + spring * 10.0
 	if progress > 0.0 and not frozen:
@@ -562,12 +664,9 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 					Color(leak, leak.a * 0.6), 5.0, true)
 	# Lid and bow.
 	var lid := Rect2(-99, -84 - lift, 198, 36)
-	gradient_rect(lid, wrap.lightened(0.30), wrap.lightened(0.02))
-	draw_rect(Rect2(lid.position.x, lid.end.y - 6, lid.size.x, 6), Color(0, 0, 0, 0.18))
-	draw_rect(lid, wrap.darkened(0.40), false, 2.0)
-	draw_line(lid.position + Vector2(6, 5), Vector2(lid.end.x - 6, lid.position.y + 5), Color(1, 1, 1, 0.32), 3.0)
-	draw_rect(Rect2(-15, lid.position.y, 30, lid.size.y), ribbon)
-	draw_bow(Vector2(0, lid.position.y - 4), ribbon, box.hits)
+	draw_wrapping("lid", box, frozen, wrap, ribbon, Vector2(0, lid.position.y))
+	if not Quality.low:
+		draw_bow(Vector2(0, lid.position.y - 4), ribbon, box.hits)
 	draw_set_transform(origin, 0.0, Vector2.ONE * spawn_scale * BOX_SCALE)
 	# Label: what to hit and how many times. Sized to read at a glance mid-round: a 58px note or rest (about a third bigger than before)
 	# on a label nearly as wide as the box, and Vs about half as big again as before.
@@ -595,14 +694,14 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 		draw_style_box(rest_badge, badge_rect)
 		centered(badge, badge_rect.get_center(), 26, Color.WHITE)
 	# Lifetime bar: turns gold, then red and pulsing near the end.
-	draw_line(Vector2(-80, 80), Vector2(80, 80), Color("#10172e"), 8.0, true)
+	Specks.bar(self, Vector2(-80, 80), Vector2(80, 80), Color("#10172e"), 8.0)
 	if not frozen and remaining > 0:
 		var bar_color: Color = (TIME_BLUE if box.rest else ribbon)
 		if remaining < 0.3:
 			bar_color = DANGER.lerp(Color.WHITE, 0.5 + 0.5 * sin(now * 0.03)) if not reduced_effects else DANGER
 		elif remaining < 0.5:
 			bar_color = GOLD
-		draw_line(Vector2(-80, 80), Vector2(-80 + 160.0 * remaining, 80), bar_color, 8.0, true)
+		Specks.bar(self, Vector2(-80, 80), Vector2(-80 + 160.0 * remaining, 80), bar_color, 8.0)
 	if elapsed >= 0 and elapsed < 70 and not frozen and not reduced_effects:
 		draw_set_transform(origin, tilt, squash * BOX_SCALE)
 		draw_rect(Rect2(-91, -84 - lift, 182, 170 + lift), Color(1, 1, 1, 0.45 * (1.0 - elapsed / 70.0)))
@@ -616,28 +715,28 @@ func draw_dotted_v(points: PackedVector2Array, ink: Color, radius: float) -> voi
 		for step in range(3):
 			if arm == 1 and step == 0:
 				continue
-			draw_circle(points[arm].lerp(points[arm + 1], step / 2.0), radius, ink, true, -1.0, true)
+			Specks.disc(self, points[arm].lerp(points[arm + 1], step / 2.0), radius, ink)
 
 func draw_bow(at: Vector2, ribbon: Color, hits: int) -> void:
 	var wiggle := 0.0 if reduced_effects else sin(now * 0.006 + hits) * 0.08
 	for side in [-1.0, 1.0]:
-		var loop := PackedVector2Array()
-		for i in range(14):
-			var t := TAU * i / 14.0
-			var p := Vector2(cos(t) * 20.0 + 18.0, sin(t) * 11.0)
-			loop.append(at + p.rotated(-0.35 + wiggle) * Vector2(side, 1.0))
+		var loop := bow_loop(at, side, wiggle)
 		draw_colored_polygon(loop, ribbon)
 		loop.append(loop[0])
 		draw_polyline(loop, ribbon.darkened(0.35), 2.0, true)
 		draw_colored_polygon(PackedVector2Array([at + Vector2(4 * side, 6), at + Vector2(22 * side, 30),
 			at + Vector2(12 * side, 32), at + Vector2(0, 8)]), ribbon.darkened(0.12))
-	draw_circle(at, 9.0, ribbon.darkened(0.15), true, -1.0, true)
-	draw_circle(at + Vector2(-2, -3), 3.0, Color(1, 1, 1, 0.5), true, -1.0, true)
+	Specks.disc(self, at, 9.0, ribbon.darkened(0.15))
+	Specks.disc(self, at + Vector2(-2, -3), 3.0, Color(1, 1, 1, 0.5))
 
 func ellipse(center: Vector2, radius: Vector2) -> PackedVector2Array:
+	var key := Vector4(center.x, center.y, radius.x, radius.y)
+	if ellipses.has(key):
+		return ellipses[key]
 	var points := PackedVector2Array()
 	for i in range(20):
 		points.append(center + Vector2(cos(TAU * i / 20.0) * radius.x, sin(TAU * i / 20.0) * radius.y))
+	ellipses[key] = points
 	return points
 
 func draw_impact(hit: Dictionary) -> void:
@@ -654,7 +753,7 @@ func draw_impact(hit: Dictionary) -> void:
 	var tint: Color = (TIME_BLUE if hit.rest else GOLD) if opened else hit.ribbon
 	var radius := (17.0 + 96.0 * travel) if opened else (9.0 + 42.0 * travel)
 	if opened and now - hit.start < hold:
-		draw_circle(point, 60.0, Color(1, 1, 1, 0.55), true, -1.0, true)
+		Specks.disc(self, point, 60.0, Color(1, 1, 1, 0.55))
 	draw_arc(point, radius, 0.0, TAU, 32, Color(tint, fade * 0.92), 1.5 + 5.5 * fade, true)
 	if opened:
 		draw_arc(point, radius * 0.73, 0.0, TAU, 24, Color(CREAM, fade * fade * 0.77), 3.5, true)
@@ -664,7 +763,7 @@ func draw_impact(hit: Dictionary) -> void:
 		var reach := radius * (0.86 + (i % 3) * 0.17)
 		var start := point + ray * reach
 		var tail := (11.0 + 15.0 * fade) if opened else (6.0 + 7.0 * fade)
-		draw_line(start, start + ray * tail, Color(tint, fade * 0.92), 2.0 + fade * 2.5, true)
+		Specks.line(self, start, start + ray * tail, Color(tint, fade * 0.92), 2.0 + fade * 2.5)
 
 func draw_flight(flight: Dictionary) -> void:
 	var box: Round.Gift = flight.gift
@@ -689,10 +788,22 @@ func draw_flight(flight: Dictionary) -> void:
 		var scale_at := 0.72 + 0.83 * sin(phase * PI)
 		if not reduced_effects and phase > 0.08:
 			var streak := point.direction_to(from) * (11.0 + 37.0 * sin(phase * PI))
-			draw_line(point, point + streak, Color(GOLD, 0.64 * sin(phase * PI)), 9.0 * scale_at, true)
+			Specks.line(self, point, point + streak, Color(GOLD, 0.64 * sin(phase * PI)), 9.0 * scale_at)
 		draw_set_transform(point, sin(phase * PI) * 0.31, Vector2.ONE * scale_at)
-		draw_parcel(Vector2.ZERO, COLORS[box.required_hits - 1], RIBBONS[box.required_hits - 1])
+		parcel_cut(box.required_hits - 1).draw(get_canvas_item())
 		draw_set_transform(Vector2.ZERO)
+
+## The same picture as draw_parcel at full size, for the many that fly at once.
+func parcel_cut(index: int) -> Cutout:
+	var pieces: Dictionary = cutouts.get_or_add("parcel", {})
+	if not pieces.has(index):
+		var cut := Cutout.new()
+		cut.rect(Rect2(-21, -14, 42, 34), COLORS[index].lightened(0.15), COLORS[index].darkened(0.2))
+		cut.frame(Rect2(-21, -14, 42, 34), 2.0, RIBBONS[index])
+		cut.rect(Rect2(-24, -20, 48, 10), COLORS[index].lightened(0.24))
+		cut.rect(Rect2(-5, -20, 10, 40), RIBBONS[index])
+		pieces[index] = cut
+	return pieces[index]
 
 func draw_parcel(center: Vector2, wrap: Color, ribbon: Color, factor := 1.0) -> void:
 	var body := Rect2(center + Vector2(-21, -14) * factor, Vector2(42, 34) * factor)
@@ -705,8 +816,8 @@ func draw_burst(center: Vector2, tint: Color, progress: float, radius: float) ->
 	for i in range(10):
 		var ray := Vector2.from_angle(TAU * i / 10.0)
 		var point := center + ray * (42.0 + 85.0 * progress) * radius
-		draw_line(point, point + ray * (12.0 * (1.0 - progress) + 3.0),
-			Color(tint, (1.0 - progress) * 0.86), 3.0, true)
+		Specks.line(self, point, point + ray * (12.0 * (1.0 - progress) + 3.0),
+			Color(tint, (1.0 - progress) * 0.86), 3.0)
 
 func centered(value: String, center: Vector2, px: int, ink: Color, outline := Color.TRANSPARENT) -> void:
 	var width := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

@@ -8,6 +8,8 @@ const BeatMarks = preload("res://scripts/beat_marks.gd")
 const Track = preload("res://scripts/track_view.gd")
 const Review = preload("res://scripts/round_review.gd")
 const Records = preload("res://scripts/delivery_records.gd")
+const Game = preload("res://scripts/game.gd")
+const GiftWallet = preload("res://modes/shared/gift_wallet.gd")
 const Feel = preload("res://modes/shared/feel.gd")
 
 var failures := 0
@@ -34,6 +36,7 @@ func run() -> void:
 	test_fever()
 	test_beat_marks_and_lighting()
 	test_push()
+	test_vibration_levels()
 	test_review_sections()
 	test_timing_review()
 	test_local_records()
@@ -473,7 +476,7 @@ func test_rest_and_rewind() -> void:
 	check(j.press(1, 3, 2.0), "Replay can reuse the finger id")
 
 func test_chart() -> void:
-	for name in ["jingle", "carol", "practice", "silent", "wish", "angels", "rush"]:
+	for name in ["practice"] + Game.HOME_SONGS:
 		var song: Chart = Chart.load_song("res://assets/audio/%s.json" % name)
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/%s.json" % name))
 		if name == "jingle":
@@ -481,7 +484,7 @@ func test_chart() -> void:
 		elif name == "carol":
 			check(song.duration_seconds >= 30.0 and song.duration_seconds <= 45.0, "Deck the Halls should retain its planned length")
 		check(song.beats_per_measure == int(data.get("meter", [4, 4])[0]) and song.beat_unit == 4, "The meter shown in the briefing must match the chart")
-		check((name in ["angels", "rush"]) == song.has_harmony, "Only the two hardest songs ask for both hands at once")
+		check((GiftWallet.level_of(name) >= 4) == song.has_harmony, "Only ★4 and ★5 songs ask for both hands at once")
 		var tone := load(song.melody_sample) as AudioStream
 		check(tone != null, "Every song must have a player-controlled lead instrument")
 		var recording := load(song.song_audio) as AudioStream
@@ -499,8 +502,58 @@ func test_chart() -> void:
 				var ratio := pow(2.0, (note.pitch - 60) / 12.0)
 				check(tone.get_length() / ratio > note.duration() + note.press_window, "Each instrument sample should cover the full note")
 		check(song.rests.size() >= 1, "The carol should include a rest")
+		for percent in GiftWallet.SPEED_BONUS:
+			test_speed(name, percent / 100.0, song, tone)
 	var jingle: Chart = Chart.load_song("res://assets/audio/jingle.json")
 	check(jingle.title == "징글벨" and jingle.notes.back().ticks == 8, "Jingle Bells should end with a four-beat hold")
+
+# A song at another speed keeps its notes, and a player on the beat still gets every note perfect.
+func test_speed(name: String, speed: float, own: Chart, tone: AudioStream) -> void:
+	var fast: Chart = Chart.load_song("res://assets/audio/%s.json" % name, speed)
+	var what := "%s at x%s" % [name, speed]
+	check(fast.notes.size() == own.notes.size() and is_equal_approx(fast.duration_seconds * speed, own.duration_seconds)
+		and is_equal_approx(fast.backing_at * speed, own.backing_at), "%s: same notes in less time" % what)
+	var clip = fast.excerpt(1, 2)
+	check(is_equal_approx(clip.speed, speed) and is_equal_approx(clip.beat_seconds, fast.beat_seconds), "%s: a practice section keeps the speed" % what)
+	var events: Array = []
+	for note in fast.notes:
+		check(tone.get_length() / pow(2.0, (note.pitch - 60) / 12.0) / speed > note.duration() + note.press_window, "%s: the lead covers note %d" % [what, note.id])
+		events.append([note.start, 1, note])
+		events.append([note.finish, 0, note])
+	events.sort_custom(func(a, b): return a[0] < b[0] - 0.00001 or (absf(a[0] - b[0]) <= 0.00001 and a[1] < b[1]))
+	var judge := Judge.new(fast)
+	for event in events:
+		judge.advance(event[0])
+		if event[1] == 1:
+			judge.press(event[2].lane, event[2].id, event[0])
+		else:
+			judge.release(event[2].id, event[0])
+	judge.advance(fast.duration_seconds + 1.0)
+	check(judge.results.size() == fast.notes.size() and judge.results.values().all(func(result): return result["grade"] == "perfect"),
+		"%s: playing on the beat is perfect" % what)
+
+# The menu's speed and page choices, then the song clock against the recording at the fastest speed.
+func test_speed_choice(game) -> void:
+	game.show_menu()
+	game.set_home_page(1)
+	check(game.home_songs["bells"]["card"].is_visible_in_tree() and not game.home_songs["silent"]["card"].is_visible_in_tree(),
+		"The second page shows the harder songs")
+	game.set_speed_preference(200)
+	check(game.shown_page() == 1 and game.speed_buttons[4].button_pressed, "Choosing a speed keeps the page")
+	check(game.home_songs["rush"]["sub"].text.ends_with("×4.8"), "The card shows the gifts at the chosen speed")
+	check(game.record_key("rush") == "rush@200" and game.record_key("practice") == "practice", "Each speed keeps its own records")
+	game.request_start("rush")
+	check(is_equal_approx(game.music.pitch_scale, 2.0) and is_equal_approx(game.chart.beat_seconds, 60.0 / 224.0), "The recording and chart speed up together")
+	await create_timer(0.5).timeout
+	var from: float = game.elapsed
+	var started := Time.get_ticks_usec()
+	await create_timer(1.5).timeout
+	var ratio: float = (game.elapsed - from) / ((Time.get_ticks_usec() - started) / 1000000.0)
+	check(absf(ratio - 1.0) < 0.08, "The song clock runs in real seconds at any speed: %s" % ratio)
+	check(absf(game.music.get_playback_position() / 2.0 - game.chart.intro_seconds - game.elapsed) < 0.15, "The clock follows the recording")
+	game.show_menu()
+	game.set_speed_preference(100)
+	game.set_home_page(0)
 
 # Chords (both hands at once) and holds under the other hand's notes.
 func test_two_hands() -> void:
@@ -598,12 +651,35 @@ func test_player_melody(game) -> void:
 			game.melody.voices[note.lane].pitch_scale, pow(2.0, (note.pitch - 60) / 12.0)),
 			"All song buttons must trigger the pitch from their own score")
 
+func test_vibration_levels() -> void:
+	var path := ProjectSettings.globalize_path(Feel.SETTINGS)
+	var saved := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+	var existed := FileAccess.file_exists(path)
+	var haptics := Feel.Haptics.new()
+	haptics.enabled = true
+	haptics.strong = false
+	var labels: Array[String] = [haptics.label()]
+	for i in range(3):
+		haptics.next_level()
+		labels.append(haptics.label())
+	check(" ".join(labels) == "진동 켬 진동 세게 진동 끔 진동 켬", "The vibration button should go on, strong, off and round again: %s" % str(labels))
+	if existed:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_buffer(saved)
+	else:
+		DirAccess.remove_absolute(path)
+
 func test_long_village(game) -> void:
 	var village = game.village
 	var first: Chart.Entry = game.chart.notes[0]
 	var last: Chart.Entry = game.chart.notes.back()
 	check(village.houses.has(first.id) and not village.houses.has(last.id), "A long song should build only the approaching houses")
+	check(village.shapes.size() < game.chart.notes.size(), "Houses of one shape should share the shape")
 	village.mark_landing(first.id, "perfect")
+	for id in village.houses:
+		if id != first.id:
+			check(village.houses[id]["window"] != village.houses[first.id]["window"], "Houses sharing a shape must keep their own window light")
+			break
 	village.update_time(last.finish, last.id)
 	check(village.houses.has(last.id) and not village.houses.has(first.id), "The distant houses should become available when the song reaches them")
 	check(village.houses[last.id]["node"].is_visible_in_tree(), "Approaching houses must actually be visible")
@@ -933,6 +1009,7 @@ func test_scene() -> void:
 	test_desktop_score_controls(game)
 	test_last_delivery(game)
 	test_excerpt_scene(game)
+	await test_speed_choice(game)
 	game.start_round("practice")
 	var deadline := Time.get_ticks_msec() + 10500
 	while game.state != game.Run.COMPLETE and Time.get_ticks_msec() < deadline:

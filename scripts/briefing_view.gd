@@ -1,5 +1,6 @@
 extends Control
 
+const Specks = preload("res://modes/shared/specks.gd")
 const Chart = preload("res://scripts/rhythm_chart.gd")
 const Track = preload("res://scripts/track_view.gd")
 const BeatMarks = preload("res://scripts/beat_marks.gd")
@@ -75,7 +76,7 @@ func draw_group(group: Array[int], rest: bool, y: float) -> void:
 		center_text(MUSIC, Vector2(left + 34.0, glyph_y), icon, 48, GOLD)
 		if dotted:
 			var dot_y := top + 60.0 if rest else glyph_y - 48.0 * Track.NOTE_DOT_RISE
-			draw_circle(Vector2(left + 47.0, dot_y), 2.4, GOLD, true, -1.0, true)
+			Specks.disc(self, Vector2(left + 47.0, dot_y), 2.4, GOLD)
 		var label_x := left + width * 0.64
 		center_text(UI, Vector2(label_x, top + 35.0), label, 22, CREAM)
 		draw_length(Vector2(label_x, top + 57.0), ticks)

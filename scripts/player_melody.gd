@@ -5,6 +5,8 @@ const RELEASE_SECONDS := 0.035
 const SAMPLE_PITCH := 60
 
 var sample: AudioStream
+# A faster recording sounds higher by the same ratio, so the lead follows it to stay in tune.
+var speed := 1.0
 var voices: Array[AudioStreamPlayer] = []
 var held: Array[Chart.Entry] = [null, null]
 var release_times: Array[float] = [0.0, 0.0]
@@ -23,7 +25,7 @@ func play(note: Chart.Entry, at: float, release_at: float) -> void:
 	release_times[lane] = release_at
 	var voice := voices[lane]
 	voice.stream = sample
-	voice.pitch_scale = pow(2.0, (note.pitch - SAMPLE_PITCH) / 12.0)
+	voice.pitch_scale = pow(2.0, (note.pitch - SAMPLE_PITCH) / 12.0) * speed
 	var full_volume_window := minf(0.045, note.delivery_window)
 	var error := absf(at - note.start)
 	var tolerance := note.press_window if at < note.start else note.late_press_window

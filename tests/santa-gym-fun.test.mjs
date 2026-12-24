@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore, createWallet } from "../web/gift-wallet.mjs";
+import { SONG_LIMITS } from "../web/gift-wallet-core.mjs";
 import { growth, LEVELS } from "../web/santa-gym-core.mjs";
 import {
-  daysToChristmas, duoPoses, greeting, LINES, news, nextTraining, records, sendoffDue, stamps, teaser, training, TRAINING,
+  daysToChristmas, duoPoses, greeting, LINES, news, nextTraining, records, sendoffDue, SONG_NAMES, stamps, teaser, training, TRAINING,
 } from "../web/santa-gym-fun.mjs";
 
 const DAY = 86_400_000;
@@ -31,7 +32,8 @@ test("the record board keeps the best runs, perfect songs and play days", () => 
   assert.equal(board.bestSong.songId, "silent");
   assert.equal(board.bestSong.fresh, true);
   assert.equal(board.perfectSongs, 1);
-  assert.equal(board.songTotal, 6);
+  assert.equal(board.songTotal, 12);
+  assert.deepEqual(Object.keys(SONG_NAMES), Object.keys(SONG_LIMITS), "every song has a name in the gym");
   assert.equal(board.days, 3);
   assert.deepEqual([board.punches, board.songs], [2, 2]);
 });
