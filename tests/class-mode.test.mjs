@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore, createWallet } from "../web/gift-wallet.mjs";
 import { fillLevel, percentText } from "../planning/world/class-map.mjs";
-import { createClassGame, leftText, newFlights, studentGroups } from "../web/class-mode.mjs";
+import { createClassGame, leftText, newFlights, sentRanking, studentGroups } from "../web/class-mode.mjs";
 
 const ROUND = "11111111-1111-4111-8111-111111111111";
 const targets = { korea: 6_446_600, world: 2_403_157_988 };
@@ -81,4 +81,10 @@ test("the teacher sees every student once: playing now, ready, or not started", 
   const players = [{ number: 1, here: true }, { number: 2, here: false }];
   assert.deepEqual(studentGroups({ students, players }), { all: 4, here: [1], ready: [2, 3], missing: [4] });
   assert.deepEqual(studentGroups({ players: [] }), { all: 0, here: [], ready: [], missing: [] });
+});
+
+test("the ranking puts the most sent first, shares ties and leaves out who sent nothing", () => {
+  const players = [{ number: 1, sent: 5 }, { number: 2, sent: 9 }, { number: 3, sent: 0 }, { number: 4, sent: 5 }, { number: 5, sent: 1 }];
+  assert.deepEqual(sentRanking(players).map(({ rank, number }) => [rank, number]), [[1, 2], [2, 1], [2, 4], [4, 5]]);
+  assert.deepEqual(sentRanking([{ number: 1 }]), []); // a server that does not send amounts yet
 });
