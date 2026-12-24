@@ -45,7 +45,7 @@ make web-build && make web-serve   # 현재 소스의 공개 게임을 http://12
 | `modes/gift_punch/` | 선물펀치. `DESIGN.md`, `IMPLEMENTATION.md`부터 읽기 | |
 | `modes/shared/` | 두 게임 공용: `feel.gd`(진동 패턴·화면 흔들림), `gift_wallet.gd`(지갑 연결), `fonts.gd`(보조 글꼴 설치) | 값은 [손맛과 화면 지침](planning/game-feel.md)과 함께 고친다 |
 | `web/gift-wallet-core.mjs`, `web/gift-wallet.mjs` | 지갑 규칙(순수 함수)과 IndexedDB 저장·탭 간 알림, 백업(`buildBackup`·`checkBackup`·`exportBackup`·`restore`). Godot는 `window.xmasWallet.request`로 부른다 | 계약 v1. 규칙을 바꾸면 `tests/gift-wallet.test.mjs` |
-| `web/santa-account.mjs`, `web/santa-sync.mjs`, `web/gift-ledger.mjs`, `web/account-panel.*` | 놀스토리 계정으로 지갑 저장(선택 로그인). 규격은 [계정별 저장](planning/world/account.md) | 서버가 꺼져 있으면 첫 화면에 계정 줄이 나오지 않는다 |
+| `web/santa-account.mjs`, `web/santa-sync.mjs`, `web/gift-ledger.mjs`, `web/account-panel.*`, `web/knol-login.mjs`, `web/admin-page.mjs` | 놀스토리 계정으로 지갑 저장(선택 로그인). 규격은 [계정별 저장](planning/world/account.md) | 서버가 꺼져 있으면 첫 화면에 계정 줄이 나오지 않는다 |
 | `planning/game-feel.md` | 손맛·화면 부품·재도전 장치 기준 | |
 | `tools/render_punch.gd`, `tools/render_delivery.gd` | 주요 장면을 PNG로 저장(`SHOT_DIR`) | 화면 확인용 |
 | `tools/punch_balance.gd` | 가상 플레이어 4종으로 펀치 한 판 묶음 수·메달 분포·곡 재고 회복 판 수 측정(`make punch-balance`, `ROUNDS=`) | 결과 표는 `modes/gift_punch/IMPLEMENTATION.md#밸런스-측정` |

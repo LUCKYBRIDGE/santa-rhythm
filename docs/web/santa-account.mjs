@@ -2,6 +2,7 @@
 // Accounts belong to 놀스토리: this file asks its server, never shows a password field and never sees the account id.
 import { createIndexedDbStore, createWallet, DB_NAME } from "./gift-wallet.mjs";
 import { summarize } from "./gift-wallet-core.mjs";
+import { openLogin } from "./knol-login.mjs";
 import { clearStore, createSync, readStore, recordOf, uploadRecord } from "./santa-sync.mjs";
 
 const MARK = "santa-account-v1";
@@ -23,6 +24,16 @@ const write = (storage, key, value) => { try { if (value === null) storage.remov
 const parsed = text => { try { return JSON.parse(text ?? "null"); } catch { return null; } };
 
 export const accountLink = () => { const origin = storyOrigin(); return origin && origin + "/login?from=santa"; };
+// The shared sign-in window over this page (놀스토리 shows it, so no password is ever typed here). Kakao and Google leave
+// for their own page and come back; a modified click still opens the plain sign-in page.
+export function openAccount(event, onChanged = () => location.reload()) {
+  const story = storyOrigin();
+  if (!story || event?.ctrlKey || event?.metaKey || event?.shiftKey) return;
+  event?.preventDefault();
+  openLogin({ story, from: "santa", onClose: changed => { if (changed) onChanged(); } });
+}
+export const studentLink = () => { const origin = storyOrigin(); return origin && origin + "/student"; };
+export const KNOLQUIZ_MY = "https://knolquiz.com/my";
 // Teachers manage their class and its student accounts in 놀스토리.
 export const teacherLink = tab => { const origin = storyOrigin(); return origin && origin + "/teacher" + (tab ? "?tab=" + tab : ""); };
 // Whoever leaves the class page to sign in comes back to it, not only to the lobby.
@@ -117,6 +128,8 @@ async function classCall(path, body) {
   if (!now.signedIn) throw Object.assign(new Error("SESSION_REQUIRED"), { code: "SESSION_REQUIRED" });
   return call(path, { body, player: now.playerId });
 }
+// 운영 현황: counts for the operators of 놀스토리. Anyone else gets ADMIN_ONLY.
+export const adminView = () => classCall("/admin");
 export const classView = () => classCall("/class");
 export const openClass = minutes => classCall("/class/open", { minutes });
 export const closeClass = () => classCall("/class/close", {});

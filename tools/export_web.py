@@ -71,6 +71,8 @@ WORLD_ASSETS = (
     "web/santa-account.mjs",
     "web/santa-sync.mjs",
     "web/account-panel.mjs",
+    "web/admin-page.mjs",
+    "web/knol-login.mjs",
     "web/account-panel.css",
     "web/class-mode.mjs",
     "web/class-page.mjs",

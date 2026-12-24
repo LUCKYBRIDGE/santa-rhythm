@@ -1,5 +1,5 @@
 // Lobby: the account line and its window (planning/world/account.md). Every decision about records is made here by the player.
-import { accountLink, accountState, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, teacherLink, usingAccount, watchAccount } from "./santa-account.mjs";
+import { accountLink, accountState, openAccount, studentLink, KNOLQUIZ_MY, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, teacherLink, usingAccount, watchAccount } from "./santa-account.mjs";
 import { formatGifts } from "./gift-wallet.mjs";
 
 const el = (tag, props = {}, ...children) => {
@@ -28,14 +28,17 @@ const ERRORS = {
 };
 const errorText = code => ERRORS[code] ?? "연결하지 못했어요. 기록은 바뀌지 않았어요. 잠시 뒤 다시 눌러 주세요.";
 
-export async function mountAccount({ bar, dialog, reload = () => location.reload(), onPlayer = () => {} }) {
+export async function mountAccount({ bar, dialog, reload = () => location.reload(), onPlayer = () => {}, links }) {
   const show = (title, detail, action, status = "") => {
     const text = el("span", {}, el("b", { textContent: title }), detail);
     text.dataset.status = status;
     bar.replaceChildren(text, action);
     bar.hidden = false;
   };
-  const link = () => el("a", { href: accountLink(), textContent: "로그인" });
+  const link = (textContent = "로그인") => el("a", { href: accountLink(), textContent, onclick: openAccount });
+  // Signing out is for all three services at once, so it says so.
+  const leaveLink = () => el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기", onclick(event) { dialog.close(); openAccount(event); } });
+  const place = (textContent, href) => el("a", { href, textContent });
   const manage = () => el("button", { type: "button", className: "quiet", textContent: "계정", onclick: openMenu });
   const say = (text, error = false) => {
     const line = dialog.querySelector(".msg");
@@ -49,6 +52,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   };
   const closer = (textContent = "닫기", then) => el("button", { type: "button", className: "quiet", textContent, onclick() { dialog.close(); then?.(); } });
 
+  let signedIn;
   function openMenu() {
     const mark = usingAccount();
     if (!mark) return reload();
@@ -64,9 +68,13 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       event.target.disabled = false;
       say(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요.", status !== "saved");
     } }));
-    if (mark.role === "teacher") row.append(el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
-    if (mark.role === "member") lines.push(el("p", { textContent: "선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들면 우리 반 함께 모으기를 열 수 있어요." }));
-    row.append(el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기" }));
+    const teaches = mark.role === "teacher";
+    if (teaches) row.append(place("교사 페이지 (학급 시간)", "?class"), el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
+    if (mark.role === "student") row.append(place("학생 페이지 (우리 반 모으기)", "?class"), place("내 과제 (놀스토리)", studentLink()));
+    if (signedIn?.admin) row.append(place("리듬 산타 운영 현황", "?admin"));
+    row.append(place(mark.role === "student" ? "학생 페이지 (놀퀴즈)" : "교사 페이지 (놀퀴즈)", KNOLQUIZ_MY));
+    row.append(leaveLink());
+    lines.push(el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }));
     open(playerLabel(mark), "모은 선물, 보낸 선물, 산타와 순록의 힘, 세계지도 기록을 계정에 저장해요. 곡과 펀치의 최고기록은 이 기기에만 있어요.", ...lines, row, closer());
   }
 
@@ -96,7 +104,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   }
   function ask(now, plan) {
     const label = playerLabel(now);
-    const notNow = closer("나중에 하기", () => { later(now.playerId); waitingLine(now, plan); });
+    const notNow = el("div", { className: "choices" }, closer("나중에 하기", () => { later(now.playerId); waitingLine(now, plan); }), leaveLink());
     if (plan.choice === "new") {
       open(label + " 계정에 저장할까요?", "선물과 성장, 세계지도 기록을 계정에 저장해요. 다른 기기에서 로그인해도 이어서 할 수 있어요.",
         el("div", { className: "choices" }, choice(now, plan, "계정에 저장하며 시작하기", "new", "main")), notNow);
@@ -124,7 +132,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   addEventListener("pageshow", event => { if (event.persisted && navigator.onLine) reload(); });
   if (usingAccount()) {
     if (takeClassReturn()) return location.replace("?class");
-    checkSession().then(now => { if (now.signedIn) onPlayer(now); }).catch(() => {});
+    checkSession().then(now => { if (now.signedIn) { signedIn = now; onPlayer(now); } }).catch(() => {});
     const label = playerLabel(usingAccount());
     watchAccount(({ status, dropped }) => {
       // The sign-in ended while this page was open: reopen on this browser's own wallet.
@@ -135,6 +143,8 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   }
   let now;
   try { now = await checkSession(); } catch { bar.hidden = true; return; } // accounts are off or unreachable: the game is as before
+  // Guests see both pages; a teacher or a student has the class tile instead.
+  if (links) links.hidden = now.signedIn;
   if (!now.signedIn) {
     // Signing in may finish in another tab. Coming back to this one is enough to go on.
     let asked = Date.now();
@@ -145,10 +155,13 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       if (again?.signedIn) reload();
     });
     const ended = takeEndedNotice();
+    // An ordinary 놀스토리 account plays like a guest here. What it saved before stays in the account.
+    if (now.member) return show("선생님과 학생만 로그인해요", "선생님은 교사 등록을 하면 기록을 이어서 저장해요", link("교사 등록"));
     return ended ? show(ended + " 로그인이 끝났어요", "다시 로그인하면 이어서 할 수 있어요", link())
       : show("로그인하면 기록을 저장해요", "다른 기기에서도 이어서 할 수 있어요", link());
   }
   if (now.role === "teacher" && takeClassReturn()) return location.replace("?class");
+  signedIn = now;
   onPlayer(now);
   const plan = await planConnection(now);
   if (plan.choice === "account") {
