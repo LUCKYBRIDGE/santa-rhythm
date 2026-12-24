@@ -174,5 +174,6 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
     return show(playerLabel(now), "계정 기록을 불러오지 못했어요", el("button", { type: "button", textContent: "다시", onclick: reload }), "waiting");
   }
   waitingLine(now, plan);
-  if (later() !== now.playerId) ask(now, plan);
+  // A teacher comes to run the class: the line above offers saving, and no window stands in the way.
+  if (later() !== now.playerId && now.role !== "teacher") ask(now, plan);
 }
