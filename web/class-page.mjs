@@ -76,7 +76,7 @@ export async function mountClass(root, { wallet }) {
   function renderActions() {
     const open = view.round && view.round.closesAt > Date.now() + skew;
     if (view.teaches) {
-      actions.replaceChildren(...(open ? [button("10분 더 열기", "", () => change(() => openClass(Math.min(40, 10 + 10 * Math.ceil((view.round.closesAt - Date.now() - skew) / 600_000)))), "main"),
+      actions.replaceChildren(...(open ? [button("10분 더 열기", "", () => change(() => openClass(Math.min(60, 10 + Math.round((view.round.closesAt - Date.now() - skew) / 60_000)))), "main"),
         button("지금 닫기", "", () => change(closeClass))]
         : [10, 20, 30, 40].map(minutes => button(minutes + "분 열기", "", () => change(() => openClass(minutes)), minutes === 20 ? "main" : ""))));
       return;
