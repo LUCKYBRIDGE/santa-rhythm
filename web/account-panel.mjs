@@ -1,6 +1,7 @@
 // Lobby: the account line and its window (planning/world/account.md). Every decision about records is made here by the player.
-import { accountLink, accountState, openAccount, studentLink, KNOLQUIZ_MY, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, teacherLink, usingAccount, watchAccount } from "./santa-account.mjs";
+import { accountLink, accountState, openAccount, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, usingAccount, watchAccount } from "./santa-account.mjs";
 import { formatGifts } from "./gift-wallet.mjs";
+import { serviceMoves } from "./service-moves.mjs";
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -39,7 +40,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   // Signing out is for all three services at once, so it says so.
   const leaveLink = () => el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기", onclick(event) { dialog.close(); openAccount(event); } });
   const place = (textContent, href) => el("a", { href, textContent });
-  const manage = () => el("button", { type: "button", className: "quiet", textContent: "계정", onclick: openMenu });
+  const manage = plan => el("button", { type: "button", className: "quiet", textContent: "계정", onclick: () => openMenu(plan) });
   const say = (text, error = false) => {
     const line = dialog.querySelector(".msg");
     line.textContent = text;
@@ -53,14 +54,16 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   const closer = (textContent = "닫기", then) => el("button", { type: "button", className: "quiet", textContent, onclick() { dialog.close(); then?.(); } });
 
   let signedIn;
-  function openMenu() {
-    const mark = usingAccount();
+  // `plan`: signed in, but the record is still this browser's own.
+  function openMenu(plan) {
+    const mark = usingAccount() ?? (plan && signedIn);
     if (!mark) return reload();
     const now = accountState();
     const lines = [];
     if (now.dropped) lines.push(el("p", { className: "warn", textContent: `다른 기기에서도 함께 놀아서 선물이 모자란 기록 ${now.dropped}개는 더하지 못했어요.` }));
     const row = el("div", { className: "choices" });
-    if (now.status !== "saved") row.append(el("button", { type: "button", className: "main", textContent: "지금 저장하기", async onclick(event) {
+    if (plan) row.append(el("button", { type: "button", className: "main", textContent: "계정에 저장하기", onclick: () => ask(signedIn, plan) }));
+    else if (now.status !== "saved") row.append(el("button", { type: "button", className: "main", textContent: "지금 저장하기", async onclick(event) {
       event.target.disabled = true;
       say("저장하는 중이에요.");
       await saveNow();
@@ -69,11 +72,10 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       say(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요.", status !== "saved");
     } }));
     const teaches = mark.role === "teacher";
-    if (teaches) row.append(place("교사 페이지 (학급 시간)", "?class"), el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
-    if (mark.role === "student") row.append(place("학생 페이지 (우리 반 모으기)", "?class"), place("내 과제 (놀스토리)", studentLink()));
+    if (teaches) row.append(place("교사 페이지 (학급 시간)", "?class"));
+    if (mark.role === "student") row.append(place("학생 페이지 (우리 반 모으기)", "?class"));
     if (signedIn?.admin) row.append(place("리듬 산타 운영 현황", "?admin"));
-    row.append(place(mark.role === "student" ? "학생 페이지 (놀퀴즈)" : "교사 페이지 (놀퀴즈)", KNOLQUIZ_MY));
-    row.append(leaveLink());
+    row.append(serviceMoves(mark.role), leaveLink());
     lines.push(el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }));
     open(playerLabel(mark), "모은 선물, 보낸 선물, 산타와 순록의 힘, 세계지도 기록을 계정에 저장해요. 곡과 펀치의 최고기록은 이 기기에만 있어요.", ...lines, row, closer());
   }
@@ -126,7 +128,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
         el("button", { type: "button", textContent: "다시 고르기", onclick: () => ask(now, plan) })));
   }
   const waitingLine = (now, plan) => show(playerLabel(now) + " 계정으로 로그인했어요", "아직 계정에 저장하지 않아요",
-    el("button", { type: "button", textContent: "저장하기", onclick: () => ask(now, plan) }));
+    now.role === "teacher" ? manage(plan) : el("button", { type: "button", textContent: "저장하기", onclick: () => ask(now, plan) }));
 
   // The browser's back button after signing in shows the kept page from before: look again.
   addEventListener("pageshow", event => { if (event.persisted && navigator.onLine) reload(); });

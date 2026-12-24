@@ -1,4 +1,5 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
+import { serviceMoves } from "./service-moves.mjs";
 import { accountLink, checkSession, classView, connect, planConnection, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
 import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
 import { growth } from "./santa-gym-core.mjs";
@@ -52,9 +53,17 @@ export async function mountClass(root, { wallet }) {
     link.onclick = event => { returnToClass(); openAccount(event, () => { takeClassReturn(); location.reload(); }); };
     return link;
   };
-  // Who is signed in, and the way out: a classroom tablet is handed on many times a day.
+  // Who is signed in, the other two services, and the way out: a classroom tablet is handed on many times a day.
+  const menu = el("dialog", { className: "backup", ariaLabel: "내 계정" });
+  const openMenu = () => {
+    menu.replaceChildren(el("h2", { textContent: playerLabel(now) }), el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }), serviceMoves(now.role),
+      el("button", { type: "button", className: "quiet", textContent: now.role === "student" ? "로그아웃" : "이름 고치기 · 로그아웃", onclick(event) { menu.close(); openAccount(event); } }),
+      el("button", { type: "button", className: "quiet", textContent: "닫기", onclick: () => menu.close() }));
+    root.append(menu);
+    menu.showModal();
+  };
   const me = (...label) => {
-    const item = el("button", { type: "button", className: "class-me", onclick: openAccount }, ...label);
+    const item = el("button", { type: "button", className: "class-me", onclick: openMenu }, ...label);
     item.setAttribute("aria-label", "내 계정 · " + playerLabel(now));
     item.setAttribute("aria-haspopup", "dialog");
     return item;
