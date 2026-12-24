@@ -55,6 +55,8 @@ const TEST_VIBRATION_MS := 160
 const TOUCH_BUTTON_HEIGHT := 100.0
 const EDGE_CONTACT := 4000000
 const RESULT_GROUPS := [["최고", ["perfect"]], ["훌륭", ["great"]], ["보통", ["good", "okay"]], ["별로·놓침", ["bad", "miss"]]]
+# Same full-volume window as player_melody.gd.
+const EXACT_PRESS := 0.045
 const RECORD_LABELS := {"accuracy": "정확도", "score": "점수", "delivered": "성공 음표", "combo": "콤보"}
 
 enum Run { MENU, PLAYING, PAUSED, COUNT_IN, COMPLETE, BRIEFING }
@@ -1290,7 +1292,7 @@ func animate_flight(delta: float) -> void:
 	var sleigh_size := 1.0 if state == Run.MENU else 1.06
 	var recoil := smoothstep(0.0, 0.16, track.launch_timer)
 	santa.position = Vector2(223.5 + sin(ambient*1.35)*5.5*coast,
-		flight_height + score_layout * 380.0 + (sin(ambient*2.85)*5.8 + sin(ambient*4.2)*1.5)*coast - recoil * 6.0)
+		flight_height + score_layout * 380.0 + (sin(ambient*2.85)*5.8 + sin(ambient*4.2)*1.5)*coast - recoil * 6.0 * track.launch_power)
 	santa.rotation = sin(ambient*1.72) * 0.036 * coast
 	santa.scale = Vector2.ONE * (sleigh_size - score_layout * 0.27 + sin(ambient*2.45)*0.012)
 	santa_material.set_shader_parameter("stride",ambient)
@@ -1335,12 +1337,15 @@ func on_resolved(result: Dictionary) -> void:
 	if fever_before == -1 and song_progress.fever_trigger_note != -1:
 		haptics.play("fever")
 		shake.add(0.55)
+		track.call_out("피버!", Track.GOLD)
 	elif song_progress.combo_tier(song_progress.combo) > previous_tier:
 		haptics.play("combo_tier")
 		shake.add(0.3)
+		track.call_out("%d 콤보!" % song_progress.combo, Track.GOLD)
 	elif previous_combo >= 8 and song_progress.combo == 0:
 		haptics.play("combo_break")
 		shake.add(0.2)
+		track.call_out("콤보 끊김", Track.LILAC)
 	if grade != "miss":
 		track.show_judgment(result)
 		if grade in ["okay", "good", "great", "perfect"]:
@@ -1517,12 +1522,17 @@ func press_pad(pad: int, contact: int) -> void:
 	track.pad_down[pad] += 1
 	var accepted := judge.press(pad, contact, at, score_visible)
 	track.touch(pad, accepted)
-	if not chart.rest_at(at):
-		haptics.play("tap" if accepted else "tick")
 	if not accepted:
+		if not chart.rest_at(at):
+			haptics.play("tick")
 		return
 	var note: Chart.Entry = chart.entries[judge.contacts[contact]]
 	var hold: Dictionary = judge.active[note.lane]
+	# On the beat the finger gets a firmer tick and a brighter flash; the score is not affected.
+	var exact: bool = not hold["resumed"] and absf(at - note.start) <= minf(EXACT_PRESS, note.delivery_window)
+	track.burst_press(note.lane, exact)
+	if not chart.rest_at(at):
+		haptics.play("tap_exact" if exact else "tap")
 	melody.play(note, at, hold["release_at"])
 	if not hold["resumed"]:
 		play_effect("tap", -14.0, pow(2.0, (note.pitch - 64) / 12.0))

@@ -9,6 +9,7 @@ const SETTINGS := "user://settings.cfg"
 const PATTERNS := {
 	"tick": [0, 0.25, [10]],
 	"tap": [1, 0.45, [16]],
+	"tap_exact": [1, 0.62, [24]],
 	"hit": [1, 0.55, [22]],
 	"hit_2": [1, 0.62, [26]],
 	"hit_3": [1, 0.70, [30]],
@@ -125,21 +126,36 @@ class Shake:
 	const MAX_OFFSET := 16.0
 	const MAX_ROTATION := 0.018
 	const DECAY := 2.6
+	const PUSH_STIFFNESS := 900.0
+	const PUSH_DAMPING := 32.0
 	var trauma := 0.0
 	var time := 0.0
+	var push := Vector2.ZERO
+	var push_speed := Vector2.ZERO
 	var reduced := false
 
 	func add(amount: float) -> void:
 		if not reduced:
 			trauma = minf(1.0, trauma + amount)
 
+	## Knocks the picture one way; a stiff spring brings it back with one small overshoot.
+	func kick(direction: Vector2, pixels: float) -> void:
+		if not reduced:
+			push = (push + direction * pixels).limit_length(MAX_OFFSET)
+
 	func update(delta: float) -> void:
 		time += delta
+		var left := minf(delta, 0.1)
+		while left > 0.0:
+			var step := minf(left, 1.0 / 120.0)
+			push_speed += (push * -PUSH_STIFFNESS - push_speed * PUSH_DAMPING) * step
+			push += push_speed * step
+			left -= step
 		trauma = maxf(0.0, trauma - DECAY * delta)
 
 	func offset() -> Vector2:
 		var power := trauma * trauma
-		return Vector2(noise(time * 31.0, 1.3), noise(time * 29.0, 7.1)) * MAX_OFFSET * power
+		return Vector2(noise(time * 31.0, 1.3), noise(time * 29.0, 7.1)) * MAX_OFFSET * power + push
 
 	func rotation() -> float:
 		return noise(time * 23.0, 4.7) * MAX_ROTATION * trauma * trauma
@@ -149,6 +165,8 @@ class Shake:
 
 	func clear() -> void:
 		trauma = 0.0
+		push = Vector2.ZERO
+		push_speed = Vector2.ZERO
 
 static func load_reduced_effects() -> bool:
 	var settings := ConfigFile.new()

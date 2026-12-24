@@ -73,6 +73,17 @@ var pad_styles: Array[StyleBoxFlat] = []
 var combo_style := StyleBoxFlat.new()
 var combo_highlight := StyleBoxFlat.new()
 var combo_flash := 0.0
+# Hit-line bursts: a press answers at once, a release answers by grade.
+const PRESS_BURST := 0.26
+const RELEASE_BURST := 0.42
+const CALLOUT_TIME := 0.85
+const MAX_BURSTS := 8
+var bursts: Array[Dictionary] = []
+var pad_push: Array[float] = [0.0, 0.0]
+var callout := ""
+var callout_tint := GOLD
+var callout_left := 0.0
+var launch_power := 1.0
 var fever_style := StyleBoxFlat.new()
 var rest_style := StyleBoxFlat.new()
 
@@ -113,11 +124,30 @@ func clear_effects() -> void:
 	release_timers.fill(0.0)
 	launch_timer = 0.0
 	combo_flash = 0.0
+	bursts.clear()
+	pad_push.fill(0.0)
+	callout_left = 0.0
+	launch_power = 1.0
 	result_rank = -1
 
 func touch(pad: int, accepted: bool) -> void:
 	hit_timers[pad] = 0.21 if accepted else 0.08
 	accepted_hits[pad] = accepted
+	pad_push[pad] = 1.0
+
+func burst_press(lane: int, exact: bool) -> void:
+	add_burst({"lane": lane, "age": 0.0, "life": PRESS_BURST, "rank": 4 if exact else 1, "press": true,
+		"tint": IVORY if exact else LANE_ACCENTS[lane]})
+
+func add_burst(burst: Dictionary) -> void:
+	if bursts.size() >= MAX_BURSTS:
+		bursts.pop_front()
+	bursts.append(burst)
+
+func call_out(text: String, tint: Color) -> void:
+	callout = text
+	callout_tint = tint
+	callout_left = CALLOUT_TIME
 
 func show_judgment(result: Dictionary) -> void:
 	var lane: int = result.get("pad", result["lane"])
@@ -126,6 +156,9 @@ func show_judgment(result: Dictionary) -> void:
 			"hint": TIMING_HINTS.get(result.get("reason", ""), ""), "start": time, "until": time + 0.73}
 		if Grades.delivered(result["grade"]):
 			release_timers[lane] = 0.24
+			var feedback: Dictionary = Grades.FEEDBACK[result["grade"]]
+			add_burst({"lane": result["lane"], "age": 0.0, "life": RELEASE_BURST, "rank": feedback["rank"],
+				"press": false, "tint": feedback["accent"]})
 
 func finish_box(note: Chart.Entry, missed := false) -> void:
 	if score_mode or span_bounds(note).x >= size.y:
@@ -138,6 +171,7 @@ func deliver(result: Dictionary, fever := false) -> void:
 		show_judgment(result)
 		return
 	launch_timer = 0.16
+	launch_power = 1.0 + maxi(0, Grades.FEEDBACK[grade]["rank"]) * 0.35
 	gifts.append({"id": result["id"], "lane": result["lane"], "grade": grade, "start": result["at"],
 		"duration": Grades.FEEDBACK[grade]["flight"], "origin": departure,
 		"landed_at": INF, "landing": village.target_point(result["id"], grade, size), "fever": fever})
@@ -145,6 +179,14 @@ func deliver(result: Dictionary, fever := false) -> void:
 func update_effects(delta: float) -> void:
 	launch_timer = maxf(0.0, launch_timer - delta)
 	combo_flash = move_toward(combo_flash, 0.0, delta * 3.3)
+	callout_left = maxf(0.0, callout_left - delta)
+	for i in range(bursts.size() - 1, -1, -1):
+		bursts[i]["age"] += delta
+		if bursts[i]["age"] >= bursts[i]["life"]:
+			bursts.remove_at(i)
+	for pad in range(PAD_NAMES.size()):
+		# A held pad stays partly sunk; a lifted one springs back.
+		pad_push[pad] = move_toward(pad_push[pad], 0.55 if pad_down[pad] > 0 else 0.0, delta * 7.0)
 	for id in departing_boxes.keys():
 		if departing_bounds(departing_boxes[id]).x >= size.y:
 			departing_boxes.erase(id)
@@ -184,6 +226,7 @@ func _draw() -> void:
 	if not score_mode and not count_visible:
 		draw_measure()
 	draw_control_hints()
+	draw_callout()
 
 func draw_snow() -> void:
 	var cold := maxf(-village_mood, 0.0)
@@ -244,7 +287,7 @@ func draw_combo_hud() -> void:
 	var title := "콤보  +%d%%" % bonus if bonus > 0 else "콤보"
 	centered(font, streak.get_center() + Vector2(0, -13.0), title, 18, ink)
 	centered(font, streak.get_center() + Vector2(0, 27.0), str(combo),
-		41 if reduced_effects else 41 + roundi(combo_flash * 4.0), IVORY.lerp(ink, combo_flash))
+		41 if reduced_effects else 41 + roundi(combo_flash * 11.0), IVORY.lerp(ink, combo_flash))
 	draw_fever_gauge()
 
 func draw_song_progress() -> void:
@@ -363,6 +406,76 @@ func draw_track() -> void:
 			var bloom := 1.0 - release_timers[lane] / 0.24
 			var center := Vector2(x + side_bottom * 0.5, HIT + 10)
 			draw_arc(center, 11.0 + bloom * 30.0, 0.12, PI - 0.12, 18, Color(GOLD, (1.0-bloom)*0.75), 2.6, true)
+	if not reduced_effects:
+		for lane in range(2):
+			if judge.active.has(lane):
+				draw_hold_sparks(lane)
+		for burst in bursts:
+			draw_line_burst(burst)
+
+func lane_center(lane: int) -> float:
+	return size.x * 0.5 + outer_at(HIT) * (-0.5 if lane == 0 else 0.5)
+
+# Sparks grind off the lower edge of a held box into the dark below the line, clear of the notes.
+func draw_hold_sparks(lane: int) -> void:
+	var note: Chart.Entry = chart.entries[judge.active[lane]["id"]]
+	if note.start > time:
+		return
+	var center := lane_center(lane)
+	var half := outer_at(HIT) * 0.46
+	var edge := maxf(HIT, span_bounds(note).y)
+	for i in range(12):
+		var turn := ambient * 2.4 + i * 0.137
+		var age := fposmod(turn, 1.0)
+		var seat := sin(floorf(turn) * 12.9898 + i * 78.233)
+		var where := Vector2(center + seat * half * (1.0 + age * 0.15),
+			edge + 4.0 + age * (34.0 + 44.0 * absf(sin(i * 1.7))))
+		draw_sparkle(where, 10.0 * (1.0 - age) + 1.5, Color(HELD_FILL.lerp(IVORY, 0.4), 1.0 - age))
+
+func draw_line_burst(burst: Dictionary) -> void:
+	var t: float = burst["age"] / burst["life"]
+	var fade := 1.0 - t
+	var travel := 1.0 - pow(fade, 3.0)
+	var rank: int = burst["rank"]
+	var tint: Color = burst["tint"]
+	var center := Vector2(lane_center(burst["lane"]), HIT)
+	var half := outer_at(HIT) * 0.5
+	if burst["press"]:
+		# Light shoots from the pad to the line on the same frame, tying the finger to the note.
+		# It stays below the line so it never washes out a note's label.
+		var clear := Color(tint, 0.04 * fade)
+		var glow := Color(tint, fade * fade * (0.34 + rank * 0.07))
+		var pad := pad_rect(burst["lane"])
+		draw_polygon(PackedVector2Array([center + Vector2(-half, 6), center + Vector2(half, 6),
+			Vector2(pad.end.x - 24.0, PAD_TOP), Vector2(pad.position.x + 24.0, PAD_TOP)]),
+			PackedColorArray([glow, glow, clear, clear]))
+	else:
+		var ring := 24.0 + travel * (54.0 + rank * 15.0)
+		draw_set_transform(center, 0.0, Vector2(1.0, 0.42))
+		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 32, Color(tint, fade * 0.9), 2.0 + 5.0 * fade, true)
+		if rank >= 4:
+			draw_arc(Vector2.ZERO, ring * 0.66, 0.0, TAU, 28, Color(IVORY, fade * fade), 3.5, true)
+		draw_set_transform(Vector2.ZERO)
+	var count := 6 + rank * 2 if burst["press"] else 4 + rank * 3
+	# A press sprays below the line; a release bursts up from it. Better timing throws more and farther.
+	var way := 1.0 if burst["press"] else -1.0
+	for i in range(count):
+		var angle := lerpf(PI * 0.06, PI * 0.94, (i + 0.5) / count) * way
+		var reach := (58.0 + rank * 16.0) * (0.68 + 0.32 * absf(sin(i * 2.4 + rank)))
+		var where := center + Vector2(cos(angle) * reach * 1.45, sin(angle) * reach) * travel + Vector2(0.0, 46.0 * t * t)
+		draw_sparkle(where, (7.0 + rank * 1.8) * fade, Color(tint, fade))
+
+func draw_callout() -> void:
+	if callout_left <= 0.0:
+		return
+	var age := CALLOUT_TIME - callout_left
+	var fade := clampf(callout_left / 0.25, 0.0, 1.0)
+	var pop := 1.0 if reduced_effects else 1.0 + 0.45 * maxf(0.0, 1.0 - age / 0.14)
+	draw_set_transform(Vector2(size.x * 0.5, 246.0), 0.0, Vector2.ONE * pop)
+	var width := font.get_string_size(callout, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	draw_string_outline(font, Vector2(-width * 0.5, 0.0), callout, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, 12, Color(NIGHT, fade))
+	centered(font, Vector2.ZERO, callout, 44, Color(callout_tint, fade))
+	draw_set_transform(Vector2.ZERO)
 
 func draw_house_beacon() -> void:
 	var id := village.current_target
@@ -643,9 +756,12 @@ func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 	elif has_notice and not active:
 		style.border_color = Grades.FEEDBACK[notice["grade"]]["accent"]
 	var plate := rect.grow(-1.0 if active else -2.0)
-	if down:
-		plate.position.y += 2.0
-		plate.size.y -= 2.0
+	# The pad sinks like a real key and gives a little sideways, then springs back.
+	var sink := (2.0 if down else 0.0) if reduced_effects else pad_push[pad] * 8.0
+	plate.position.y += sink
+	plate.size.y -= sink
+	if not reduced_effects:
+		plate = plate.grow_individual(-pad_push[pad] * 3.0, 0.0, -pad_push[pad] * 3.0, 0.0)
 	draw_style_box(style, plate)
 	if active:
 		var shine := Rect2(plate.position + Vector2(19, 9), Vector2(plate.size.x - 38, 4))

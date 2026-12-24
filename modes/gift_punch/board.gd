@@ -54,6 +54,11 @@ var streak_at := -1000
 var streak_count := 0
 var extend_at := -100000
 var final_pulse_at := -100000
+# Santa throws his weight at the box being hit, and each box tips away from the finger.
+const LUNGE_MS := 190
+var lunge_at := -1000
+var lunge := Vector2.ZERO
+var tips := {}
 var countdown_text := ""
 var countdown_at := -1000
 var paper: StyleBoxFlat
@@ -84,6 +89,8 @@ func reset(data: Round) -> void:
 	particles.clear()
 	floaters.clear()
 	seen.clear()
+	tips.clear()
+	lunge_at = -1000
 	displayed_gifts = 0
 	arrival_count = 0
 	arrival_at = -1000
@@ -115,6 +122,12 @@ func strike(point: Vector2, gift: Round.Gift, combo: int) -> void:
 	impacts.append({"point": point, "start": gift.last_hit_ms, "duration": BURST_MS if opened else IMPACT_MS,
 		"opened": opened, "ribbon": tint, "rest": gift.rest, "rotation": gift.hits * 0.73 + gift.slot * 0.39})
 	var center: Vector2 = CENTERS[gift.slot]
+	lunge_at = gift.last_hit_ms
+	lunge = SANTA.direction_to(center) * (1.0 if opened else 0.6)
+	if opened:
+		tips.erase(gift.id)
+	else:
+		tips[gift.id] = clampf((point.x - center.x) / (HIT_SIZE.x * 0.5), -1.0, 1.0)
 	if opened:
 		if gift.rest:
 			burst_stars(center, 18 + gift.required_hits * 6)
@@ -400,7 +413,9 @@ func draw_santa() -> void:
 	var since := now - arrival_at
 	var pop := 0.0 if reduced_effects else clampf(1.0 - since / 240.0, 0.0, 1.0)
 	var breath := 0.0 if reduced_effects else sin(now * 0.0021) * 2.5
-	draw_set_transform(SANTA + Vector2(pop * 4.0, breath - sin(PI * pop) * 5.0), pop * 0.03, Vector2.ONE * SANTA_SCALE)
+	var reach := 0.0 if reduced_effects else pow(clampf(1.0 - (now - lunge_at) / float(LUNGE_MS), 0.0, 1.0), 2.0)
+	draw_set_transform(SANTA + Vector2(pop * 4.0, breath - sin(PI * pop) * 5.0) + lunge * reach * 26.0,
+		pop * 0.03 + lunge.x * reach * 0.16, Vector2.ONE * SANTA_SCALE)
 	var coat := Color("#b3263c")
 	var coat_shade := Color("#7d1628")
 	var fur := Color("#f4efe6")
@@ -509,7 +524,10 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 	# Ground shadow stays on the floor.
 	draw_set_transform(center + Vector2(0, 94 * BOX_SCALE), 0.0, Vector2(squash.x * (1.0 + drop * -0.004), 1.0) * BOX_SCALE)
 	draw_colored_polygon(ellipse(Vector2.ZERO, Vector2(86, 13)), Color(0.02, 0.03, 0.10, 0.42 * opacity))
-	draw_set_transform(origin, spring * (0.067 if box.hits % 2 == 0 else -0.067), squash * BOX_SCALE)
+	var tip: float = tips.get(box.id, 0.0)
+	origin.x -= tip * compression * 12.0
+	var tilt := spring * 0.067 * (1.0 if box.hits % 2 == 0 else -1.0) - tip * compression * 0.11
+	draw_set_transform(origin, tilt, squash * BOX_SCALE)
 	if box.rest and not frozen and not reduced_effects:
 		var glow := 0.45 + 0.25 * sin(now * 0.008)
 		draw_rect(Rect2(-100, -92, 200, 186), Color(TIME_BLUE, 0.16 * glow), false, 10.0)
@@ -586,6 +604,7 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 			bar_color = GOLD
 		draw_line(Vector2(-80, 80), Vector2(-80 + 160.0 * remaining, 80), bar_color, 8.0, true)
 	if elapsed >= 0 and elapsed < 70 and not frozen and not reduced_effects:
+		draw_set_transform(origin, tilt, squash * BOX_SCALE)
 		draw_rect(Rect2(-91, -84 - lift, 182, 170 + lift), Color(1, 1, 1, 0.45 * (1.0 - elapsed / 70.0)))
 	if opacity < 1.0:
 		draw_rect(Rect2(-100, -124, 200, 214), Color(0.20, 0.30, 0.42, (1.0 - opacity) * 0.94))

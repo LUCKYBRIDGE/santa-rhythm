@@ -8,6 +8,7 @@ const BeatMarks = preload("res://scripts/beat_marks.gd")
 const Track = preload("res://scripts/track_view.gd")
 const Review = preload("res://scripts/round_review.gd")
 const Records = preload("res://scripts/delivery_records.gd")
+const Feel = preload("res://modes/shared/feel.gd")
 
 var failures := 0
 
@@ -32,6 +33,7 @@ func run() -> void:
 	test_judgment_grades()
 	test_fever()
 	test_beat_marks_and_lighting()
+	test_push()
 	test_review_sections()
 	test_timing_review()
 	test_local_records()
@@ -43,6 +45,23 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: rhythm windows, handover, replay, chart excerpts, local records, and scene.")
 	quit(0 if failures == 0 else 1)
+
+func test_push() -> void:
+	var shake := Feel.Shake.new()
+	shake.kick(Vector2.UP, 10.0)
+	check(is_equal_approx(shake.offset().y, -10.0), "A kick should move the picture on the same frame")
+	for i in range(30):
+		shake.update(1.0 / 60.0)
+	check(shake.offset().length() < 0.2, "A kick should settle within half a second")
+	for i in range(20):
+		shake.kick(Vector2.UP, 10.0)
+	check(shake.offset().length() <= shake.MAX_OFFSET + 0.01, "Rapid punches must not push the picture off the screen")
+	shake.update(1.0)
+	check(shake.offset().is_finite() and shake.offset().length() <= shake.MAX_OFFSET, "A slow frame must not blow up the spring")
+	shake.clear()
+	shake.reduced = true
+	shake.kick(Vector2.UP, 10.0)
+	check(shake.offset() == Vector2.ZERO, "Reduced effects should ignore kicks")
 
 func test_beat_marks_and_lighting() -> void:
 	check(is_equal_approx(BeatMarks.span_width(1, 20), 10.0), "An eighth note should use only one half-mark")
@@ -347,6 +366,11 @@ func test_early_release_box(game) -> void:
 	game.elapsed = note.start
 	track.time = game.elapsed
 	screen_touch(game, 36, pad, true)
+	check(track.bursts.size() == 1 and track.bursts[0]["press"] and track.bursts[0]["rank"] == 4,
+		"An on-beat press should answer with the bright burst at once")
+	track.update_effects(1.0)
+	check(track.bursts.is_empty() and is_equal_approx(track.pad_push[note.lane], 0.55),
+		"The burst should end while the held pad stays sunk")
 	game.elapsed = note.start + 0.60
 	track.time = game.elapsed
 	screen_touch(game, 36, pad, false)

@@ -26,6 +26,30 @@ func run() -> void:
 	game.wallet.summary = {"owned": 5000000, "ready": 0, "dispatched": 0}
 	game.request_start("carol")
 	game.music.stop()
+	# Hold the clock on the first note to look at the press, hold and release effects.
+	var note = game.chart.notes[0]
+	game.set_process(false)
+	game.count_label.text = ""
+	game.track.count_visible = false
+	game.elapsed = note.start
+	game.track.time = note.start
+	game.press_pad(note.lane, 1)
+	game.track.update_effects(0.05)
+	game.track.queue_redraw()
+	await snap("delivery-press")
+	game.elapsed = (note.start + note.finish) * 0.5
+	game.track.time = game.elapsed
+	game.track.update_effects(0.3)
+	game.track.queue_redraw()
+	await snap("delivery-hold")
+	game.elapsed = note.finish
+	game.track.time = note.finish
+	game.end_contact(1)
+	game.track.call_out("8 콤보!", game.Track.GOLD)
+	game.track.update_effects(0.12)
+	game.track.queue_redraw()
+	await snap("delivery-release")
+	game.set_process(true)
 	for i in range(3):
 		await process_frame
 	game.complete_round()

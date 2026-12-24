@@ -48,6 +48,17 @@ func run() -> void:
 		game._process(0.03)
 		await process_frame
 	await snap("punch-extend")
+	for gift in data.active:
+		if gift.hits < gift.required_hits - 1:
+			data.tap(gift, data.time_ms)
+			game.board.strike(Board.CENTERS[gift.slot] + Vector2(110, 0), gift, data.combo)
+			game.shake.kick(Board.SANTA.direction_to(Board.CENTERS[gift.slot]), 3.0)
+			game.board.now = data.time_ms + 25
+			game.board.queue_redraw()
+			game.set_process(false)
+			await snap("punch-tip")
+			game.set_process(true)
+			break
 	var box: Round.Gift = null
 	for gift in data.active:
 		if not gift.rest:

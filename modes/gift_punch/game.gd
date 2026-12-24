@@ -308,6 +308,9 @@ func punch_at(where: Vector2, contact: Variant) -> void:
 	var gift := board.target_at(point)
 	if data.tap(gift, at):
 		board.strike(point, gift, data.combo)
+		# The whole stage gives way in the direction of the punch.
+		var weight := 5.0 + 2.0 * gift.required_hits if gift.hits == gift.required_hits else 3.0
+		shake.kick(board.SANTA.direction_to(board.CENTERS[gift.slot]), weight)
 		hint.hide()
 	else:
 		var broken := data.miss(at)
