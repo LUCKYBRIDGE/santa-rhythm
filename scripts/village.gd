@@ -2,10 +2,12 @@ extends Node3D
 
 const Chart = preload("res://scripts/rhythm_chart.gd")
 const Grades = preload("res://scripts/delivery_grade.gd")
+const Quality = preload("res://modes/shared/quality.gd")
 const TRAVEL_PER_BEAT := 2.65
 const DELIVERY_DEPTH := 0.55
 const NEAR_LIMIT := 7.3
 const FAR_LIMIT := -49.0
+const LOW_FAR_LIMIT := -36.0
 ## Many small parts gathered into one mesh, so a whole house or tree is drawn at once instead of part by part.
 ## Houses are built while a song plays, so boxes, nearly all of a house, are copied in whole blocks.
 class Shape:
@@ -74,6 +76,11 @@ var houses: Dictionary = {}
 var landing_grades: Dictionary = {}
 var trees: MultiMesh
 var tree_places: Array[Transform3D] = []
+var tree_gap := 2.24
+# Built house shapes by form, length and wall colour. Building one takes long enough to drop a frame on a slow phone,
+# so a song's houses are made before they are needed, one a frame, and then shared.
+static var shapes := {}
+var to_build: Array[Vector3i] = []
 var camera: Camera3D
 var atmosphere: Environment
 var moon: DirectionalLight3D
@@ -159,9 +166,10 @@ func _ready() -> void:
 	trees = MultiMesh.new()
 	trees.transform_format = MultiMesh.TRANSFORM_3D
 	trees.mesh = tree_mesh()
-	trees.instance_count = 24
+	trees.instance_count = 14 if Quality.low else 24
 	# The trees only slide along the road, so their bounds need no new sum every frame.
 	trees.custom_aabb = AABB(Vector3(-12.0, -1.0, -50.0), Vector3(24.0, 8.0, 62.0))
+	tree_gap = 53.76 / trees.instance_count
 	for i in range(trees.instance_count):
 		var size := random.randf_range(0.65, 1.5)
 		var place := Vector3((-1 if i % 2 == 0 else 1) * random.randf_range(4.8, 8.9), 0.0, 0.0)
@@ -191,19 +199,32 @@ func configure(song: Chart) -> void:
 	landing_grades.clear()
 	last_target = -1
 	current_target = -1
+	prepare(chart)
 	update_time(-chart.intro_seconds, -1)
 
+## Lines up the house shapes a song needs. The start screen calls this, so they are ready before the song is.
+func prepare(song: Chart) -> void:
+	to_build.clear()
+	for note in song.notes:
+		var key := shape_key(note)
+		if not shapes.has(key) and not to_build.has(key):
+			to_build.append(key)
+
 func update_time(seconds: float, target_id: int) -> void:
+	if not to_build.is_empty():
+		var key: Vector3i = to_build.pop_front()
+		if not shapes.has(key):
+			shapes[key] = house_shape(key)
 	var beat := seconds / chart.beat_seconds if chart != null else 0.0
 	for i in range(tree_places.size()):
-		tree_places[i].origin.z = 8.0 - fposmod(i * 2.24 - beat * TRAVEL_PER_BEAT, 54.0)
+		tree_places[i].origin.z = 8.0 - fposmod(i * tree_gap - beat * TRAVEL_PER_BEAT, 54.0)
 		trees.set_instance_transform(i, tree_places[i])
 
 	if chart == null:
 		return
 	var nearest := seconds + (DELIVERY_DEPTH - NEAR_LIMIT) / TRAVEL_PER_BEAT * chart.beat_seconds
 	var first := first_house_after(nearest)
-	var farthest := seconds + (DELIVERY_DEPTH - FAR_LIMIT) / TRAVEL_PER_BEAT * chart.beat_seconds
+	var farthest := seconds + (DELIVERY_DEPTH - (LOW_FAR_LIMIT if Quality.low else FAR_LIMIT)) / TRAVEL_PER_BEAT * chart.beat_seconds
 	var visible_houses: Dictionary = {}
 	for index in range(first, chart.notes.size()):
 		var note := chart.notes[index]
@@ -307,29 +328,46 @@ func project_point(point: Node3D, drawing_size: Vector2) -> Vector2:
 		return Vector2(drawing_size.x * 0.5, drawing_size.y * 0.81)
 	return camera.unproject_position(point.global_position) * drawing_size / viewport_size
 
+func shape_key(note: Chart.Entry) -> Vector3i:
+	return Vector3i(note.id % HOUSE_PROFILES.size(), note.ticks, note.id % shutters.size())
+
 func make_house(note: Chart.Entry) -> Dictionary:
+	var key := shape_key(note)
+	if not shapes.has(key):
+		shapes[key] = house_shape(key)
+	var shape: Dictionary = shapes[key]
 	var home := Node3D.new()
 	home.position.x = -2.08 if note.lane == 0 else 2.08
 	home.position.x += sin(note.id * 2.6) * 0.12
-	home.scale = Vector3.ONE * 0.65
+	# Houses of one shape still stand a little taller or shorter than each other.
+	home.scale = Vector3(0.65, 0.65 * (1.0 + sin(note.id * 1.4) * 0.045), 0.65)
 	home.rotation.y = deg_to_rad(8.0 if note.lane == 0 else -8.0) + sin(note.id) * 0.08
 	add_child(home)
 
-	var form := note.id % HOUSE_PROFILES.size()
+	var window := material(Color("#c5a078"))
+	window.emission_enabled = true
+	window.emission = Color("#ec873b")
+	window.emission_energy_multiplier = 0.17
+	mesh(home, shape["building"], Vector3.ZERO, null).set_surface_override_material(1, window)
+	var rim := mesh(home, unit_box, shape["rim"], rim_light)
+	rim.scale = Vector3(0.45, 0.031, 0.44)
+	rim.visible = false
+	return {"node": home, "chimney": point(home, shape["chimney"]), "rim_point": point(home, shape["rim_point"]),
+		"snow_point": point(home, shape["snow_point"]), "window": window, "welcome": point(home, shape["welcome"]), "rim": rim}
+
+func house_shape(key: Vector3i) -> Dictionary:
+	var form := key.x
+	var ticks := key.y
 	var profile: Vector3 = HOUSE_PROFILES[form]
-	var width := minf((1.48 + note.ticks * 0.17) * profile.x, 3.13)
-	var height := profile.y + sin(note.id * 1.4) * 0.05
-	var depth := 1.23 + note.ticks * 0.10
+	var width := minf((1.48 + ticks * 0.17) * profile.x, 3.13)
+	var height := profile.y
+	var depth := 1.23 + ticks * 0.10
 	var front := depth * 0.5
 	var roof_angle := deg_to_rad(profile.z)
 	var half_width := width * 0.60
 	var slant := half_width / cos(roof_angle)
 	var ridge := height + tan(roof_angle) * half_width
-	var wall: Color = shutters[note.id % shutters.size()]
-	var window := material(Color("#c5a078"))
-	window.emission_enabled = true
-	window.emission = Color("#ec873b")
-	window.emission_energy_multiplier = 0.17
+	var wall: Color = shutters[key.z]
 
 	var walls := Shape.new(box_shape)
 	var glass := Shape.new(box_shape)
@@ -368,23 +406,18 @@ func make_house(note: Chart.Entry) -> Dictionary:
 		walls.box(Vector3(chimney_x, chimney_y - 0.28 + i * 0.16, chimney_z + 0.178), Vector3(0.35, 0.013, 0.014), palette["mortar"])
 	walls.box(Vector3(chimney_x, chimney_y + 0.34, chimney_z), Vector3(0.44, 0.085, 0.43), palette["snow"])
 	walls.box(Vector3(chimney_x, chimney_y + 0.385, chimney_z), Vector3(0.27, 0.009, 0.26), palette["dark"])
-	var landing := point(home, Vector3(chimney_x, chimney_y + 0.395, chimney_z))
-	var rim_point := point(home, Vector3(chimney_x + 0.16, chimney_y + 0.395, chimney_z + 0.12))
-	var rim := mesh(home, unit_box, Vector3(chimney_x, chimney_y + 0.35, chimney_z), rim_light)
-	rim.scale = Vector3(0.45, 0.031, 0.44)
-	rim.visible = false
-	var snow_point := point(home, Vector3(-width * 0.50, 0.32, front + 0.49))
-	var welcome := point(home, Vector3(0.0, height * 0.80, front + 0.11))
-
 	walls.add(ground_shape, Transform3D(Basis.from_scale(Vector3(width * 0.73, 1.0, depth * 0.81 + 0.25)), Vector3(0, -0.024, 0)),
 		palette["shade_snow"])
 	walls.box(Vector3(0, 0.040, front + 0.27), Vector3(0.53, 0.075, 0.55), palette["snow"])
 	var building := ArrayMesh.new()
 	walls.commit(building, painted)
-	glass.commit(building, window)
-	mesh(home, building, Vector3.ZERO, null)
-	return {"node": home, "chimney": landing, "rim_point": rim_point, "snow_point": snow_point,
-		"window": window, "welcome": welcome, "rim": rim}
+	glass.commit(building, null)
+	return {"building": building,
+		"chimney": Vector3(chimney_x, chimney_y + 0.395, chimney_z),
+		"rim": Vector3(chimney_x, chimney_y + 0.35, chimney_z),
+		"rim_point": Vector3(chimney_x + 0.16, chimney_y + 0.395, chimney_z + 0.12),
+		"snow_point": Vector3(-width * 0.50, 0.32, front + 0.49),
+		"welcome": Vector3(0.0, height * 0.80, front + 0.11)}
 
 func gable(walls: Shape, width: float, height: float, ridge: float, front: float, tint: Color) -> void:
 	for z in [-front, front]:

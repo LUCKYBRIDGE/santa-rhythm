@@ -36,6 +36,7 @@ func run() -> void:
 	test_fever()
 	test_beat_marks_and_lighting()
 	test_push()
+	test_vibration_levels()
 	test_review_sections()
 	test_timing_review()
 	test_local_records()
@@ -650,12 +651,35 @@ func test_player_melody(game) -> void:
 			game.melody.voices[note.lane].pitch_scale, pow(2.0, (note.pitch - 60) / 12.0)),
 			"All song buttons must trigger the pitch from their own score")
 
+func test_vibration_levels() -> void:
+	var path := ProjectSettings.globalize_path(Feel.SETTINGS)
+	var saved := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+	var existed := FileAccess.file_exists(path)
+	var haptics := Feel.Haptics.new()
+	haptics.enabled = true
+	haptics.strong = false
+	var labels: Array[String] = [haptics.label()]
+	for i in range(3):
+		haptics.next_level()
+		labels.append(haptics.label())
+	check(" ".join(labels) == "진동 켬 진동 세게 진동 끔 진동 켬", "The vibration button should go on, strong, off and round again: %s" % str(labels))
+	if existed:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_buffer(saved)
+	else:
+		DirAccess.remove_absolute(path)
+
 func test_long_village(game) -> void:
 	var village = game.village
 	var first: Chart.Entry = game.chart.notes[0]
 	var last: Chart.Entry = game.chart.notes.back()
 	check(village.houses.has(first.id) and not village.houses.has(last.id), "A long song should build only the approaching houses")
+	check(village.shapes.size() < game.chart.notes.size(), "Houses of one shape should share the shape")
 	village.mark_landing(first.id, "perfect")
+	for id in village.houses:
+		if id != first.id:
+			check(village.houses[id]["window"] != village.houses[first.id]["window"], "Houses sharing a shape must keep their own window light")
+			break
 	village.update_time(last.finish, last.id)
 	check(village.houses.has(last.id) and not village.houses.has(first.id), "The distant houses should become available when the song reaches them")
 	check(village.houses[last.id]["node"].is_visible_in_tree(), "Approaching houses must actually be visible")

@@ -36,13 +36,12 @@ static func draw(canvas: CanvasItem, center: Vector2, ticks: int, ink: Color, be
 					Specks.disc(canvas, start.lerp(end, t), radius, ink if lit else dim_dot)
 			left += beat_width * (1.0 + GAP)
 			continue
-		if painted < remaining:
-			var dim := Color(ink, ink.a * 0.30)
-			canvas.draw_line(from, point, dim, stroke, true)
-			if remaining > 1.0:
-				canvas.draw_line(point, to, dim, stroke, true)
-		if painted > 0.0:
-			canvas.draw_line(from, from.lerp(point, minf(painted, 1.0)), ink, stroke, true)
-			if painted > 1.0:
-				canvas.draw_line(point, point.lerp(to, painted - 1.0), ink, stroke, true)
+		var dim := Color(ink, ink.a * 0.30)
+		for arm in range(ceili(remaining)):
+			var start := from if arm == 0 else point
+			var lit := clampf(painted - arm, 0.0, 1.0)
+			if lit < 1.0:
+				Specks.arm(canvas, start, half_width, arm == 1, dim)
+			if lit > 0.0:
+				Specks.arm(canvas, start, half_width, arm == 1, ink, lit)
 		left += beat_width * (1.0 + GAP)

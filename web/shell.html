@@ -91,13 +91,30 @@
     .hud .bump { animation: bump .45s ease-out; }
     @keyframes bump { 40% { transform: scale(1.12); } }
     .logo { position: relative; margin: 2px 0 0; }
-    .logo img { display: block; width: min(56vw, 236px); margin: 0 auto -18px; filter: drop-shadow(0 10px 18px #00000088); animation: hover 3.2s ease-in-out infinite; }
+    .logo img { display: block; width: min(48vw, 200px); height: auto; margin: 0 auto -18px; filter: drop-shadow(0 10px 18px #00000088); animation: hover 3.2s ease-in-out infinite; }
     @keyframes hover { 50% { transform: translateY(-7px) rotate(-1.5deg); } }
     .logo h1 {
       position: relative; margin: 0; font-size: clamp(44px, 13vw, 64px); line-height: 1; letter-spacing: -1px; color: #fff3d6;
       text-shadow: 0 3px 0 #a12d45, 0 6px 0 #5b1428, 0 10px 22px #000000aa;
     }
     .logo p { margin: 8px 0 0; font-size: 15px; color: var(--gold); }
+    /* 화면 모드: 게임을 시작하기 전에 고른다. 첫 화면, 목적지 고르기, 펀치 안내에서 같은 부품을 쓴다. */
+    .quality { display: grid; gap: 6px; }
+    .quality-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--r-medium); background: var(--veil); box-shadow: inset 0 0 0 1px var(--line); }
+    .quality button {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 7px; min-height: 44px; padding: 6px 8px; align-content: center;
+      border: 0; border-radius: 16px; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .quality b { font-size: 16px; }
+    .quality small { font-size: 13px; word-break: keep-all; }
+    .quality button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 2px var(--gold); }
+    .quality button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .quality-tip { margin: 0; color: var(--gold); font-size: 14px; }
+    /* 저사양: 그림자 번짐과 쉬지 않는 움직임을 빼서 첫 화면도 가볍게. */
+    .is-low .logo img { animation: none; filter: none; }
+    .is-low .quest::before, .is-low .tile.hot, .is-low .big-start { animation: none; }
+    .is-low .snow { display: none; }
+    .is-low body:not(.playing) { background-attachment: scroll; }
     /* 가로로 든 휴대폰: 그림을 줄여 로그인과 교사·학생 페이지까지 첫 화면에 둔다. */
     @media (max-height: 480px) {
       .logo img { width: 104px; height: auto; margin-bottom: -10px; }
@@ -144,10 +161,10 @@
     .tile b { display: block; font-size: 23px; line-height: 1.1; }
     .tile small { display: block; margin-top: 3px; font-size: 14px; color: #ffffffcc; line-height: 1.25; word-break: keep-all; }
     .tile .go {
-      display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+      position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
       background: #ffffff26; font-size: 0;
     }
-    .tile .go::after { content: ""; margin-left: 4px; border-block: 9px solid transparent; border-left: 14px solid #fff6e2; }
+    .tile .go::after { content: ""; position: absolute; top: 13px; left: 17px; border-block: 9px solid transparent; border-left: 14px solid #fff6e2; }
     .tile .step {
       position: absolute; top: -8px; left: -6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
       background: var(--gold); color: #2a1a10; font-size: 14px; font-weight: 700; box-shadow: 0 2px 0 #a0703c;
@@ -402,6 +419,7 @@
     <div class="account-bar" id="account-bar" role="group" aria-label="계정" hidden></div>
     <nav class="role-links" id="role-links" aria-label="학급" hidden><a href="?class=teacher">교사 페이지</a><a href="?class=student">학생 페이지</a></nav>
     <div id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#6f8fd0"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b id="class-title">우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small><span class="badge" id="class-open" hidden>지금 열려 있어요</span></span><span class="go">들어가기</span></a></div>
+    <div class="quality" data-quality hidden></div>
     <section class="mission" id="mission" aria-label="다음 할 일">
       <p class="quest" id="wallet-note" aria-live="polite">처음 오면 선물 500만 개를 드려요.</p>
       <div class="progress" id="trip-progress" hidden><span class="row"><span id="trip-name"></span><b id="trip-pct"></b></span><span class="bar"><i id="trip-bar"></i></span></div>
@@ -462,6 +480,7 @@
       <div class="box"><span class="note" aria-hidden="true"><svg class="rest" viewBox="0 0 40 30"><path d="M4 19h26" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="10" y="12" width="14" height="7"/><circle cx="29.5" cy="15.5" r="2.5"/></svg></span><i aria-label="3번"><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg></i><em>+8초</em></div>
       <div class="box"><span class="note" aria-hidden="true"><svg class="rest" viewBox="0 0 40 30"><path d="M7 11h26" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="13" y="11" width="14" height="7"/></svg></span><i aria-label="4번"><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg></i><em>+16초</em></div>
     </div>
+    <div class="quality" data-quality hidden></div>
     <a class="big-start" href="?game=punch">펀치 시작!</a>
     <a class="back" href="./">‹ 게임 고르기</a>
   </main>
@@ -469,6 +488,7 @@
     <div class="trip-head"><a href="./" aria-label="게임 고르기">‹</a><h1>어디로 배달 갈까요?</h1><span></span></div>
     <input class="trip-search" id="trip-search" type="search" placeholder="나라·지역 이름 찾기" autocomplete="off" aria-label="나라·지역 이름 찾기">
     <ul class="places" id="places" aria-live="polite"></ul>
+    <div class="quality" data-quality hidden></div>
     <button class="big-start trip-go" id="trip-go" type="button" disabled>나라·지역을 골라요</button>
     <div class="trip-more"><a href="world/map/">세계지도에서 고르기</a><a href="?game=delivery" id="trip-free" aria-describedby="trip-note">목적지 없이 연주</a></div>
     <p class="trip-note" id="trip-note">목적지 없이 연주하면 배달한 만큼 보낼 선물이 돼요. 지도에서 원하는 곳에 보내요.</p>
@@ -605,6 +625,20 @@
       }
     };
 
+    // 저사양·고사양: read before the engine starts, because it fixes the canvas size and what the games build.
+    const qualityReady = import('./web/quality.mjs').then(quality => {
+      const root = document.documentElement;
+      if (title) {
+        window.xmasQuality = quality.readQuality().mode;
+        quality.limitCanvas(window.xmasQuality);
+        window.xmasFrameReport = choppy => quality.noteRound(choppy, window.xmasQuality);
+      } else {
+        for (const box of document.querySelectorAll('[data-quality]')) {
+          quality.mountQuality(box, { onChange: mode => root.classList.toggle('is-low', mode === 'low') });
+        }
+      }
+    }).catch(error => console.error('화면 모드를 읽지 못했어요.', error));
+
     // Shared gift wallet. Godot sends JSON commands; the reply comes back only after IndexedDB commits.
     const walletModule = import('./web/gift-wallet.mjs');
     const walletReady = walletModule.then(module => module.openWallet());
@@ -731,24 +765,30 @@
       document.body.prepend(canvas);
       const ctx = canvas.getContext('2d');
       let flakes = [];
+      // Soft dots look the same at one pixel per CSS pixel and cost a ninth of the work on a phone.
+      const density = 1;
       const resize = () => {
-        canvas.width = innerWidth * devicePixelRatio;
-        canvas.height = innerHeight * devicePixelRatio;
+        canvas.width = innerWidth * density;
+        canvas.height = innerHeight * density;
         flakes = Array.from({ length: Math.round(innerWidth / 9) }, () => ({
           x: Math.random() * canvas.width, y: Math.random() * canvas.height,
-          r: (0.6 + Math.random() * 1.8) * devicePixelRatio, v: 0.25 + Math.random() * 0.7, w: Math.random() * 6.28,
+          r: (0.6 + Math.random() * 1.8) * density, v: 0.25 + Math.random() * 0.7, w: Math.random() * 6.28,
         }));
       };
       resize();
       addEventListener('resize', resize);
       const tick = () => {
         if (document.body.classList.contains('playing')) return;
+        if (document.documentElement.classList.contains('is-low')) {
+          setTimeout(() => requestAnimationFrame(tick), 500);
+          return;
+        }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#ffffffcc';
         for (const f of flakes) {
-          f.y += f.v * devicePixelRatio;
+          f.y += f.v * density;
           f.w += 0.01;
-          f.x += Math.sin(f.w) * 0.3 * devicePixelRatio;
+          f.x += Math.sin(f.w) * 0.3 * density;
           if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, 6.283);
@@ -1113,7 +1153,7 @@
         }
       };
       const area = selected === 'delivery' && !inClass ? params.get('area') : null;
-      (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
+      (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => qualityReady).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
     } else if (params.has('class')) {
       showClass();
     } else if (params.has('admin')) {

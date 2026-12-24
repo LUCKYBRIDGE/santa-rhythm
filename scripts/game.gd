@@ -19,6 +19,7 @@ const Review = preload("res://scripts/round_review.gd")
 const Records = preload("res://scripts/delivery_records.gd")
 const DeliveryRoute = preload("res://scripts/delivery_route.gd")
 const Feel = preload("res://modes/shared/feel.gd")
+const Quality = preload("res://modes/shared/quality.gd")
 const GiftWallet = preload("res://modes/shared/gift_wallet.gd")
 
 const Fonts = preload("res://modes/shared/fonts.gd")
@@ -42,6 +43,10 @@ const RESULT_ART = preload("res://assets/art/santa-delivery-result.webp")
 const SLEIGH_MOTION = preload("res://scripts/sleigh.gdshader")
 const VIEW := Vector2(720.0,1280.0)
 const GAME_TITLE := "리듬 산타"
+# 저사양 모드: the 3D village is drawn at this share of its size, and the sky's mood is a plain tint.
+const LOW_VILLAGE_SCALE := 0.7
+const WARM_SKY := Color(1.22, 1.17, 1.16)
+const COLD_SKY := Color(0.56, 0.63, 0.75)
 const MenuNavigation = preload("res://modes/menu_navigation.gd")
 const Kit = preload("res://modes/shared/ui_kit.gd")
 const Motion = preload("res://modes/shared/motion.gd")
@@ -65,6 +70,9 @@ var state: Run = Run.MENU
 var chart: Chart
 var judge: Judge
 var village: Village
+var world_window: SubViewportContainer
+var space: SubViewport
+var frame_watch := Quality.Watch.new()
 var track: Track
 var score: Score
 var score_visible := false
@@ -192,6 +200,7 @@ var delivery_tally: Label
 
 func _ready() -> void:
 	Fonts.install()
+	Quality.install()
 	get_window().title = GAME_TITLE
 	var ui_theme := Theme.new()
 	ui_theme.default_font = UI_FONT
@@ -206,21 +215,24 @@ func _ready() -> void:
 	sky.size = VIEW + Vector2(28,36)
 	sky_material = ShaderMaterial.new()
 	sky_material.shader = SKY_MOTION
-	sky.material = sky_material
+	if not Quality.low:
+		sky.material = sky_material
 	add_child(sky)
 
-	var world_window := SubViewportContainer.new()
+	world_window = SubViewportContainer.new()
 	world_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	world_window.stretch = true
 	world_window.stretch_shrink = 1
 	add_child(world_window)
 	world_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var space := SubViewport.new()
+	space = SubViewport.new()
 	space.transparent_bg = true
 	space.own_world_3d = true
 	space.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	space.msaa_3d = Viewport.MSAA_2X
+	space.msaa_3d = Viewport.MSAA_DISABLED if Quality.low else Viewport.MSAA_2X
+	if Quality.low:
+		space.scaling_3d_scale = LOW_VILLAGE_SCALE
 	world_window.add_child(space)
 	village = Village.new()
 	space.add_child(village)
@@ -335,7 +347,7 @@ func build_interface() -> void:
 	vibration_button.focus_mode = Control.FOCUS_NONE
 	vibration_button.add_theme_font_size_override("font_size", Fonts.step(23))
 	vibration_button.disabled = not haptics.supported() and OS.has_feature("web")
-	vibration_button.text = "진동 미지원" if vibration_button.disabled else ("진동 켬" if vibration_enabled else "진동 끔")
+	vibration_button.text = "진동 미지원" if vibration_button.disabled else haptics.label()
 	vibration_button.pressed.connect(toggle_vibration)
 	add_child(vibration_button)
 
@@ -853,6 +865,7 @@ func show_briefing(which: String) -> void:
 	briefing_record.show()
 	briefing_view.configure(song)
 	briefing_harmony = song.has_harmony
+	village.prepare(song)
 	update_briefing_cost()
 	map_panel.hide()
 	reveal(briefing_panel)
@@ -891,6 +904,7 @@ func start_round(which: String, section: Dictionary = {}) -> void:
 	elapsed = -chart.intro_seconds
 	track.time = elapsed
 	timestamp = elapsed
+	frame_watch.start()
 	last_haptic_beat = -roundi(chart.intro_seconds / chart.beat_seconds) - 1
 	soundtrack_offset = chart.backing_at
 	output_latency = backing_latency()
@@ -1105,6 +1119,7 @@ func retry_song() -> void:
 
 func complete_round() -> void:
 	state = Run.COMPLETE
+	frame_watch.report()
 	clear_controls()
 	show_side_pads(false)
 	melody.stop()
@@ -1294,9 +1309,16 @@ func hint_for_next_round(section: Dictionary = {}) -> String:
 	return "음표의 길이를 잘 맞췄어요."
 
 func _process(delta: float) -> void:
-	if state != Run.PAUSED:
-		ambient += delta
-		update_atmosphere(delta)
+	if state == Run.PAUSED:
+		# Nothing moves behind the pause panel, so the scene is drawn once more and then left alone.
+		if space.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			space.render_target_update_mode = SubViewport.UPDATE_ONCE
+			track.queue_redraw()
+		return
+	if space.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		space.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	ambient += delta
+	update_atmosphere(delta)
 	animate_flight(delta)
 	track.ambient = ambient
 
@@ -1319,6 +1341,7 @@ func _process(delta: float) -> void:
 					previous_count = count
 			village.update_time(elapsed, find_target())
 		Run.PLAYING:
+			frame_watch.add(delta)
 			elapsed = elapsed + delta if backing_finished else reading()
 			if qa_window != null:
 				qa_window.xmasClock = elapsed
@@ -1362,8 +1385,12 @@ func show_count(count: int, beat: float) -> void:
 func update_atmosphere(delta: float) -> void:
 	var target := song_progress.village_mood if state in [Run.PLAYING, Run.COUNT_IN, Run.COMPLETE] else 0.0
 	visible_mood = move_toward(visible_mood, target, delta * 0.42)
-	sky_material.set_shader_parameter("mood", visible_mood)
-	sky_material.set_shader_parameter("drift", ambient)
+	if Quality.low:
+		# The aurora and fog run for every pixel of the screen; a plain tint tells the same mood.
+		sky.modulate = Color.WHITE.lerp(WARM_SKY, visible_mood) if visible_mood > 0.0 else Color.WHITE.lerp(COLD_SKY, -visible_mood)
+	else:
+		sky_material.set_shader_parameter("mood", visible_mood)
+		sky_material.set_shader_parameter("drift", ambient)
 	village.update_lighting(visible_mood)
 	track.village_mood = visible_mood
 
@@ -1456,20 +1483,34 @@ func on_resolved(result: Dictionary) -> void:
 		haptics.play("fever")
 		shake.add(0.55)
 		track.call_out("피버!", Track.GOLD)
+		track.start_wave(Track.GOLD)
 	elif song_progress.combo_tier(song_progress.combo) > previous_tier:
 		haptics.play("combo_tier")
 		shake.add(0.3)
 		track.call_out("%d 콤보!" % song_progress.combo, Track.GOLD)
+		track.start_wave(Track.IVORY)
 	elif previous_combo >= 8 and song_progress.combo == 0:
 		haptics.play("combo_break")
 		shake.add(0.2)
 		track.call_out("콤보 끊김", Track.LILAC)
+	if judge.results.size() == chart.notes.size():
+		celebrate_finish()
 	if grade != "miss":
 		track.show_judgment(result)
 		if grade in ["okay", "good", "great", "perfect"]:
 			haptics.play(grade)
 		if Grades.delivered(grade):
 			play_effect("release", -16.0, pow(2.0, (note.pitch - 71) / 12.0) * chart.speed)
+
+## The last note is in: a clean run gets the loudest cheer, any other finished song a smaller one.
+func celebrate_finish() -> void:
+	var clean := judge.results.values().all(func(result): return Grades.keeps_combo(result["grade"]))
+	if not clean and judge.song_accuracy() < 60.0:
+		return
+	track.call_out("모두 성공!" if clean else "끝까지 연주!", Track.GOLD)
+	track.start_wave(Track.GOLD)
+	haptics.play("record" if clean else "reward")
+	shake.add(0.4 if clean else 0.2)
 
 func run_delivery_queue() -> void:
 	for i in range(queued.size() - 1,-1,-1):
@@ -1495,11 +1536,9 @@ func clear_controls() -> void:
 	stop_vibration()
 
 func toggle_vibration() -> void:
-	vibration_enabled = not vibration_enabled
-	haptics.set_enabled(vibration_enabled)
-	if vibration_enabled:
-		haptics.play("reward")
-	vibration_button.text = "진동 켬" if vibration_enabled else "진동 끔"
+	haptics.next_level()
+	vibration_enabled = haptics.enabled
+	vibration_button.text = haptics.label()
 
 func toggle_score() -> void:
 	set_score_mode(not score_visible)
@@ -1515,7 +1554,7 @@ func set_score_mode(use_score: bool) -> void:
 	settings.save(SETTINGS_PATH)
 
 func update_mode_controls() -> void:
-	score_button.text = "떨어지는 음표" if score_visible else "악보로 연주"
+	score_button.text = "음표로 연주" if score_visible else "악보로 연주"
 	mode_buttons[0].set_pressed_no_signal(not score_visible)
 	mode_buttons[1].set_pressed_no_signal(score_visible)
 	mode_hint.text = "편한 쪽 버튼으로 음표 길이만큼 눌러요." if score_visible else "음표가 내려오는 쪽 버튼을 눌러요."
@@ -1525,6 +1564,7 @@ func toggle_effects() -> void:
 	track.reduced_effects = reduced_effects
 	shake.reduced = reduced_effects
 	Motion.reduced = reduced_effects
+	track.queue_redraw()
 	shake.clear()
 	effects_button.text = "효과 줄이기 켬" if reduced_effects else "효과 줄이기"
 	var settings := ConfigFile.new()

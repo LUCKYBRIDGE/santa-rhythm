@@ -56,6 +56,20 @@ func run() -> void:
 	game.track.update_effects(0.12)
 	game.track.queue_redraw()
 	await snap("delivery-release")
+	# Fever, the wave up the road and a miss on the other pad.
+	game.song_progress.start_fever(note.id, note.finish)
+	game.track.start_wave(game.Track.GOLD)
+	game.track.call_out("피버!", game.Track.GOLD)
+	game.track.flinch[1] = 0.2
+	game.track.update_effects(0.12)
+	game.track.queue_redraw()
+	await snap("delivery-fever")
+	game.set_score_mode(true)
+	game.score.time = game.elapsed
+	game.track.queue_redraw()
+	game.score.queue_redraw()
+	await snap("delivery-score")
+	game.set_score_mode(false)
 	game.set_process(true)
 	for i in range(3):
 		await process_frame

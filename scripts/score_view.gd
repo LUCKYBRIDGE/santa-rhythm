@@ -63,19 +63,19 @@ func draw_bar(bar: int, current_tick: float, current: bool) -> void:
 	draw_string(UI_FONT, Vector2(staff_left, 30.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, GOLD if current else INK)
 	for i in range(5):
 		var y := BOTTOM_LINE - i * LINE_STEP
-		draw_line(Vector2(staff_left, y), Vector2(end_x, y), Color(INK, 0.40), 1.3, true)
-	draw_line(Vector2(end_x, BOTTOM_LINE - 4.0 * LINE_STEP), Vector2(end_x, BOTTOM_LINE), INK, 1.8, true)
+		Specks.bar(self, Vector2(staff_left, y), Vector2(end_x, y), Color(INK, 0.40), 1.3)
+	Specks.bar(self, Vector2(end_x, BOTTOM_LINE - 4.0 * LINE_STEP), Vector2(end_x, BOTTOM_LINE), INK, 1.8)
 	draw_string(MUSIC_FONT, Vector2(28.0, BOTTOM_LINE + 7.0), String.chr(0x1D11E), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, INK)
 	draw_string(UI_FONT, Vector2(64.0, BOTTOM_LINE - 23.0), str(chart.beats_per_measure), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, INK)
 	draw_string(UI_FONT, Vector2(64.0, BOTTOM_LINE - 3.0), str(chart.beat_unit), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, INK)
-	draw_line(Vector2(first_note_x, 143.0), Vector2(end_x, 143.0), Color(INK, 0.24), 3.0, true)
+	Specks.bar(self, Vector2(first_note_x, 143.0), Vector2(end_x, 143.0), Color(INK, 0.24), 3.0)
 	for tick in range(bar_ticks + 1):
 		var x := first_note_x + tick * tick_width
-		draw_line(Vector2(x, 143.0), Vector2(x, 143.0 + (8.0 if tick % 2 == 0 else 4.0)), Color(INK, 0.48), 1.6, true)
+		Specks.bar(self, Vector2(x, 143.0), Vector2(x, 143.0 + (8.0 if tick % 2 == 0 else 4.0)), Color(INK, 0.48), 1.6)
 	if current and time >= 0.0:
 		var x := first_note_x + clampf(current_tick - start_tick, 0.0, bar_ticks) * tick_width
-		draw_line(Vector2(first_note_x, 143.0), Vector2(x, 143.0), GOLD, 3.2, true)
-		draw_line(Vector2(x, 39.0), Vector2(x, 140.0), Color(GOLD, 0.47), 2.0, true)
+		Specks.bar(self, Vector2(first_note_x, 143.0), Vector2(x, 143.0), GOLD, 3.2)
+		Specks.bar(self, Vector2(x, 39.0), Vector2(x, 140.0), Color(GOLD, 0.47), 2.0)
 		Specks.disc(self, Vector2(x, 143.0), 4.4, GOLD)
 
 	var accidentals: Dictionary = {}
@@ -116,10 +116,10 @@ func draw_note(ticks: int, step: int, x: float, color: Color, origin_y: float) -
 	var center := Vector2(x, BOTTOM_LINE - step * LINE_STEP * 0.5)
 	for ledger in range(-2, step - 1, -2):
 		var y := BOTTOM_LINE - ledger * LINE_STEP * 0.5
-		draw_line(Vector2(x - 11.0, y), Vector2(x + 11.0, y), color, 1.35, true)
+		Specks.bar(self, Vector2(x - 11.0, y), Vector2(x + 11.0, y), color, 1.35)
 	for ledger in range(10, step + 1, 2):
 		var y := BOTTOM_LINE - ledger * LINE_STEP * 0.5
-		draw_line(Vector2(x - 11.0, y), Vector2(x + 11.0, y), color, 1.35, true)
+		Specks.bar(self, Vector2(x - 11.0, y), Vector2(x + 11.0, y), color, 1.35)
 	draw_set_transform(center + Vector2(0, origin_y), -0.20, Vector2(1.44 if ticks == 8 else 1.25, 0.80))
 	Specks.disc(self, Vector2.ZERO, 7.7, color)
 	if ticks >= 4:
@@ -129,7 +129,7 @@ func draw_note(ticks: int, step: int, x: float, color: Color, origin_y: float) -
 		var direction := 1.0 if step >= 4 else -1.0
 		var stem := center + Vector2(-direction * 7.8, 0.0)
 		var tip := stem + Vector2(0.0, direction * 31.0)
-		draw_line(stem, tip, color, 2.0, true)
+		Specks.bar(self, stem, tip, color, 2.0)
 		if ticks == 1:
 			draw_polyline(PackedVector2Array([tip, tip + Vector2(8.0, -direction * 6.0),
 				tip + Vector2(9.0, -direction * 13.0)]), color, 2.2, true)

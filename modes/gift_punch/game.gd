@@ -4,6 +4,7 @@ const Round = preload("res://modes/gift_punch/round.gd")
 const Board = preload("res://modes/gift_punch/board.gd")
 const Records = preload("res://modes/gift_punch/records.gd")
 const Feel = preload("res://modes/shared/feel.gd")
+const Quality = preload("res://modes/shared/quality.gd")
 const GiftWallet = preload("res://modes/shared/gift_wallet.gd")
 const Fonts = preload("res://modes/shared/fonts.gd")
 const UI_FONT = Fonts.UI
@@ -37,6 +38,9 @@ var records: Records
 var wallet: GiftWallet
 var haptics: Feel.Haptics
 var shake := Feel.Shake.new()
+var frame_watch := Quality.Watch.new()
+var timer_tint := Color.TRANSPARENT
+var combo_tint := Color.TRANSPARENT
 var state := State.READY
 var started_ms := 0
 var ready_started_ms := 0
@@ -100,6 +104,8 @@ class GiftIcon extends Control:
 
 func _ready() -> void:
 	Fonts.install()
+	Quality.install()
+	board.pivot_offset = Vector2(360, 640)
 	var ui_theme := Theme.new()
 	ui_theme.default_font = UI_FONT
 	theme = ui_theme
@@ -208,6 +214,7 @@ func skip_ready() -> void:
 
 func begin_play() -> void:
 	state = State.PLAYING
+	frame_watch.start()
 	started_ms = Time.get_ticks_msec()
 	board.show_countdown("시작!", 0)
 	haptics.play("go")
@@ -219,6 +226,7 @@ func _process(delta: float) -> void:
 	shake.update(delta)
 	board.position = shake.offset()
 	board.rotation = shake.rotation()
+	board.scale = Vector2.ONE * shake.zoom()
 	if state == State.READY:
 		update_ready()
 		return
@@ -226,6 +234,7 @@ func _process(delta: float) -> void:
 		return
 	var at := elapsed()
 	if state == State.PLAYING:
+		frame_watch.add(delta)
 		data.advance(at)
 		if data.finished:
 			finish_play()
@@ -268,6 +277,7 @@ func tick_final_seconds() -> void:
 
 func finish_play() -> void:
 	state = State.CLEARING
+	frame_watch.report()
 	contacts.clear()
 	pause_button.hide()
 	hint.hide()
@@ -332,17 +342,20 @@ func on_punched(gift: Round.Gift, opened: bool) -> void:
 			play_sound(OPEN_SOUND, -5.0, 1.25 + lift)
 			haptics.play("rest_open")
 			shake.add(0.32)
+			shake.bump(0.8)
 		else:
 			board.seal_open(gift)
 			play_sound(OPEN_SOUND, -5.5, 0.96 + 0.045 * gift.required_hits + lift)
 			haptics.play("open_%d" % gift.required_hits)
 			shake.add(0.16 + 0.07 * gift.required_hits)
+			shake.bump(0.4 + 0.12 * gift.required_hits)
 	else:
 		play_sound(TAP_SOUND, -4.5, 0.95 + 0.12 * gift.hits + lift)
 		haptics.play("hit_%d" % gift.hits if gift.hits > 1 else "hit")
 		shake.add(0.07)
 	if data.combo > 0 and data.combo % 10 == 0:
 		haptics.play("combo_tier")
+		shake.bump(1.0)
 		play_sound(EXTEND_SOUND, -12.0, 1.0 + minf(data.combo, 50) * 0.006)
 
 func on_extended(_gift: Round.Gift, added_ms: int) -> void:
@@ -511,6 +524,7 @@ func on_growth_leveled(_level: int, tier_changed: bool) -> void:
 	else:
 		play_sound(EXTEND_SOUND, -4.0, 1.2)
 		haptics.play("combo_tier")
+		shake.bump(1.0)
 
 # One punch gift is a bundle of 10,000 in the shared wallet, so results read in the same 만 units.
 static func gift_amount(bundles: int) -> String:
@@ -577,7 +591,11 @@ func update_hud(at: int) -> void:
 	timer.text = "%d" % ceili(remaining / 1000.0)
 	var bonus_age := data.time_ms - bonus_at
 	var warning := remaining <= 5000
-	timer.add_theme_color_override("font_color", TIME_BLUE if bonus_age < 900 else (Kit.DANGER if warning else GOLD))
+	# Setting a theme colour lays the label out again, so only do it when the colour really changes.
+	var tint := TIME_BLUE if bonus_age < 900 else (Kit.DANGER if warning else GOLD)
+	if tint != timer_tint:
+		timer_tint = tint
+		timer.add_theme_color_override("font_color", tint)
 	timer.pivot_offset = timer.size * 0.5
 	var beat := 0.0
 	if warning and not board.reduced_effects:
@@ -589,7 +607,9 @@ func update_hud(at: int) -> void:
 	tally.text = "%s개" % gift_amount(board.displayed_gifts)
 	clock_fill.size.x = maxf(14.0, clock_track.size.x * minf(1.0, float(remaining) / Round.BASE_DURATION_MS))
 	var fill_color := TIME_BLUE if remaining > Round.BASE_DURATION_MS else (GOLD if not warning else RED)
-	(clock_fill.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = fill_color
+	var bar := clock_fill.get_theme_stylebox("panel") as StyleBoxFlat
+	if bar.bg_color != fill_color:
+		bar.bg_color = fill_color
 	update_combo()
 
 # The combo floats under the HUD, grows with the streak and pops on each hit; it hides below 2.
@@ -600,7 +620,10 @@ func update_combo() -> void:
 		shown_combo = data.combo
 	combo_label.visible = data.combo >= 2
 	combo_label.text = "%d 콤보" % data.combo
-	combo_label.add_theme_color_override("font_color", board.combo_color(data.combo))
+	var tint := board.combo_color(data.combo)
+	if tint != combo_tint:
+		combo_tint = tint
+		combo_label.add_theme_color_override("font_color", tint)
 	var grow := minf(data.combo / 60.0, 1.0) * 0.35
 	var pop := 0.0 if board.reduced_effects else maxf(0.0, 1.0 - (Time.get_ticks_msec() - combo_pop_at) / 160.0) * 0.22
 	combo_label.pivot_offset = Vector2(0, combo_label.size.y * 0.5)
@@ -616,11 +639,11 @@ func play_sound(stream: AudioStream, db: float, pitch: float) -> void:
 
 func update_vibration_controls() -> void:
 	vibration_switch.disabled = not haptics.supported()
-	vibration_switch.text = "진동 미지원" if vibration_switch.disabled else ("진동 켬" if haptics.enabled else "진동 끔")
+	vibration_switch.text = "진동 미지원" if vibration_switch.disabled else haptics.label()
 	vibration_test.disabled = vibration_switch.disabled or not haptics.enabled
 
 func toggle_vibration() -> void:
-	haptics.set_enabled(not haptics.enabled)
+	haptics.next_level()
 	update_vibration_controls()
 
 func try_vibration() -> void:
