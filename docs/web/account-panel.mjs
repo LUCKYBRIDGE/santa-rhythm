@@ -1,5 +1,5 @@
 // Lobby: the account line and its window (planning/world/account.md). Every decision about records is made here by the player.
-import { accountLink, accountState, checkSession, connect, planConnection, playerLabel, saveNow, takeEndedNotice, usingAccount, watchAccount } from "./santa-account.mjs";
+import { accountLink, accountState, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, teacherLink, usingAccount, watchAccount } from "./santa-account.mjs";
 import { formatGifts } from "./gift-wallet.mjs";
 
 const el = (tag, props = {}, ...children) => {
@@ -64,6 +64,8 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       event.target.disabled = false;
       say(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요.", status !== "saved");
     } }));
+    if (mark.role === "teacher") row.append(el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
+    if (mark.role === "member") lines.push(el("p", { textContent: "선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들면 우리 반 함께 모으기를 열 수 있어요." }));
     row.append(el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기" }));
     open(playerLabel(mark), "모은 선물, 보낸 선물, 산타와 순록의 힘, 세계지도 기록을 계정에 저장해요. 곡과 펀치의 최고기록은 이 기기에만 있어요.", ...lines, row, closer());
   }
@@ -118,7 +120,10 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   const waitingLine = (now, plan) => show(playerLabel(now) + " 계정으로 로그인했어요", "아직 계정에 저장하지 않아요",
     el("button", { type: "button", textContent: "저장하기", onclick: () => ask(now, plan) }));
 
+  // The browser's back button after signing in shows the kept page from before: look again.
+  addEventListener("pageshow", event => { if (event.persisted && navigator.onLine) reload(); });
   if (usingAccount()) {
+    if (takeClassReturn()) return location.replace("?class");
     checkSession().then(now => { if (now.signedIn) onPlayer(now); }).catch(() => {});
     const label = playerLabel(usingAccount());
     watchAccount(({ status, dropped }) => {
@@ -131,10 +136,19 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   let now;
   try { now = await checkSession(); } catch { bar.hidden = true; return; } // accounts are off or unreachable: the game is as before
   if (!now.signedIn) {
+    // Signing in may finish in another tab. Coming back to this one is enough to go on.
+    let asked = Date.now();
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden || Date.now() - asked < 5_000) return;
+      asked = Date.now();
+      const again = await checkSession({ fresh: true }).catch(() => null);
+      if (again?.signedIn) reload();
+    });
     const ended = takeEndedNotice();
     return ended ? show(ended + " 로그인이 끝났어요", "다시 로그인하면 이어서 할 수 있어요", link())
       : show("로그인하면 기록을 저장해요", "다른 기기에서도 이어서 할 수 있어요", link());
   }
+  if (now.role === "teacher" && takeClassReturn()) return location.replace("?class");
   onPlayer(now);
   const plan = await planConnection(now);
   if (plan.choice === "account") {

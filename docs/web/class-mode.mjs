@@ -71,3 +71,11 @@ export function newFlights(before, players, random = Math.random) {
     .map(player => [random(), { tier: player.reindeer, label: player.number + "번" }])
     .sort((a, b) => a[0] - b[0]).map(([, flight]) => flight);
 }
+
+// 학급 관리: every student once, by how far they have come. `here` finished a round in the time that is open now.
+export function studentGroups({ students = [], players }) {
+  const here = new Set(players.filter(player => player.here).map(player => player.number));
+  const pick = test => students.filter(test).map(({ number }) => number);
+  return { all: students.length, here: pick(({ number }) => here.has(number)), ready: pick(({ number, ready }) => ready && !here.has(number)),
+    missing: pick(({ number, ready }) => !ready && !here.has(number)) };
+}
