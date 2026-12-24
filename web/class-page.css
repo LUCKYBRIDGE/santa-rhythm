@@ -1,72 +1,118 @@
-/* 우리 반 함께 모으기. 색은 셸의 변수를 쓴다. 교실 큰 화면(가로)에서는 지도가 화면 대부분을 차지한다. */
-.class { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(1180px, 100%); min-height: 100dvh; margin: 0 auto; padding: 14px 14px 20px; color: var(--ink); text-align: center; word-break: keep-all; }
+/* 우리 반 함께 모으기. 색은 셸의 변수를 쓴다. 세 구역: 지도(.class-board), 학급 시간(.class-time), 순위·학생 관리(.class-side).
+   세로 화면은 위에서 아래로, 넓은 화면은 지도를 왼쪽에 크게 두고 나머지를 오른쪽 한 줄에 모은다. */
+.class { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(1800px, 100%); min-height: 100dvh; margin: 0 auto; padding: 12px 14px 20px; color: var(--ink); word-break: keep-all; }
 .class[hidden] { display: none; }
-.class header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2px 10px; }
-.class .back { justify-self: start; display: grid; place-items: center; min-height: 44px; padding: 0 10px; color: var(--ink-soft); text-decoration: none; white-space: nowrap; }
-.class h1, .class-arrival h1 { grid-column: 2; margin: 0; font: 400 clamp(22px, 5.6vw, 34px)/1.2 "Santa Display", system-ui, sans-serif; }
-.class-me { justify-self: end; display: flex; align-items: center; gap: 4px; margin: 0; font-size: 14px; white-space: nowrap; }
-.class-me img { width: 40px; height: 40px; object-fit: contain; }
-.class-state { grid-column: 1 / -1; margin: 0; color: var(--gold); font-size: 16px; }
-.class-maps { position: relative; display: grid; gap: 10px; }
+:where(.class) :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+.class > header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.class .back { justify-self: start; display: grid; place-items: center; min-height: 44px; color: var(--ink-soft); font-size: 15px; text-decoration: none; white-space: nowrap; }
+.class h1, .class-arrival h1 { margin: 0; font: 400 clamp(20px, 5.4vw, 30px)/1.2 "Santa Display", system-ui, sans-serif; text-align: center; }
+.class-me { justify-self: end; display: flex; align-items: center; gap: 4px; font-size: 14px; white-space: nowrap; }
+.class-me img { width: 34px; height: 38px; object-fit: contain; }
+.class-layout { display: grid; gap: 12px; }
+.class-card { box-sizing: border-box; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-medium); background: #141b38e6; }
+.class-hint { color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+.class-hint:empty, .class-note:empty, .class-actions:empty { display: none; }
+
+/* 학급 시간: 지금 열려 있는지와 지금 누를 버튼 */
+.class-time { display: grid; align-content: start; gap: 10px; }
+.class-state { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.class-state::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: #7c89a8; }
+.is-open .class-state::before { background: var(--pine); box-shadow: 0 0 0 4px #9be6c733; }
+.class-actions { display: grid; gap: 8px; }
+.class-actions.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.class-actions.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.class-actions :is(a, button), .class-stop a, .class-arrival button { box-sizing: border-box; display: grid; place-content: center; gap: 2px; min-height: 52px; padding: 8px; border: 0; border-radius: var(--r-small); background: var(--raised); color: var(--ink); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+.class-actions a { min-height: 66px; }
+.class-actions b, .class-stop b, .class-arrival b { font-size: 17px; }
+.class-actions small, .class-stop small { font-size: 13px; line-height: 1.3; }
+.class .main, .class-arrival .main { background: var(--gold); color: #2a1a08; }
+.class-actions .off { background: #202c4d; color: #aab6d6; cursor: default; }
+.class-actions button:disabled { opacity: .55; cursor: default; }
+.class-note { color: var(--warn); font-size: 14px; line-height: 1.5; }
+.class :is(a, button):focus-visible, .class-arrival button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.class-stop { display: grid; gap: 14px; width: min(420px, 100%); margin: 8vh auto 0; padding: 22px 18px; text-align: center; line-height: 1.55; }
+
+/* 지도 */
+.class-board { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.class-total { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; font-size: 15px; color: var(--ink-soft); }
+.class-total strong { color: var(--gold); font: 400 clamp(24px, 6.4vw, 40px)/1.2 "Santa Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.class-maps { position: relative; display: grid; gap: 10px; grid-template-areas: "total" "korea" "world"; }
+.class-map.korea { grid-area: korea; }
+.class-map.world { grid-area: world; }
+.class-total { grid-area: total; }
 .class-map { display: grid; grid-template-rows: minmax(0, 1fr) auto; margin: 0; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: var(--r-medium); background: #111a3ae6; }
 .class-map canvas { display: block; width: 100%; height: 100%; min-height: 0; }
-.class-map.korea canvas { height: clamp(150px, 27dvh, 300px); }
-.class-map.world canvas { height: clamp(150px, 25dvh, 300px); }
+.class-map.korea canvas { height: clamp(140px, 24dvh, 300px); }
+.class-map.world canvas { height: clamp(140px, 22dvh, 300px); }
 .class-map figcaption { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; padding: 4px 6px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.class-map figcaption b { text-align: left; }
+.class-map figcaption b { text-align: left; white-space: nowrap; }
 .class-map .count { grid-row: 2; grid-column: 1 / -1; color: var(--ink-soft); text-align: left; }
 .class-map .percent { color: var(--gold); font-weight: 700; font-size: 17px; }
 .class-map.is-full { border-color: var(--gold); box-shadow: 0 0 22px #ffd29955; }
 .class-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.class-total { margin: 0; font: 400 clamp(19px, 5vw, 30px)/1.3 "Santa Display", system-ui, sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; }
-.class-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(620px, 100%); margin: 0 auto; }
-.class-actions:empty { display: none; }
-.class-actions a, .class-actions button, .class-arrival button { box-sizing: border-box; display: grid; place-content: center; gap: 2px; min-height: 64px; padding: 10px; border: 0; border-radius: var(--r-medium); background: var(--raised); color: var(--ink); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
-.class-actions b, .class-arrival b { font-size: 19px; }
-.class-actions small { font-size: 13px; line-height: 1.3; }
-.class .main, .class-arrival .main { background: var(--gold); color: #2a1a08; }
-.class-actions .off { background: #202c4d; color: #aab6d6; cursor: default; }
-.class-actions button:disabled { opacity: .55; cursor: default; }
-.class :is(a, button):focus-visible, .class-arrival button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.class-note { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
-.class-note:empty { display: none; }
-.class-friends { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 0; padding: 0; list-style: none; }
-.class-friends li { display: grid; justify-items: center; width: 54px; opacity: .5; font-size: 13px; }
-.class-friends li.here { opacity: 1; }
-.class-friends li.mine span { padding: 0 8px; border-radius: var(--r-pill); background: var(--gold); color: #2a1a08; font-weight: 700; }
-.class-friends img { width: 50px; height: 54px; object-fit: contain; }
+
+/* 순위와 학생 관리 */
+.class-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; align-content: start; }
+.class-side h2 { margin: 0; font-size: 18px; }
+.class-side h3 { margin: 16px 0 6px; color: var(--ink-soft); font-size: 14px; }
+.class-tabs:has(button) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--r-small); background: #0b1026; }
+.class-tabs button { min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--ink-soft); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.class-tabs button[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
+.class-mine { margin-bottom: 8px; color: var(--gold); font-weight: 700; }
+.class-ranking { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); column-gap: 18px; }
+.class-ranking li { display: grid; grid-template-columns: 40px 30px 1fr auto; align-items: center; gap: 8px; min-height: 42px; padding: 0 8px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.class-ranking img { width: 28px; height: 32px; object-fit: contain; }
+.class-ranking b { color: var(--ink-soft); }
+.class-ranking .top b { color: var(--gold); font-size: 17px; }
+.class-ranking .sent { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.class-ranking .mine { border-radius: var(--r-small); background: #ffd2992b; font-weight: 700; }
+.class-waiting { display: flex; flex-wrap: wrap; gap: 6px; }
+.class-waiting li { display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 5px; border-radius: var(--r-pill); background: #ffffff12; font-size: 14px; }
+.class-waiting img { width: 24px; height: 28px; object-fit: contain; }
+.class-waiting .mine { background: #ffd2992b; font-weight: 700; }
+.class-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+.class-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.class-legend span::before { content: ""; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid; border-radius: 4px; }
+.class-legend .here::before { border-color: var(--gold); background: var(--gold); }
+.class-legend .ready::before { border-color: var(--ice); }
+.class-legend .missing::before { border-color: #7c89a8; border-style: dashed; }
+.class-students { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin: 10px 0; }
+.class-students li { box-sizing: border-box; display: grid; place-items: center; min-height: 38px; border: 2px solid; border-radius: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.class-students .here { border-color: var(--gold); background: var(--gold); color: #2a1a08; }
+.class-students .ready { border-color: var(--ice); color: var(--ice); }
+.class-students .missing { border-color: #7c89a8; border-style: dashed; color: var(--ink-soft); }
+.class-tools { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.class-tools :is(a, button) { box-sizing: border-box; display: grid; place-items: center; min-height: 46px; padding: 6px 10px; border: 1px solid #ffffff3d; border-radius: var(--r-small); background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: center; text-decoration: none; cursor: pointer; }
+.class-tools button:disabled { opacity: .5; cursor: default; }
+
+/* 한 곡 뒤의 도착 화면 */
 .class-arrival { box-sizing: border-box; width: min(980px, calc(100% - 20px)); max-width: none; max-height: calc(100dvh - 16px); overflow: auto; padding: 16px; border: 1px solid #798bad; border-radius: var(--r-medium); background: #0f1735; color: var(--ink); text-align: center; }
 .class-arrival::backdrop { background: #070b19dd; }
 .class-arrival h1 { margin-bottom: 12px; color: var(--gold); }
 .class-arrival button { width: min(360px, 100%); margin: 12px auto 0; }
-.class-ranking { width: min(900px, 100%); margin: 0 auto; }
-.class-ranking h2 { margin: 6px 0 8px; font: 400 21px/1.3 "Santa Display", system-ui, sans-serif; color: var(--gold); }
-.class-ranking ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.class-ranking li { display: grid; grid-template-columns: 48px 36px 1fr auto; align-items: center; gap: 8px; min-height: 44px; padding: 2px 14px 2px 10px; border: 1px solid var(--line); border-radius: var(--r-small); background: #111a3ae6; font-size: 16px; text-align: left; }
-.class-ranking img { width: 34px; height: 38px; object-fit: contain; }
-.class-ranking .sent { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.class-ranking .top b { color: var(--gold); }
-.class-ranking .mine { border-color: var(--gold); background: #2b2f4d; font-weight: 700; }
-/* 교사의 학급 관리 창. 창 모양은 셸의 .backup을 쓴다. */
-.class-manage { text-align: left; }
-.class-manage dl { margin: 0 0 14px; }
-.class-manage dt { color: var(--gold); font-weight: 700; }
-.class-manage dd { margin: 2px 0 10px; line-height: 1.5; }
-.class-manage a, .class-manage button { display: grid; place-items: center; width: 100%; min-height: 48px; margin-top: 8px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); font-weight: 700; text-align: center; text-decoration: none; }
-.class-manage button:disabled { opacity: .5; cursor: default; }
-.class-manage button + p { margin: 8px 0 0; }
+@media (min-width: 800px) and (min-aspect-ratio: 1/1) {
+  .class-layout { flex: 1; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 28vw, 380px); min-height: 0; }
+  .class-board { grid-area: 1 / 1 / 3 / 2; }
+  .class-time { grid-area: 1 / 2; }
+  .class-side { grid-area: 2 / 2; }
+  .class-total { font-size: 18px; }
+}
+/* 교실 큰 화면: 페이지는 그대로 있고 순위만 자기 칸 안에서 움직인다. */
+@media (min-width: 800px) and (min-aspect-ratio: 1/1) and (min-height: 600px) {
+  .class { height: 100dvh; }
+  .class-panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #7c89a8 transparent; }
+}
+/* 가로 화면: 지도 둘을 나란히 (도착 화면도 같다). */
 @media (min-aspect-ratio: 1/1) {
-  .class-maps { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); }
-  .class-map.korea canvas, .class-map.world canvas { height: clamp(150px, 44dvh, 620px); }
-  .class-map.world figcaption { grid-template-columns: auto 1fr auto; }
-  .class-map.world .count { grid-row: 1; grid-column: 2; text-align: right; }
-  .class-friends li { width: 40px; }
-  .class-friends img { width: 38px; height: 42px; }
-  .class-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); width: min(760px, 100%); }
+  .class-maps { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); grid-template-areas: "total total" "korea world"; }
+  .class-map.korea canvas, .class-map.world canvas { height: clamp(140px, 44dvh, 620px); }
 }
-@media (min-aspect-ratio: 1/1) and (max-height: 500px) {
-  .class { gap: 8px; padding-block: 8px; }
-  .class-actions a, .class-actions button { min-height: 48px; }
+/* 큰 가로 화면: 위에 세계, 아래에 한국과 합계. 오른쪽 칸들과 위아래가 맞는다. */
+@media (min-width: 800px) and (min-aspect-ratio: 1/1) and (min-height: 600px) {
+  .class-board { align-content: stretch; }
+  .class-board .class-maps { grid-template: minmax(0, 1.75fr) minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "world world" "korea total"; min-height: 0; }
+  .class-board .class-map { min-height: 0; }
+  .class-board .class-map canvas { height: 100%; }
+  .class-board .class-total { flex-direction: column; justify-content: center; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--r-medium); background: #111a3ae6; }
+  .class-board .class-total strong { font-size: clamp(34px, 4.2vw, 76px); }
 }
-/* One button alone (로그인, 학급 만들기) sits in the middle, not in half a row. */
-.class .class-actions:has(> :only-child) { grid-template-columns: 1fr; width: min(360px, 100%); }

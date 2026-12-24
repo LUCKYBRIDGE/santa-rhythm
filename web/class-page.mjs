@@ -18,32 +18,35 @@ const memory = {
   get() { try { return JSON.parse(sessionStorage.getItem(SHOWN) ?? "null"); } catch { return null; } },
   set(value) { try { sessionStorage.setItem(SHOWN, JSON.stringify(value)); } catch { /* the count simply starts at the total */ } },
 };
+// Three areas: the maps, the class time (with what to press now), and one panel (순위, and 학생 관리 for the teacher).
 export async function mountClass(root, { wallet }) {
-  const back = el("a", { className: "back", href: "./", textContent: "‹ 첫 화면" });
   const title = el("h1", { textContent: "우리 반 함께 모으기" });
-  const state = el("p", { className: "class-state", role: "status" });
+  const header = el("header", {}, el("a", { className: "back", href: "./", textContent: "‹ 첫 화면" }), title);
   const total = el("p", { className: "class-total" });
-  const maps = el("section", { ariaLabel: "선물을 받은 어린이" });
-  const actions = el("section", { className: "class-actions" });
-  const friends = el("ul", { className: "class-friends", ariaLabel: "함께한 친구" });
-  const ranking = el("section", { className: "class-ranking", hidden: true });
+  const maps = el("div");
+  const board = el("section", { className: "class-board", ariaLabel: "우리 반 지도" }, maps);
+  const state = el("p", { className: "class-state", role: "status", textContent: "불러오는 중이에요" });
+  const hint = el("p", { className: "class-hint" });
+  const actions = el("div", { className: "class-actions" });
   const note = el("p", { className: "class-note", role: "status" });
-  const dialog = el("dialog", { className: "backup class-manage", ariaLabel: "학급 관리" });
-  root.replaceChildren(el("header", {}, back, title, state), maps, total, actions, note, friends, ranking, dialog);
+  const time = el("section", { className: "class-card class-time", ariaLabel: "학급 시간" }, state, hint, actions, note);
+  const tabs = el("div", { className: "class-tabs" });
+  const panel = el("div", { className: "class-panel" });
+  const side = el("section", { className: "class-card class-side", hidden: true }, tabs, panel);
+  const dialog = el("dialog", { className: "backup", ariaLabel: "지도 처음부터 다시 하기" });
+  const layout = el("div", { className: "class-layout" }, time, board, side);
+  board.hidden = true;
+  root.replaceChildren(header, layout, dialog);
+
   let stopped = false;
   // The page has nothing more to show: say why, with the one button that helps.
   const stop = (text, ...next) => {
     stopped = true;
-    maps.remove(); total.remove(); friends.remove(); ranking.remove();
-    state.textContent = "";
-    note.textContent = text;
-    note.after(actions);
-    actions.replaceChildren(...next);
     dialog.close();
+    layout.replaceWith(el("section", { className: "class-card class-stop" }, el("p", { role: "status", textContent: text }), ...next));
   };
   const away = (text, href, detail = "") => el("a", { className: "main", href, onclick: returnToClass }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
   const signIn = () => away("로그인", accountLink(), "끝나면 이 화면으로 돌아와요");
-  const toStory = (text, tab) => el("a", { className: "main", href: teacherLink(tab) }, el("b", { textContent: text }));
 
   let now;
   try { now = await checkSession(); } catch { return stop("지금은 연결할 수 없어요. 잠시 뒤 다시 열어 주세요."); }
@@ -59,32 +62,20 @@ export async function mountClass(root, { wallet }) {
   let busy = false;
   let failed = 0;
   let drawn = "";
+  let tab = "ranking";
 
-  function renderFriends() {
-    const key = JSON.stringify(view.players.map(({ number, santa, here }) => [number, santa, here]));
-    if (key === drawn) return;
-    drawn = key;
-    friends.replaceChildren(...view.players.map(player => el("li", { className: (player.here ? "here" : "") + (player.mine ? " mine" : "") },
-      el("img", { src: `web/gym/santa-t${player.santa}-a.webp`, alt: "", loading: "lazy" }),
-      el("span", { textContent: player.mine ? "나" : player.number + "번" }))));
-  }
-  let ranked = "";
-  function renderRanking() {
-    const list = sentRanking(view.players);
-    const key = JSON.stringify(list.map(({ rank, number, sent, santa }) => [rank, number, sent, santa]));
-    if (key === ranked) return;
-    ranked = key;
-    ranking.hidden = !list.length;
-    ranking.replaceChildren(el("h2", { textContent: "선물 보낸 순위" }), el("ul", {}, ...list.map(player =>
-      el("li", { className: (player.rank <= 3 ? "top" : "") + (player.mine ? " mine" : "") }, el("b", { textContent: player.rank + "위" }),
-        el("img", { src: `web/gym/santa-t${player.santa}-a.webp`, alt: "", loading: "lazy" }),
-        el("span", { textContent: player.number + "번" + (player.mine ? " (나)" : "") }), el("span", { className: "sent", textContent: formatGifts(player.sent) + "개" })))));
-  }
-  function button(text, detail, onclick, className = "") {
-    return el("button", { type: "button", className, onclick }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
+  function button(text, onclick, className = "") {
+    return el("button", { type: "button", className, onclick }, el("b", { textContent: text }));
   }
   function link(text, detail, href, className = "") {
     return el("a", { className, href }, el("b", { textContent: text }), el("small", { textContent: detail }));
+  }
+  const face = player => el("img", { src: `web/gym/santa-t${player.santa}-a.webp`, alt: "", loading: "lazy" });
+  function signedOut(error) {
+    if (error.code === "PLAYER_CHANGED") location.reload();
+    else if (error.code === "SESSION_REQUIRED") stop("로그인이 끝났어요. 다시 로그인하면 이어서 할 수 있어요.", signIn());
+    else return false;
+    return true;
   }
   async function change(task) {
     if (busy) return;
@@ -97,30 +88,91 @@ export async function mountClass(root, { wallet }) {
       return false;
     } finally { busy = false; if (!stopped) renderActions(); }
   }
-  function signedOut(error) {
-    if (error.code === "PLAYER_CHANGED") location.reload();
-    else if (error.code === "SESSION_REQUIRED") stop("로그인이 끝났어요. 다시 로그인하면 이어서 할 수 있어요.", signIn());
-    else return false;
-    return true;
+
+  const timeLeft = () => view.round ? view.round.closesAt - Date.now() - skew : 0;
+  function renderActions() {
+    const open = timeLeft() > 0;
+    time.classList.toggle("is-open", open);
+    if (view.teaches) {
+      hint.textContent = open ? "" : "몇 분 동안 열까요?";
+      actions.className = "class-actions " + (open ? "two" : "four");
+      actions.replaceChildren(...(open ? [button("10분 더 열기", () => change(() => openClass(Math.min(60, 10 + Math.round(timeLeft() / 60_000)))), "main"), button("지금 닫기", () => change(closeClass))]
+        : [10, 20, 30, 40].map(minutes => button(minutes + "분", () => change(() => openClass(minutes)), minutes === 20 ? "main" : ""))));
+      return;
+    }
+    hint.textContent = open ? "" : "선생님이 열면 함께할 수 있어요.";
+    actions.className = "class-actions two";
+    if (!open) return actions.replaceChildren();
+    const ready = mine.owned >= LEAST_SONG;
+    const send = link("2 선물 보내기", ready ? "연주하면 지도에 뿌려요" : `${shortGifts(LEAST_SONG)}개부터 보낼 수 있어요`, "?game=delivery&class=1", ready ? "main" : "off");
+    if (!ready) { send.removeAttribute("href"); send.setAttribute("aria-disabled", "true"); }
+    actions.replaceChildren(link("1 선물 모으기", `모은 선물 ${shortGifts(mine.owned)}개`, "?game=punch&class=1", ready ? "" : "main"), send);
   }
-  // 학급 관리: who is ready, by number only, because this window opens on the classroom's big screen.
-  const listKey = () => JSON.stringify([studentGroups(view), Boolean(view.round), Boolean(view.total.sent || view.total.collected)]);
-  function renderManage() {
-    dialog.dataset.list = listKey();
+  function renderState() {
+    if (!view || stopped) return;
+    const left = timeLeft();
+    const here = view.players.filter(player => player.here).length;
+    const text = left > 0 ? leftText(left) + (here ? ` · ${here}명 참여` : "") : "지금은 닫혀 있어요";
+    if (state.textContent !== text) state.textContent = text;
+  }
+
+  function rankingPanel() {
+    const list = sentRanking(view.players);
+    const waiting = view.players.filter(player => !(player.sent > 0));
+    const me = list.find(player => player.mine);
+    return [
+      ...(me ? [el("p", { className: "class-mine", textContent: `나는 ${me.rank}위예요` })] : []),
+      list.length ? el("ul", { className: "class-ranking" }, ...list.map(player =>
+        el("li", { className: (player.rank <= 3 ? "top" : "") + (player.mine ? " mine" : "") }, el("b", { textContent: player.rank + "위" }), face(player),
+          el("span", { textContent: player.number + "번" + (player.mine ? " (나)" : "") }), el("span", { className: "sent", textContent: formatGifts(player.sent) + "개" }))))
+        : el("p", { className: "class-hint", textContent: "아직 보낸 선물이 없어요. 처음 보내면 여기에 순위가 나와요." }),
+      ...(waiting.length ? [el("h3", { textContent: "선물을 모으는 중" }), el("ul", { className: "class-waiting" }, ...waiting.map(player =>
+        el("li", { className: player.mine ? "mine" : "" }, face(player), el("span", { textContent: player.mine ? "나" : player.number + "번" }))))] : []),
+    ];
+  }
+  // By number only: this panel is on the classroom's big screen.
+  function managePanel() {
     const groups = studentGroups(view);
-    const row = (name, numbers) => numbers.length ? [el("dt", { textContent: `${name} ${numbers.length}명` }), el("dd", { textContent: numbers.map(number => number + "번").join(", ") })] : [];
-    const open = Boolean(view.round);
-    dialog.replaceChildren(el("h2", { textContent: "학급 관리" }),
-      groups.all ? el("dl", {}, ...row("이번에 함께한 학생", groups.here), ...row("준비된 학생", groups.ready), ...row("아직 시작하지 않은 학생", groups.missing))
-        : el("p", { textContent: "아직 학생이 없어요. 놀스토리에서 학생을 더해 주세요." }),
-      ...(groups.missing.length ? [el("p", { textContent: "아직 시작하지 않은 학생은 리듬 산타 첫 화면에서 학급 코드로 로그인하고 저장하기를 눌러야 해요." })] : []),
-      el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정·비밀번호 관리 (놀스토리)" }),
-      el("button", { type: "button", textContent: "우리 반 지도 처음부터 다시 하기", disabled: open || !(view.total.sent || view.total.collected), onclick: askReset }),
-      ...(open ? [el("p", { textContent: "지도를 다시 시작하려면 먼저 ‘지금 닫기’를 눌러 주세요." })] : []),
-      el("button", { type: "button", className: "quiet", textContent: "닫기", onclick: () => dialog.close() }));
+    const kinds = [["here", "함께하는 중"], ["ready", "준비됨"], ["missing", "시작 전"]];
+    const kindOf = number => kinds.find(([key]) => groups[key].includes(number));
+    const open = timeLeft() > 0;
+    const empty = !(view.total.sent || view.total.collected);
+    return [
+      ...(groups.all ? [
+        el("p", { className: "class-legend" }, ...kinds.map(([key, name]) => el("span", { className: key, textContent: `${name} ${groups[key].length}명` }))),
+        el("ul", { className: "class-students" }, ...view.students.map(({ number }) => {
+          const [key, name] = kindOf(number);
+          const item = el("li", { className: key, title: name }, el("span", { textContent: number }));
+          item.setAttribute("aria-label", `${number}번 ${name}`);
+          return item;
+        })),
+        ...(groups.missing.length ? [el("p", { className: "class-hint", textContent: "‘시작 전’ 학생은 리듬 산타 첫 화면에서 학급 코드로 로그인하고 저장하기를 누르면 돼요." })] : []),
+      ] : [el("p", { className: "class-hint", textContent: "아직 학생이 없어요. 놀스토리에서 학생을 더해 주세요." })]),
+      el("div", { className: "class-tools" },
+        el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정·비밀번호 관리" }),
+        el("button", { type: "button", textContent: "지도 처음부터 다시 하기", disabled: open || empty, onclick: askReset }),
+        ...(open && !empty ? [el("p", { className: "class-hint", textContent: "지도는 학급 시간을 닫은 뒤에 다시 시작할 수 있어요." })] : [])),
+    ];
+  }
+  function renderPanel() {
+    const key = JSON.stringify([tab, tab === "ranking" ? view.players.map(({ number, santa, sent }) => [number, santa, sent]) : [studentGroups(view), timeLeft() > 0, view.total.sent > 0 || view.total.collected > 0]]);
+    if (key === drawn) return;
+    drawn = key;
+    const names = view.students ? [["ranking", "선물 순위"], ["manage", "학생 관리"]] : [];
+    if (names.length) {
+      const focused = tabs.contains(document.activeElement);
+      tabs.replaceChildren(...names.map(([id, name]) => {
+        const item = el("button", { type: "button", textContent: name, onclick() { tab = id; renderPanel(); panel.scrollTop = 0; } });
+        item.setAttribute("aria-pressed", String(tab === id));
+        return item;
+      }));
+      if (focused) tabs.querySelector("[aria-pressed=true]").focus();
+    } else tabs.replaceChildren(el("h2", { textContent: "선물 순위" }));
+    const at = panel.scrollTop;
+    panel.replaceChildren(...(tab === "manage" ? managePanel() : rankingPanel()));
+    panel.scrollTop = at;
   }
   function askReset() {
-    dialog.dataset.list = "";
     const said = el("p", { className: "msg", role: "status" });
     const go = el("button", { type: "button", className: "danger", textContent: "0개부터 다시 시작하기", async onclick() {
       go.disabled = true;
@@ -128,33 +180,12 @@ export async function mountClass(root, { wallet }) {
       else { go.disabled = false; said.textContent = "다시 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요."; }
     } });
     dialog.replaceChildren(el("h2", { textContent: "지도를 처음부터 다시 할까요?" }),
-      el("p", { className: "warn", textContent: `우리 반이 보낸 선물 ${view.total.sent.toLocaleString("ko-KR")}개가 0개가 되고 되돌릴 수 없어요.` }),
-      el("p", { textContent: "학생마다 모은 선물과 산타·순록의 성장은 그대로예요." }), go,
-      el("button", { type: "button", className: "quiet", textContent: "그만두기", onclick: renderManage }), said);
+      el("p", { className: "warn", textContent: `우리 반이 보낸 선물 ${formatGifts(view.total.sent)}개와 순위가 지워지고 되돌릴 수 없어요.` }),
+      el("p", { textContent: "학생마다 모은 선물과 산타·순록의 성장은 그대로예요." }),
+      el("div", { className: "row" }, el("button", { type: "button", textContent: "그만두기", onclick: () => dialog.close() }), go), said);
+    dialog.showModal();
   }
-  function renderActions() {
-    const open = view.round && view.round.closesAt > Date.now() + skew;
-    if (view.teaches) {
-      actions.replaceChildren(...(open ? [button("10분 더 열기", "", () => change(() => openClass(Math.min(60, 10 + Math.round((view.round.closesAt - Date.now() - skew) / 60_000)))), "main"),
-        button("지금 닫기", "", () => change(closeClass))]
-        : [10, 20, 30, 40].map(minutes => button(minutes + "분 열기", "", () => change(() => openClass(minutes)), minutes === 20 ? "main" : ""))));
-      if (view.students) actions.append(button("학급 관리", "", () => { renderManage(); dialog.showModal(); }));
-      return;
-    }
-    if (!open) return actions.replaceChildren();
-    const ready = mine.owned >= LEAST_SONG;
-    const send = link("2 선물 보내기", ready ? "연주하면 바로 지도에 뿌려요" : `모은 선물이 ${shortGifts(LEAST_SONG)}개는 있어야 해요`, "?game=delivery&class=1", ready ? "main" : "off");
-    if (!ready) { send.removeAttribute("href"); send.setAttribute("aria-disabled", "true"); }
-    actions.replaceChildren(link("1 선물 모으기", `내가 모은 선물 ${shortGifts(mine.owned)}개`, "?game=punch&class=1", ready ? "" : "main"), send);
-  }
-  function renderState() {
-    if (!view || stopped) return;
-    const left = view.round ? view.round.closesAt - Date.now() - skew : 0;
-    const here = view.players.filter(player => player.here).length;
-    if (left > 0) state.textContent = leftText(left) + (here ? ` · ${here}명이 함께하고 있어요` : "");
-    else if (view.teaches) state.textContent = "닫혀 있어요. 열면 학생들이 들어올 수 있어요.";
-    else state.textContent = "지금은 닫혀 있어요. 선생님이 열면 함께할 수 있어요.";
-  }
+
   let wasOpen = null;
   function accept(next, first = false) {
     const before = view;
@@ -162,7 +193,9 @@ export async function mountClass(root, { wallet }) {
     skew = next.now - Date.now();
     const open = Boolean(next.round);
     if (first) {
-      map = createClassMap(maps, { targets: next.targets, onNumber: sent => { total.textContent = `우리 반이 보낸 선물 ${sent.toLocaleString("ko-KR")}개`; } });
+      board.hidden = side.hidden = false;
+      map = createClassMap(maps, { targets: next.targets, onNumber: sent => { total.replaceChildren(el("span", { textContent: "우리 반이 보낸 선물" }), el("strong", { textContent: formatGifts(sent) + "개" })); } });
+      maps.prepend(total);
       const seen = memory.get();
       const start = seen?.player === now.playerId && seen.sent <= next.total.sent ? seen.sent : next.total.sent;
       map.show(start);
@@ -177,10 +210,7 @@ export async function mountClass(root, { wallet }) {
       map.send(next.total.sent, newFlights(before.players, next.players));
     }
     memory.set({ player: now.playerId, sent: next.total.sent });
-    renderFriends();
-    renderRanking();
-    // The teacher watches the class arrive: the open list follows, but never replaces the question about starting over.
-    if (dialog.open && dialog.dataset.list && dialog.dataset.list !== listKey()) renderManage();
+    renderPanel();
     renderState();
     if (open !== wasOpen || first) { wasOpen = open; if (!busy) renderActions(); }
   }
@@ -208,15 +238,14 @@ export async function mountClass(root, { wallet }) {
     return stop("우리 반 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.");
   }
   if (!view.joined) {
-    if (now.role === "teacher") return stop("놀스토리에서 학급과 학생 계정을 만들면 우리 반 모으기를 열 수 있어요.", toStory("놀스토리에서 학급 만들기"));
+    if (now.role === "teacher") return stop("놀스토리에서 학급과 학생 계정을 만들면 우리 반 모으기를 열 수 있어요.", el("a", { className: "main", href: teacherLink() }, el("b", { textContent: "놀스토리에서 학급 만들기" })));
     if (now.role === "member") return stop("선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들어 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", away("계정 바꾸기", accountLink()));
     return stop("선생님이 만든 학급의 학생만 함께할 수 있어요.");
   }
   if (now.role === "student") {
     const summary = await wallet.summary();
     mine = summary.class;
-    title.after(el("p", { className: "class-me" }, el("img", { src: `web/gym/santa-t${growth("santa", summary.santaExp).tier}-a.webp`, alt: "" }),
-      el("span", { textContent: playerLabel(now) })));
+    header.append(el("p", { className: "class-me" }, face({ santa: growth("santa", summary.santaExp).tier }), el("span", { textContent: playerLabel(now) })));
   }
   accept(view, true);
   const late = takeLateRounds();
@@ -225,7 +254,7 @@ export async function mountClass(root, { wallet }) {
   setInterval(() => {
     if (stopped) return;
     const before = wasOpen;
-    if (view.round && view.round.closesAt <= Date.now() + skew) { view = { ...view, round: null }; wasOpen = false; }
+    if (view.round && timeLeft() <= 0) { view = { ...view, round: null }; wasOpen = false; renderPanel(); }
     if (before !== wasOpen && !busy) renderActions();
     renderState();
   }, 1_000);

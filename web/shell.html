@@ -150,7 +150,9 @@
     .tile.punch { --face: #b0384f; --edge: #5e1426; }
     .tile.delivery { --face: #6a3fb0; --edge: #33195c; }
     .tile.world { --face: var(--teal); --edge: #0b3742; }
-    .tile.class-tile { --face: #8a6a1e; --edge: #4a370c; min-height: 64px; }
+    .tile.class-tile { --face: #2f4a7c; --edge: #16254a; min-height: 68px; }
+    .tile.class-tile.is-open { border-color: var(--gold); }
+    .tile.class-tile .badge { background: var(--pine); color: #10321f; }
     .tile.gym-tile { --face: #8a5a2e; --edge: #4a2c12; min-height: 64px; }
     .tile .faces { position: relative; overflow: hidden; }
     .tile .faces { overflow: visible; }
@@ -386,6 +388,7 @@
       <p>모으고 · 연주하고 · 온 세상에 보내요</p>
     </div>
     <div class="account-bar" id="account-bar" role="group" aria-label="계정" hidden></div>
+    <div id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#6f8fd0"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b>우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small><span class="badge" id="class-open" hidden>지금 열려 있어요</span></span><span class="go">들어가기</span></a></div>
     <section class="mission" id="mission" aria-label="다음 할 일">
       <p class="quest" id="wallet-note" aria-live="polite">처음 오면 선물 500만 개를 드려요.</p>
       <div class="progress" id="trip-progress" hidden><span class="row"><span id="trip-name"></span><b id="trip-pct"></b></span><span class="bar"><i id="trip-bar"></i></span></div>
@@ -396,7 +399,6 @@
       <li><a class="tile delivery" href="?go=delivery" id="tile-delivery"><span class="step">2</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 34V10l22-5v24" fill="none" stroke="#fff1d2" stroke-width="4" stroke-linejoin="round"/><ellipse cx="13" cy="35" rx="7" ry="5.5" fill="#ffd299"/><ellipse cx="35" cy="30" rx="7" ry="5.5" fill="#ffd299"/></svg></span><span><b>선물배달</b><small>모은 선물을 싣고 연주해 배달해요</small></span><span class="go">시작</span></a></li>
       <li><a class="tile world" href="world/map/" id="world-choice"><span class="step">3</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="18" fill="#3fb0c6"/><path d="M13 14c6 2 7 6 4 9s1 7 6 6 4 6 1 10M30 9c-2 4 1 8 6 7s4 6 3 9" fill="none" stroke="#b8f0a6" stroke-width="4" stroke-linecap="round"/><path d="M36 3l1.6 4 4 1.6-4 1.6L36 14l-1.6-3.8-4-1.6 4-1.6z" fill="#fff"/></svg></span><span><b>세계지도</b><small>보낼 선물을 지도에서 보내요</small><span class="badge" id="world-badge" hidden></span></span><span class="go">열기</span></a></li>
       <li><a class="tile gym-tile" href="?gym" id="tile-gym"><span class="art faces" aria-hidden="true"><img id="gym-face-santa" src="web/gym/santa-t1-face.webp" alt=""><img id="gym-face-reindeer" src="web/gym/reindeer-t1-face.webp" alt=""></span><span><b>산타 체육관</b><small id="gym-levels">산타와 순록의 힘을 봐요</small><span class="badge" id="gym-news" hidden></span></span><span class="go">보기</span></a></li>
-      <li id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#2a3a66"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b>우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small></span><span class="play" aria-hidden="true"></span></a></li>
     </ol>
     <div class="lobby-links"><button class="backup-open" type="button" id="backup-open" hidden>선물 기록 저장·복원</button></div>
   </main>
@@ -675,7 +677,11 @@
       const view = await classView().catch(() => null);
       // Whoever owns a class is its teacher, also when 놀스토리 keeps the account as an ordinary member (its administrators).
       if (view?.teaches) item.hidden = false;
-      if (view?.round) document.getElementById('class-news').textContent = '지금 열려 있어요! 반 친구들과 함께해요';
+      const open = Boolean(view?.round);
+      document.getElementById('class-open').hidden = !open;
+      document.getElementById('tile-class').classList.toggle('is-open', open);
+      document.getElementById('class-news').textContent = view?.teaches ? (open ? '지도와 순위, 학생을 봐요' : '학급 시간을 열고 관리해요')
+        : open ? '선물을 모아 함께 보내요' : '선생님이 열면 함께할 수 있어요';
     }
     // How far the last destination is, and how much of the world's children have their gifts.
     async function showProgress() {
