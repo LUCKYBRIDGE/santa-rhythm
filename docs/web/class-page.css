@@ -21,7 +21,7 @@
 .class-actions { display: grid; gap: 8px; }
 .class-actions.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .class-actions.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.class-actions :is(a, button), .class-stop a, .class-arrival button { box-sizing: border-box; display: grid; place-content: center; gap: 2px; min-height: 52px; padding: 8px; border: 0; border-radius: var(--r-small); background: var(--raised); color: var(--ink); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+.class-actions :is(a, button), .class-stop :is(a, button), .class-arrival button { box-sizing: border-box; display: grid; place-content: center; gap: 2px; min-height: 52px; padding: 8px; border: 0; border-radius: var(--r-small); background: var(--raised); color: var(--ink); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
 .class-actions a { min-height: 66px; }
 .class-actions b, .class-stop b, .class-arrival b { font-size: 17px; }
 .class-actions small, .class-stop small { font-size: 13px; line-height: 1.3; }
@@ -117,4 +117,7 @@
 .class-admin dl { margin: 0 0 12px; }
 .class-admin dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 12px 2px; border-bottom: 1px solid var(--line); font-size: 15px; word-break: keep-all; }
 .class-admin dd { margin: 0; font-size: 18px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-.class h1 small { display: block; color: var(--ink-soft); font: 600 13px/1.3 var(--font-ui, inherit); }
+.class h1 small { display: block; color: var(--ink-soft); font: 700 13px/1.4 "Snowfield Sans", system-ui, sans-serif; }
+button.class-me { min-height: 44px; padding: 0 12px; border: 1px solid #ffffff3d; border-radius: var(--r-pill); background: var(--glass); color: var(--ink); font: 700 14px/1 "Snowfield Sans", system-ui, sans-serif; cursor: pointer; }
+button.class-me:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 480px) { .class h1 { font-size: clamp(16px, 4.8vw, 20px); white-space: nowrap; } button.class-me { padding: 0 9px; } button.class-me img { display: none; } }

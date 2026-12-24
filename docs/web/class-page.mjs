@@ -1,5 +1,6 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
-import { accountLink, checkSession, classView, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
+import { serviceMoves } from "./service-moves.mjs";
+import { accountLink, checkSession, classView, connect, planConnection, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
 import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
 import { growth } from "./santa-gym-core.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
@@ -52,6 +53,36 @@ export async function mountClass(root, { wallet }) {
     link.onclick = event => { returnToClass(); openAccount(event, () => { takeClassReturn(); location.reload(); }); };
     return link;
   };
+  // Who is signed in, the other two services, and the way out: a classroom tablet is handed on many times a day.
+  const menu = el("dialog", { className: "backup", ariaLabel: "내 계정" });
+  const openMenu = () => {
+    menu.replaceChildren(el("h2", { textContent: playerLabel(now) }), el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }), serviceMoves(now.role),
+      el("button", { type: "button", className: "quiet", textContent: now.role === "student" ? "로그아웃" : "이름 고치기 · 로그아웃", onclick(event) { menu.close(); openAccount(event); } }),
+      el("button", { type: "button", className: "quiet", textContent: "닫기", onclick: () => menu.close() }));
+    root.append(menu);
+    menu.showModal();
+  };
+  const me = (...label) => {
+    const item = el("button", { type: "button", className: "class-me", onclick: openMenu }, ...label);
+    item.setAttribute("aria-label", "내 계정 · " + playerLabel(now));
+    item.setAttribute("aria-haspopup", "dialog");
+    return item;
+  };
+  // A student who has no record anywhere can start right here; choosing between two records stays on the first page.
+  const start = () => {
+    const said = el("p", { className: "class-note", role: "status" });
+    const go = el("button", { type: "button", className: "main", async onclick() {
+      go.disabled = true;
+      said.textContent = "계정과 맞추는 중이에요. 이 화면을 닫지 마세요.";
+      try { await connect(now, "new", {}); location.reload(); } catch (error) {
+        console.error(error);
+        said.textContent = "연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
+        go.disabled = false;
+      }
+    } }, el("b", { textContent: "저장하고 들어가기" }), el("small", { textContent: "모은 선물이 내 계정에 저장돼요" }));
+    header.append(me(playerLabel(now)));
+    return stop("우리 반과 함께 모은 선물을 내 계정에 저장해요. 다른 기기에서도 이어서 할 수 있어요.", go, said);
+  };
   const signIn = (text = "로그인") => account(text, "끝나면 이 화면으로 돌아와요");
 
   let now;
@@ -62,6 +93,14 @@ export async function mountClass(root, { wallet }) {
     if (now.member) return stop("선생님과 학생만 로그인할 수 있어요. 선생님이라면 교사 등록을 해 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", signIn("교사 등록 · 계정 바꾸기"));
     return stop(as === "teacher" ? "선생님 계정으로 로그인하면 학급 시간을 열고 우리 반 지도와 순위를 볼 수 있어요."
       : as === "student" ? "선생님이 준 학급 코드로 로그인하면 반 친구들과 선물을 모아 보낼 수 있어요." : "선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
+  }
+  if (now.role === "student" && !usingAccount()) {
+    title.textContent = "학생 페이지";
+    const plan = await planConnection(now).catch(() => null);
+    if (plan?.choice === "new") return start();
+    if (plan?.choice === "account") {
+      try { await connect(now, "account", plan); if (usingAccount()) return location.reload(); } catch (error) { console.error(error); }
+    }
   }
   if (now.role === "student" && !usingAccount()) return stop("먼저 내 기록을 계정에 저장해 주세요. 첫 화면에서 ‘저장하기’를 누르면 돼요.", away("첫 화면에서 저장하기", "./", "저장하면 이 화면으로 돌아와요"));
   if (now.role === "student") await Promise.race([saveNow(), new Promise(resolve => setTimeout(resolve, 5_000))]);
@@ -253,8 +292,8 @@ export async function mountClass(root, { wallet }) {
   if (now.role === "student") {
     const summary = await wallet.summary();
     mine = summary.class;
-    header.append(el("p", { className: "class-me" }, face({ santa: growth("santa", summary.santaExp).tier }), el("span", { textContent: playerLabel(now) })));
-  }
+    header.append(me(face({ santa: growth("santa", summary.santaExp).tier }), playerLabel(now)));
+  } else header.append(me("내 계정"));
   title.prepend(el("small", { textContent: view.teaches ? "교사 페이지" : "학생 페이지" }));
   accept(view, true);
   const late = takeLateRounds();
