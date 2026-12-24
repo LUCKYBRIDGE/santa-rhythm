@@ -1,6 +1,6 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
-import { checkSession, classView, closeClass, openClass, playerLabel, saveNow, takeLateRounds, usingAccount } from "./santa-account.mjs";
-import { leftText, newFlights } from "./class-mode.mjs";
+import { accountLink, checkSession, classView, closeClass, openClass, playerLabel, resetClass, returnToClass, saveNow, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
+import { leftText, newFlights, studentGroups } from "./class-mode.mjs";
 import { growth } from "./santa-gym-core.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
 import { shortGifts } from "./gift-wallet.mjs";
@@ -27,17 +27,27 @@ export async function mountClass(root, { wallet }) {
   const actions = el("section", { className: "class-actions" });
   const friends = el("ul", { className: "class-friends", ariaLabel: "함께한 친구" });
   const note = el("p", { className: "class-note", role: "status" });
-  root.replaceChildren(el("header", {}, back, title, state), maps, total, actions, note, friends);
-  const stop = text => {
-    maps.remove(); total.remove(); actions.remove(); friends.remove();
+  const dialog = el("dialog", { className: "backup class-manage", ariaLabel: "학급 관리" });
+  root.replaceChildren(el("header", {}, back, title, state), maps, total, actions, note, friends, dialog);
+  let stopped = false;
+  // The page has nothing more to show: say why, with the one button that helps.
+  const stop = (text, ...next) => {
+    stopped = true;
+    maps.remove(); total.remove(); friends.remove();
     state.textContent = "";
     note.textContent = text;
+    note.after(actions);
+    actions.replaceChildren(...next);
+    dialog.close();
   };
+  const away = (text, href, detail = "") => el("a", { className: "main", href, onclick: returnToClass }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
+  const signIn = () => away("로그인", accountLink(), "끝나면 이 화면으로 돌아와요");
+  const toStory = (text, tab) => el("a", { className: "main", href: teacherLink(tab) }, el("b", { textContent: text }));
 
   let now;
   try { now = await checkSession(); } catch { return stop("지금은 연결할 수 없어요. 잠시 뒤 다시 열어 주세요."); }
-  if (!now.signedIn) return stop("학급 계정으로 로그인하면 함께할 수 있어요. 첫 화면에서 로그인해 주세요.");
-  if (now.role === "student" && !usingAccount()) return stop("첫 화면에서 ‘저장하기’를 눌러 내 기록을 계정에 저장한 뒤 들어와 주세요.");
+  if (!now.signedIn) return stop("선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
+  if (now.role === "student" && !usingAccount()) return stop("먼저 내 기록을 계정에 저장해 주세요. 첫 화면에서 ‘저장하기’를 누르면 돼요.", away("첫 화면에서 저장하기", "./", "저장하면 이 화면으로 돌아와요"));
   if (now.role === "student") await Promise.race([saveNow(), new Promise(resolve => setTimeout(resolve, 5_000))]);
 
   let view;
@@ -68,10 +78,46 @@ export async function mountClass(root, { wallet }) {
     busy = true;
     actions.querySelectorAll("button").forEach(item => { item.disabled = true; });
     note.textContent = "";
-    try { accept(await task()); } catch (error) {
+    try { accept(await task()); return true; } catch (error) {
       console.error(error);
-      note.textContent = "바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.";
-    } finally { busy = false; renderActions(); }
+      if (!signedOut(error)) note.textContent = "바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.";
+      return false;
+    } finally { busy = false; if (!stopped) renderActions(); }
+  }
+  function signedOut(error) {
+    if (error.code === "PLAYER_CHANGED") location.reload();
+    else if (error.code === "SESSION_REQUIRED") stop("로그인이 끝났어요. 다시 로그인하면 이어서 할 수 있어요.", signIn());
+    else return false;
+    return true;
+  }
+  // 학급 관리: who is ready, by number only, because this window opens on the classroom's big screen.
+  const listKey = () => JSON.stringify([studentGroups(view), Boolean(view.round), Boolean(view.total.sent || view.total.collected)]);
+  function renderManage() {
+    dialog.dataset.list = listKey();
+    const groups = studentGroups(view);
+    const row = (name, numbers) => numbers.length ? [el("dt", { textContent: `${name} ${numbers.length}명` }), el("dd", { textContent: numbers.map(number => number + "번").join(", ") })] : [];
+    const open = Boolean(view.round);
+    dialog.replaceChildren(el("h2", { textContent: "학급 관리" }),
+      groups.all ? el("dl", {}, ...row("이번에 함께한 학생", groups.here), ...row("준비된 학생", groups.ready), ...row("아직 시작하지 않은 학생", groups.missing))
+        : el("p", { textContent: "아직 학생이 없어요. 놀스토리에서 학생을 더해 주세요." }),
+      ...(groups.missing.length ? [el("p", { textContent: "아직 시작하지 않은 학생은 리듬 산타 첫 화면에서 학급 코드로 로그인하고 저장하기를 눌러야 해요." })] : []),
+      el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정·비밀번호 관리 (놀스토리)" }),
+      el("button", { type: "button", textContent: "우리 반 지도 처음부터 다시 하기", disabled: open || !(view.total.sent || view.total.collected), onclick: askReset }),
+      ...(open ? [el("p", { textContent: "지도를 다시 시작하려면 먼저 ‘지금 닫기’를 눌러 주세요." })] : []),
+      el("button", { type: "button", className: "quiet", textContent: "닫기", onclick: () => dialog.close() }));
+  }
+  function askReset() {
+    dialog.dataset.list = "";
+    const said = el("p", { className: "msg", role: "status" });
+    const go = el("button", { type: "button", className: "danger", textContent: "0개부터 다시 시작하기", async onclick() {
+      go.disabled = true;
+      if (await change(resetClass)) dialog.close();
+      else { go.disabled = false; said.textContent = "다시 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요."; }
+    } });
+    dialog.replaceChildren(el("h2", { textContent: "지도를 처음부터 다시 할까요?" }),
+      el("p", { className: "warn", textContent: `우리 반이 보낸 선물 ${view.total.sent.toLocaleString("ko-KR")}개가 0개가 되고 되돌릴 수 없어요.` }),
+      el("p", { textContent: "학생마다 모은 선물과 산타·순록의 성장은 그대로예요." }), go,
+      el("button", { type: "button", className: "quiet", textContent: "그만두기", onclick: renderManage }), said);
   }
   function renderActions() {
     const open = view.round && view.round.closesAt > Date.now() + skew;
@@ -79,6 +125,7 @@ export async function mountClass(root, { wallet }) {
       actions.replaceChildren(...(open ? [button("10분 더 열기", "", () => change(() => openClass(Math.min(60, 10 + Math.round((view.round.closesAt - Date.now() - skew) / 60_000)))), "main"),
         button("지금 닫기", "", () => change(closeClass))]
         : [10, 20, 30, 40].map(minutes => button(minutes + "분 열기", "", () => change(() => openClass(minutes)), minutes === 20 ? "main" : ""))));
+      if (view.students) actions.append(button("학급 관리", "", () => { renderManage(); dialog.showModal(); }));
       return;
     }
     if (!open) return actions.replaceChildren();
@@ -88,7 +135,7 @@ export async function mountClass(root, { wallet }) {
     actions.replaceChildren(link("1 선물 모으기", `내가 모은 선물 ${shortGifts(mine.owned)}개`, "?game=punch&class=1", ready ? "" : "main"), send);
   }
   function renderState() {
-    if (!view) return;
+    if (!view || stopped) return;
     const left = view.round ? view.round.closesAt - Date.now() - skew : 0;
     const here = view.players.filter(player => player.here).length;
     if (left > 0) state.textContent = leftText(left) + (here ? ` · ${here}명이 함께하고 있어요` : "");
@@ -111,17 +158,21 @@ export async function mountClass(root, { wallet }) {
         const me = next.players.find(player => player.mine);
         setTimeout(() => map.send(next.total.sent, me ? [{ tier: me.reindeer, label: "나" }] : []), 500);
       }
-    } else if (next.total.sent !== map.goal) {
-      const flights = next.total.sent > map.goal ? newFlights(before.players, next.players) : [];
-      map.send(next.total.sent, flights);
+    } else if (next.total.sent < map.goal) {
+      map.show(next.total.sent); // the teacher started over
+    } else if (next.total.sent > map.goal) {
+      map.send(next.total.sent, newFlights(before.players, next.players));
     }
     memory.set({ player: now.playerId, sent: next.total.sent });
     renderFriends();
+    // The teacher watches the class arrive: the open list follows, but never replaces the question about starting over.
+    if (dialog.open && dialog.dataset.list && dialog.dataset.list !== listKey()) renderManage();
     renderState();
     if (open !== wasOpen || first) { wasOpen = open; if (!busy) renderActions(); }
   }
   async function look() {
     clearTimeout(timer);
+    if (stopped) return;
     if (!document.hidden && !busy) {
       try {
         const next = await classView();
@@ -129,7 +180,7 @@ export async function mountClass(root, { wallet }) {
         failed = 0;
         if (note.dataset.kind === "offline") { note.textContent = ""; delete note.dataset.kind; }
       } catch (error) {
-        if (["SESSION_REQUIRED", "PLAYER_CHANGED"].includes(error.code)) return location.assign("./");
+        if (signedOut(error)) return;
         failed += 1;
         if (failed > 1) { note.dataset.kind = "offline"; note.textContent = "연결이 끊겼어요. 다시 연결하는 중이에요."; }
       }
@@ -142,7 +193,11 @@ export async function mountClass(root, { wallet }) {
     console.error(error);
     return stop("우리 반 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.");
   }
-  if (!view.joined) return stop(now.role === "teacher" ? "놀스토리에서 학급을 만들면 우리 반 모으기를 열 수 있어요." : "선생님이 만든 학급의 학생만 함께할 수 있어요.");
+  if (!view.joined) {
+    if (now.role === "teacher") return stop("놀스토리에서 학급과 학생 계정을 만들면 우리 반 모으기를 열 수 있어요.", toStory("놀스토리에서 학급 만들기"));
+    if (now.role === "member") return stop("선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들어 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", away("계정 바꾸기", accountLink()));
+    return stop("선생님이 만든 학급의 학생만 함께할 수 있어요.");
+  }
   if (now.role === "student") {
     const summary = await wallet.summary();
     mine = summary.class;
@@ -154,6 +209,7 @@ export async function mountClass(root, { wallet }) {
   if (late) note.textContent = `닫힌 뒤에 끝난 ${late}판은 우리 반 지도에 더하지 못했어요. 산타와 순록은 그만큼 자랐어요.`;
   timer = setTimeout(look, POLL_MS);
   setInterval(() => {
+    if (stopped) return;
     const before = wasOpen;
     if (view.round && view.round.closesAt <= Date.now() + skew) { view = { ...view, round: null }; wasOpen = false; }
     if (before !== wasOpen && !busy) renderActions();

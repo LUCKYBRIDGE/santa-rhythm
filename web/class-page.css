@@ -39,6 +39,14 @@
 .class-arrival::backdrop { background: #070b19dd; }
 .class-arrival h1 { margin-bottom: 12px; color: var(--gold); }
 .class-arrival button { width: min(360px, 100%); margin: 12px auto 0; }
+/* 교사의 학급 관리 창. 창 모양은 셸의 .backup을 쓴다. */
+.class-manage { text-align: left; }
+.class-manage dl { margin: 0 0 14px; }
+.class-manage dt { color: var(--gold); font-weight: 700; }
+.class-manage dd { margin: 2px 0 10px; line-height: 1.5; }
+.class-manage a, .class-manage button { display: grid; place-items: center; width: 100%; min-height: 48px; margin-top: 8px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); font-weight: 700; text-align: center; text-decoration: none; }
+.class-manage button:disabled { opacity: .5; cursor: default; }
+.class-manage button + p { margin: 8px 0 0; }
 @media (min-aspect-ratio: 1/1) {
   .class-maps { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); }
   .class-map.korea canvas, .class-map.world canvas { height: clamp(150px, 44dvh, 620px); }
@@ -46,9 +54,11 @@
   .class-map.world .count { grid-row: 1; grid-column: 2; text-align: right; }
   .class-friends li { width: 40px; }
   .class-friends img { width: 38px; height: 42px; }
-  .class-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .class-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); width: min(760px, 100%); }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   .class { gap: 8px; padding-block: 8px; }
   .class-actions a, .class-actions button { min-height: 48px; }
 }
+/* One button alone (로그인, 학급 만들기) sits in the middle, not in half a row. */
+.class .class-actions:has(> :only-child) { grid-template-columns: 1fr; width: min(360px, 100%); }

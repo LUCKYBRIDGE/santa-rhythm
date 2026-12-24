@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore, createWallet } from "../web/gift-wallet.mjs";
 import { fillLevel, percentText } from "../planning/world/class-map.mjs";
-import { createClassGame, leftText, newFlights } from "../web/class-mode.mjs";
+import { createClassGame, leftText, newFlights, studentGroups } from "../web/class-mode.mjs";
 
 const ROUND = "11111111-1111-4111-8111-111111111111";
 const targets = { korea: 6_446_600, world: 2_403_157_988 };
@@ -74,4 +74,11 @@ test("the teacher may close early or add time while a player is in the game", as
   assert.equal((await state.game.command({ type: "startRun", runId: "c", kind: "punch" })).ok, true);
   const slow = await open({ look: () => new Promise(() => {}), patience: 10 });
   assert.equal((await slow.game.command({ type: "startRun", runId: "d", kind: "punch" })).ok, true);
+});
+
+test("the teacher sees every student once: playing now, ready, or not started", () => {
+  const students = [1, 2, 3, 4].map(number => ({ number, ready: number < 4 }));
+  const players = [{ number: 1, here: true }, { number: 2, here: false }];
+  assert.deepEqual(studentGroups({ students, players }), { all: 4, here: [1], ready: [2, 3], missing: [4] });
+  assert.deepEqual(studentGroups({ players: [] }), { all: 0, here: [], ready: [], missing: [] });
 });

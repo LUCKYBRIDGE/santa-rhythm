@@ -8,6 +8,7 @@ const MARK = "santa-account-v1";
 const ASKED = "santa-account-asked-v1";
 const ENDED = "santa-account-ended-v1";
 const LATE = "santa-class-late-v1";
+const NEXT = "santa-after-login-v1";
 const STORY = "https://story.knolquiz.com";
 const RETRY_MS = [5_000, 15_000, 60_000, 180_000];
 
@@ -22,6 +23,15 @@ const write = (storage, key, value) => { try { if (value === null) storage.remov
 const parsed = text => { try { return JSON.parse(text ?? "null"); } catch { return null; } };
 
 export const accountLink = () => { const origin = storyOrigin(); return origin && origin + "/login?from=santa"; };
+// Teachers manage their class and its student accounts in 놀스토리.
+export const teacherLink = tab => { const origin = storyOrigin(); return origin && origin + "/teacher" + (tab ? "?tab=" + tab : ""); };
+// Whoever leaves the class page to sign in comes back to it, not only to the lobby.
+export const returnToClass = () => write(sessionStorage, NEXT, String(Date.now()));
+export function takeClassReturn() {
+  const at = Number(read(sessionStorage, NEXT) ?? 0);
+  write(sessionStorage, NEXT, null);
+  return at > 0 && Date.now() - at < 30 * 60_000;
+}
 export const accountDatabase = playerId => DB_NAME + "-" + playerId;
 function activeMark() {
   const mark = parsed(read(localStorage, MARK));
@@ -101,7 +111,7 @@ export function takeLateRounds() {
   return count;
 }
 
-// 학급 모드: what the class map shows, and the teacher's two buttons. Rejects with { code }.
+// 학급 모드: what the class map shows, and what the teacher can do. Rejects with { code }.
 async function classCall(path, body) {
   const now = await checkSession();
   if (!now.signedIn) throw Object.assign(new Error("SESSION_REQUIRED"), { code: "SESSION_REQUIRED" });
@@ -110,6 +120,7 @@ async function classCall(path, body) {
 export const classView = () => classCall("/class");
 export const openClass = minutes => classCall("/class/open", { minutes });
 export const closeClass = () => classCall("/class/close", {});
+export const resetClass = () => classCall("/class/reset", {});
 
 let syncNow = async () => {};
 export const saveNow = () => syncNow();
