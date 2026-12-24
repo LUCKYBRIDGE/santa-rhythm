@@ -59,7 +59,8 @@
     return { notes: notes.length, pressed: played, skipped: notes.filter(note => note.skip).length };
   };
 
-  const CENTERS = [[144, 535], [360, 535], [576, 535], [144, 885], [360, 885], [576, 885]];
+  // Same places as CENTERS in modes/gift_punch/board.gd.
+  const CENTERS = [[186, 326], [534, 326], [186, 624], [534, 624], [186, 922], [534, 922]];
   function screenPoint([x, y]) {
     const rect = canvas().getBoundingClientRect();
     const scale = Math.min(rect.width / 720, rect.height / 1280);
