@@ -1016,6 +1016,16 @@
       document.head.append(style);
       return new Promise(resolve => { style.onload = style.onerror = resolve; });
     }
+    // `?admin`: counts for the operators, in the class page's look.
+    async function showAdmin() {
+      const root = document.getElementById('class');
+      document.getElementById('game-picker').hidden = true;
+      root.hidden = false;
+      root.setAttribute('aria-label', '운영 현황');
+      document.title = '운영 현황 · 리듬 산타';
+      const [{ mountAdmin }] = await Promise.all([import('./web/admin-page.mjs'), classStyle()]);
+      await mountAdmin(root);
+    }
     // `?class`: the class map, for students and the teacher's screen.
     async function showClass() {
       const root = document.getElementById('class');
@@ -1090,6 +1100,8 @@
       (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
     } else if (params.has('class')) {
       showClass();
+    } else if (params.has('admin')) {
+      showAdmin();
     } else if (params.has('gym')) {
       showGym();
     } else if (params.get('go') === 'delivery') {

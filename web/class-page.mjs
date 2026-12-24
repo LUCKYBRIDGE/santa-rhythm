@@ -1,5 +1,5 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
-import { accountLink, checkSession, classView, closeClass, openClass, playerLabel, resetClass, returnToClass, saveNow, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
+import { accountLink, checkSession, classView, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
 import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
 import { growth } from "./santa-gym-core.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
@@ -46,7 +46,13 @@ export async function mountClass(root, { wallet }) {
     layout.replaceWith(el("section", { className: "class-card class-stop" }, el("p", { role: "status", textContent: text }), ...next));
   };
   const away = (text, href, detail = "") => el("a", { className: "main", href, onclick: returnToClass }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
-  const signIn = () => away("로그인", accountLink(), "끝나면 이 화면으로 돌아와요");
+  // Kakao and Google leave this page, so remember it; whoever finishes in the window is still here.
+  const account = (text, detail) => {
+    const link = away(text, accountLink(), detail);
+    link.onclick = event => { returnToClass(); openAccount(event, () => { takeClassReturn(); location.reload(); }); };
+    return link;
+  };
+  const signIn = () => account("로그인", "끝나면 이 화면으로 돌아와요");
 
   let now;
   try { now = await checkSession(); } catch { return stop("지금은 연결할 수 없어요. 잠시 뒤 다시 열어 주세요."); }
@@ -236,7 +242,7 @@ export async function mountClass(root, { wallet }) {
   }
   if (!view.joined) {
     if (now.role === "teacher") return stop("놀스토리에서 학급과 학생 계정을 만들면 우리 반 모으기를 열 수 있어요.", el("a", { className: "main", href: teacherLink() }, el("b", { textContent: "놀스토리에서 학급 만들기" })));
-    if (now.role === "member") return stop("선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들어 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", away("계정 바꾸기", accountLink()));
+    if (now.role === "member") return stop("선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들어 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", account("계정 바꾸기"));
     return stop("선생님이 만든 학급의 학생만 함께할 수 있어요.");
   }
   if (now.role === "student") {

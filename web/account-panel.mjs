@@ -1,5 +1,5 @@
 // Lobby: the account line and its window (planning/world/account.md). Every decision about records is made here by the player.
-import { accountLink, accountState, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, teacherLink, usingAccount, watchAccount } from "./santa-account.mjs";
+import { accountLink, accountState, openAccount, studentLink, KNOLQUIZ_MY, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, teacherLink, usingAccount, watchAccount } from "./santa-account.mjs";
 import { formatGifts } from "./gift-wallet.mjs";
 
 const el = (tag, props = {}, ...children) => {
@@ -35,7 +35,10 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
     bar.replaceChildren(text, action);
     bar.hidden = false;
   };
-  const link = () => el("a", { href: accountLink(), textContent: "로그인" });
+  const link = () => el("a", { href: accountLink(), textContent: "로그인", onclick: openAccount });
+  // Signing out is for all three services at once, so it says so.
+  const leaveLink = () => el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기", onclick(event) { dialog.close(); openAccount(event); } });
+  const place = (textContent, href) => el("a", { href, textContent });
   const manage = () => el("button", { type: "button", className: "quiet", textContent: "계정", onclick: openMenu });
   const say = (text, error = false) => {
     const line = dialog.querySelector(".msg");
@@ -49,6 +52,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   };
   const closer = (textContent = "닫기", then) => el("button", { type: "button", className: "quiet", textContent, onclick() { dialog.close(); then?.(); } });
 
+  let signedIn;
   function openMenu() {
     const mark = usingAccount();
     if (!mark) return reload();
@@ -64,9 +68,14 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       event.target.disabled = false;
       say(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요.", status !== "saved");
     } }));
-    if (mark.role === "teacher") row.append(el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
+    const teaches = mark.role === "teacher";
+    if (teaches) row.append(place("학급 시간 관리", "?class"), el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
+    if (mark.role === "student") row.append(place("우리 반 함께 모으기", "?class"), place("내 과제 (놀스토리)", studentLink()));
+    if (signedIn?.admin) row.append(place("리듬 산타 운영 현황", "?admin"));
+    row.append(place(mark.role === "student" ? "내 활동 (놀퀴즈)" : "한눈에 보기 (놀퀴즈)", KNOLQUIZ_MY));
     if (mark.role === "member") lines.push(el("p", { textContent: "선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들면 우리 반 함께 모으기를 열 수 있어요." }));
-    row.append(el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기" }));
+    row.append(leaveLink());
+    lines.push(el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }));
     open(playerLabel(mark), "모은 선물, 보낸 선물, 산타와 순록의 힘, 세계지도 기록을 계정에 저장해요. 곡과 펀치의 최고기록은 이 기기에만 있어요.", ...lines, row, closer());
   }
 
@@ -96,7 +105,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   }
   function ask(now, plan) {
     const label = playerLabel(now);
-    const notNow = closer("나중에 하기", () => { later(now.playerId); waitingLine(now, plan); });
+    const notNow = el("div", { className: "choices" }, closer("나중에 하기", () => { later(now.playerId); waitingLine(now, plan); }), leaveLink());
     if (plan.choice === "new") {
       open(label + " 계정에 저장할까요?", "선물과 성장, 세계지도 기록을 계정에 저장해요. 다른 기기에서 로그인해도 이어서 할 수 있어요.",
         el("div", { className: "choices" }, choice(now, plan, "계정에 저장하며 시작하기", "new", "main")), notNow);
@@ -124,7 +133,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   addEventListener("pageshow", event => { if (event.persisted && navigator.onLine) reload(); });
   if (usingAccount()) {
     if (takeClassReturn()) return location.replace("?class");
-    checkSession().then(now => { if (now.signedIn) onPlayer(now); }).catch(() => {});
+    checkSession().then(now => { if (now.signedIn) { signedIn = now; onPlayer(now); } }).catch(() => {});
     const label = playerLabel(usingAccount());
     watchAccount(({ status, dropped }) => {
       // The sign-in ended while this page was open: reopen on this browser's own wallet.
@@ -149,6 +158,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       : show("로그인하면 기록을 저장해요", "다른 기기에서도 이어서 할 수 있어요", link());
   }
   if (now.role === "teacher" && takeClassReturn()) return location.replace("?class");
+  signedIn = now;
   onPlayer(now);
   const plan = await planConnection(now);
   if (plan.choice === "account") {
