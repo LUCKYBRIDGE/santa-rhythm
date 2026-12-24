@@ -79,6 +79,11 @@ export function deliveryKey(areaId, cohortId) {
   return areaId + "/" + cohortId;
 }
 
+// 학급 모드 (planning/world/account.md): gifts collected and sent with the class never mix with the player's own.
+// `sent` is only this player's share. The class total is added up by the server.
+export const classPurse = profile => ({ owned: profile.class?.owned ?? 0, sent: profile.class?.sent ?? 0 });
+export const isRoundId = value => typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
+
 // Which records a command needs. The storage adapter reads them inside one transaction.
 export function readsFor(command) {
   switch (command?.type) {
@@ -113,8 +118,9 @@ function bump(profile, change) {
   return { ...profile, ...change, revision: profile.revision + 1 };
 }
 
-function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBundles }, { profile, run }, now) {
+function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBundles, classRound = "" }, { profile, run }, now) {
   if (typeof runId !== "string" || !runId || !["punch", "delivery"].includes(kind)) return fail(CODES.INVALID_AMOUNT);
+  if (classRound && (!isRoundId(classRound) || areaId)) return fail(CODES.INVALID_AMOUNT);
   const maxBundles = kind === "delivery" ? SONG_LIMITS[songId] : 0;
   if (kind === "delivery" && !maxBundles) return fail(CODES.INVALID_AMOUNT);
   // How much the song carries: notes × 1, 1.5 or 2 (santa-gym 10절). A client that sends none loads one bundle a note.
@@ -126,15 +132,15 @@ function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBund
     return fail(CODES.INVALID_AMOUNT);
   }
   if (run) {
-    if (run.kind !== kind || run.songId !== songId || (run.areaId ?? "") !== areaId
+    if (run.kind !== kind || run.songId !== songId || (run.areaId ?? "") !== areaId || (run.classRound ?? "") !== classRound
       || (kind === "delivery" && (run.loadBundles ?? run.maxBundles) !== load)) return fail(CODES.RUN_CONFLICT);
     return { ok: true, writes: {}, receipt: { runId, status: run.status, balances: balances(profile), replayed: true } };
   }
-  if (profile.owned < load * BUNDLE) {
+  if ((classRound ? classPurse(profile).owned : profile.owned) < load * BUNDLE) {
     return { ...fail(CODES.INSUFFICIENT_STOCK), need: load * BUNDLE, balances: balances(profile) };
   }
   const record = { runId, kind, songId, maxBundles, status: "active", epoch: profile.epoch, startedAt: now,
-    ...(kind === "delivery" ? { loadBundles: load } : {}), ...(areaId ? { areaId, target } : {}) };
+    ...(kind === "delivery" ? { loadBundles: load } : {}), ...(areaId ? { areaId, target } : {}), ...(classRound ? { classRound } : {}) };
   return { ok: true, writes: { run: record }, receipt: { runId, status: "active", balances: balances(profile) } };
 }
 
@@ -159,6 +165,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
   let levelPct = 100;
   let growth;
   const exp = growthExp(profile);
+  const purse = run.classRound ? classPurse(profile) : null;
   // 오늘의 기운: the first exp of each local day counts twice, up to a cap. Exp only, never gifts.
   const day = dayKey(now);
   if (run.kind === "punch") {
@@ -167,8 +174,9 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     gifts = settled.collected * BUNDLE;
     const { vigorExp, vigor } = useVigor("santa", settled.santaExpGain, profile.vigor, day);
     const santaExp = exp.santaExp + settled.santaExpGain + vigorExp;
-    next = bump(profile, { owned: profile.owned + gifts, earnedBundles: profile.earnedBundles + bundles,
-      bonusBundles: (profile.bonusBundles ?? 0) + settled.strengthBundles, santaExp, reindeerExp: exp.reindeerExp, vigor });
+    next = bump(profile, { ...(purse ? { class: { owned: purse.owned + gifts, sent: purse.sent } }
+      : { owned: profile.owned + gifts, earnedBundles: profile.earnedBundles + bundles,
+        bonusBundles: (profile.bonusBundles ?? 0) + settled.strengthBundles }), santaExp, reindeerExp: exp.reindeerExp, vigor });
     growth = { day, vigorExp, strengthPct: settled.strengthPct, strengthBundles: settled.strengthBundles,
       exp: { kind: "santa", before: exp.santaExp, after: santaExp }, level: levelChange("santa", exp.santaExp, santaExp) };
   } else {
@@ -178,7 +186,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     const load = run.loadBundles ?? run.maxBundles;
     const loadedBundles = loadedFromHits(load, run.maxBundles, bundles);
     const loaded = loadedBundles * BUNDLE;
-    if (profile.owned < loaded) return { ...fail(CODES.INSUFFICIENT_STOCK), balances: balances(profile) };
+    if ((purse ?? profile).owned < loaded) return { ...fail(CODES.INSUFFICIENT_STOCK), balances: balances(profile) };
     // Difficulty and grade, then the reindeer multiplier: magic gifts added, or a few dropped off the sleigh.
     levelPct = sentGrade ? levelPercent(run.songId) : 100;
     const settled = deliverySettle(loadedBundles, grade, levelPct, exp.reindeerExp);
@@ -186,8 +194,10 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     gifts = settled.delivered * BUNDLE;
     const { vigorExp, vigor } = useVigor("reindeer", settled.reindeerExpGain, profile.vigor, day);
     const reindeerExp = exp.reindeerExp + settled.reindeerExpGain + vigorExp;
-    next = bump(profile, { owned: profile.owned - loaded, ready: profile.ready + gifts,
-      bonusBundles: (profile.bonusBundles ?? 0) + bonusBundles, santaExp: exp.santaExp, reindeerExp, vigor });
+    // A class song sends straight to the class map.
+    next = bump(profile, { ...(purse ? { class: { owned: purse.owned - loaded, sent: purse.sent + gifts } }
+      : { owned: profile.owned - loaded, ready: profile.ready + gifts,
+        bonusBundles: (profile.bonusBundles ?? 0) + bonusBundles }), santaExp: exp.santaExp, reindeerExp, vigor });
     growth = { day, vigorExp, loadBundles: load, loadedBundles, strengthPct: settled.strengthPct, strengthBundles: settled.strengthBundles,
       exp: { kind: "reindeer", before: exp.reindeerExp, after: reindeerExp }, level: levelChange("reindeer", exp.reindeerExp, reindeerExp) };
     if (run.areaId) {
@@ -209,8 +219,10 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     ...(run.kind === "delivery" ? { grade, levelPct, bonusBundles } : {}),
     ...growth,
     ...(arrival ? { arrival } : {}),
+    ...(purse ? { class: { before: purse, after: classPurse(next) } } : {}),
     before: balances(profile), balances: balances(next), revision: next.revision, at: now };
-  const args = { runId, bundles, ...(run.areaId ? { areaId: run.areaId } : {}), ...(run.kind === "delivery" ? { grade } : {}) };
+  const args = { runId, bundles, ...(run.areaId ? { areaId: run.areaId } : {}), ...(run.kind === "delivery" ? { grade } : {}),
+    ...(run.classRound ? { classRound: run.classRound } : {}) };
   return {
     ok: true,
     writes: {
@@ -224,7 +236,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
 }
 
 // Move `amount` from ready to an area and update completion and unlocking. The caller checked the limits.
-function arrive(profile, areaId, cohortId, sent, amount, target) {
+export function arrive(profile, areaId, cohortId, sent, amount, target) {
   const completedNow = sent + amount === target;
   const completed = { ...profile.completed, [cohortId]: (profile.completed[cohortId] ?? 0) + (completedNow ? 1 : 0) };
   const unlocking = cohortId === "child" && completedNow && completed.child === AREA_COUNT;
@@ -282,7 +294,7 @@ export function summarize(profile, now = Date.now()) {
   const day = dayKey(now);
   return { ...balances(profile), earnedBundles: profile.earnedBundles, bonusBundles: profile.bonusBundles ?? 0, ...growthExp(profile),
     vigorLeft: { santa: vigorLeft("santa", profile.vigor, day), reindeer: vigorLeft("reindeer", profile.vigor, day) }, revision: profile.revision,
-    completedChild: profile.completed.child ?? 0, unlocked: [...profile.unlocked], epoch: profile.epoch };
+    class: classPurse(profile), completedChild: profile.completed.child ?? 0, unlocked: [...profile.unlocked], epoch: profile.epoch };
 }
 
 export function newId(prefix = "op") {
@@ -322,6 +334,7 @@ export function checkBackup(data, { targets } = {}) {
   if (!Number.isSafeInteger(profile.epoch) || profile.epoch < 1 || !Number.isSafeInteger(profile.revision) || profile.revision < 1) return bad("profile");
   if (!conserved(profile)) return bad("balance");
   if ([profile.santaExp, profile.reindeerExp].some(value => value !== undefined && !isCount(value))) return bad("growth");
+  if (!Object.values(classPurse(profile)).every(isCount)) return bad("class");
   if (!Array.isArray(profile.unlocked) || !profile.unlocked.includes("child")
     || !profile.unlocked.every(id => COHORTS.includes(id)) || new Set(profile.unlocked).size !== profile.unlocked.length) return bad("profile");
   if (!isObject(profile.completed) || !Object.entries(profile.completed).every(([id, n]) => COHORTS.includes(id) && isCount(n))) return bad("profile");
@@ -361,6 +374,7 @@ export function checkBackup(data, { targets } = {}) {
       opSent.set(key, (opSent.get(key) ?? 0) + amount);
     } else if (op.kind === "finish") {
       const bundles = op.args.bundles;
+      if (op.args.classRound !== undefined && (!isRoundId(op.args.classRound) || op.receipt?.arrival)) return bad("history");
       if (!isCount(bundles) || op.operationId !== "finish/" + op.args.runId) return bad("history");
       if (!["punch", "delivery"].includes(op.receipt?.kind) || !Number.isSafeInteger(op.receipt.revision)) return bad("history");
       finishes.push(op);
@@ -384,6 +398,7 @@ export function checkBackup(data, { targets } = {}) {
   let santaExp = 0;
   let reindeerExp = 0;
   let vigor;
+  const purse = { owned: 0, sent: 0 };
   // Receipts from before 오늘의 기운 carry no day and got nothing extra.
   const vigorGain = (kind, gain, receipt) => {
     if (receipt.day === undefined) return receipt.vigorExp === undefined ? 0 : null;
@@ -400,8 +415,11 @@ export function checkBackup(data, { targets } = {}) {
       const settled = punchSettle(bundles, legacy ? 0 : santaExp);
       if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return bad("history");
       if (receipt.gifts !== settled.collected * BUNDLE) return bad("history");
-      punchBundles += bundles;
-      bonusTotal += settled.strengthBundles;
+      if (op.args.classRound) purse.owned += receipt.gifts;
+      else {
+        punchBundles += bundles;
+        bonusTotal += settled.strengthBundles;
+      }
       const extra = vigorGain("santa", settled.santaExpGain, receipt);
       if (extra === null) return bad("history");
       santaExp += settled.santaExpGain + extra;
@@ -419,14 +437,21 @@ export function checkBackup(data, { targets } = {}) {
       const settled = deliverySettle(loaded, grade, percent, legacy ? 0 : reindeerExp);
       if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return bad("history");
       if ((receipt.bonusBundles ?? 0) !== settled.bonusBundles) return bad("history");
-      deliveredBundles += settled.delivered;
-      bonusTotal += settled.bonusBundles;
+      if (op.args.classRound) {
+        purse.owned -= loaded * BUNDLE;
+        purse.sent += settled.delivered * BUNDLE;
+        if (purse.owned < 0) return bad("class");
+      } else {
+        deliveredBundles += settled.delivered;
+        bonusTotal += settled.bonusBundles;
+      }
       const extra = vigorGain("reindeer", settled.reindeerExpGain, receipt);
       if (extra === null) return bad("history");
       reindeerExp += settled.reindeerExpGain + extra;
     }
   }
   const exp = growthExp(profile);
+  if (classPurse(profile).owned !== purse.owned || classPurse(profile).sent !== purse.sent) return bad("class");
   if (punchBundles !== profile.earnedBundles || bonusTotal !== (profile.bonusBundles ?? 0)
     || deliveredBundles * BUNDLE !== profile.ready + profile.dispatched) return bad("history");
   if (exp.santaExp !== santaExp || exp.reindeerExp !== reindeerExp) return bad("growth");
