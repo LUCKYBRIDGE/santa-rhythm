@@ -1,9 +1,9 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
 import { accountLink, checkSession, classView, closeClass, openClass, playerLabel, resetClass, returnToClass, saveNow, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
-import { leftText, newFlights, studentGroups } from "./class-mode.mjs";
+import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
 import { growth } from "./santa-gym-core.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
-import { shortGifts } from "./gift-wallet.mjs";
+import { formatGifts, shortGifts } from "./gift-wallet.mjs";
 import { createClassMap } from "../world/map/class-map.mjs";
 
 const POLL_MS = 10_000;
@@ -26,14 +26,15 @@ export async function mountClass(root, { wallet }) {
   const maps = el("section", { ariaLabel: "선물을 받은 어린이" });
   const actions = el("section", { className: "class-actions" });
   const friends = el("ul", { className: "class-friends", ariaLabel: "함께한 친구" });
+  const ranking = el("section", { className: "class-ranking", hidden: true });
   const note = el("p", { className: "class-note", role: "status" });
   const dialog = el("dialog", { className: "backup class-manage", ariaLabel: "학급 관리" });
-  root.replaceChildren(el("header", {}, back, title, state), maps, total, actions, note, friends, dialog);
+  root.replaceChildren(el("header", {}, back, title, state), maps, total, actions, note, friends, ranking, dialog);
   let stopped = false;
   // The page has nothing more to show: say why, with the one button that helps.
   const stop = (text, ...next) => {
     stopped = true;
-    maps.remove(); total.remove(); friends.remove();
+    maps.remove(); total.remove(); friends.remove(); ranking.remove();
     state.textContent = "";
     note.textContent = text;
     note.after(actions);
@@ -66,6 +67,18 @@ export async function mountClass(root, { wallet }) {
     friends.replaceChildren(...view.players.map(player => el("li", { className: (player.here ? "here" : "") + (player.mine ? " mine" : "") },
       el("img", { src: `web/gym/santa-t${player.santa}-a.webp`, alt: "", loading: "lazy" }),
       el("span", { textContent: player.mine ? "나" : player.number + "번" }))));
+  }
+  let ranked = "";
+  function renderRanking() {
+    const list = sentRanking(view.players);
+    const key = JSON.stringify(list.map(({ rank, number, sent, santa }) => [rank, number, sent, santa]));
+    if (key === ranked) return;
+    ranked = key;
+    ranking.hidden = !list.length;
+    ranking.replaceChildren(el("h2", { textContent: "선물 보낸 순위" }), el("ul", {}, ...list.map(player =>
+      el("li", { className: (player.rank <= 3 ? "top" : "") + (player.mine ? " mine" : "") }, el("b", { textContent: player.rank + "위" }),
+        el("img", { src: `web/gym/santa-t${player.santa}-a.webp`, alt: "", loading: "lazy" }),
+        el("span", { textContent: player.number + "번" + (player.mine ? " (나)" : "") }), el("span", { className: "sent", textContent: formatGifts(player.sent) + "개" })))));
   }
   function button(text, detail, onclick, className = "") {
     return el("button", { type: "button", className, onclick }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
@@ -165,6 +178,7 @@ export async function mountClass(root, { wallet }) {
     }
     memory.set({ player: now.playerId, sent: next.total.sent });
     renderFriends();
+    renderRanking();
     // The teacher watches the class arrive: the open list follows, but never replaces the question about starting over.
     if (dialog.open && dialog.dataset.list && dialog.dataset.list !== listKey()) renderManage();
     renderState();

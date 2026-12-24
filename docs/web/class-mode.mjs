@@ -79,3 +79,9 @@ export function studentGroups({ students = [], players }) {
   return { all: students.length, here: pick(({ number }) => here.has(number)), ready: pick(({ number, ready }) => ready && !here.has(number)),
     missing: pick(({ number, ready }) => !ready && !here.has(number)) };
 }
+
+// 선물 보낸 순위: whoever sent something, most first. The same amount is the same rank.
+export function sentRanking(players) {
+  const sorted = players.filter(player => player.sent > 0).sort((a, b) => b.sent - a.sent || a.number - b.number);
+  return sorted.map(player => ({ ...player, rank: 1 + sorted.filter(other => other.sent > player.sent).length }));
+}
