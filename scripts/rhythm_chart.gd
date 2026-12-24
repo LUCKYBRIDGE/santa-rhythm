@@ -35,6 +35,8 @@ var notes: Array[Entry] = []
 var lanes: Array = [[], []]
 var rests: Array[Entry] = []
 var beat_seconds: float
+# How fast the song is played: 1.0 is its own tempo. Chart times are already in played seconds.
+var speed := 1.0
 var beats_per_measure: int
 var beat_unit: int
 var duration_seconds: float
@@ -48,10 +50,12 @@ var longest_note := 0.0
 # True when two notes ever sound together (both hands at once or one hand holding under the other).
 var has_harmony := false
 
-static func load_song(path: String):
+static func load_song(path: String, at_speed := 1.0):
 	var source := FileAccess.get_file_as_string(path)
 	var data: Variant = JSON.parse_string(source)
 	assert(data is Dictionary, "Invalid song at " + path)
+	data["bpm"] = float(data["bpm"]) * at_speed
+	data["speed"] = at_speed
 	return load_data(data)
 
 static func load_data(data: Dictionary):
@@ -59,6 +63,7 @@ static func load_data(data: Dictionary):
 	chart.title = data["title"]
 	chart.song_audio = data["audio"]
 	chart.melody_sample = data.get("melody_sample", "")
+	chart.speed = float(data.get("speed", 1.0))
 	chart.beat_seconds = 60.0 / float(data["bpm"])
 	var meter: Array = data.get("meter", [4, 4])
 	chart.beats_per_measure = int(meter[0])
@@ -174,7 +179,7 @@ func excerpt(from_bar: int, until_bar: int):
 		else:
 			spans.append([end - start, entry.pitch, entry.lane])
 	var clip = load_data({"title": title, "audio": song_audio, "melody_sample": melody_sample,
-		"meter": [beats_per_measure, beat_unit], "bpm": 60.0 / beat_seconds, "intro_beats": beats_per_measure,
+		"meter": [beats_per_measure, beat_unit], "bpm": 60.0 / beat_seconds, "speed": speed, "intro_beats": beats_per_measure,
 		"spans": spans, "extra": added})
 	clip.backing_at = backing_at + seconds_at_tick(from_tick)
 	clip.first_measure = first_measure + from_bar

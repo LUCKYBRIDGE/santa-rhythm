@@ -6,9 +6,13 @@ extends RefCounted
 const BUNDLE := 10_000
 const START_GIFTS := 5_000_000
 # Mirrors web/gift-wallet-core.mjs (a wallet test checks both tables against the charts).
-const SONG_LIMITS := {"silent": 47, "carol": 69, "wish": 82, "jingle": 125, "angels": 158, "rush": 186}
+const SONG_LIMITS := {"silent": 47, "saint": 48, "carol": 69, "noel": 72, "joy": 100, "wish": 82,
+	"jingle": 125, "godrest": 92, "angels": 158, "ode": 142, "rush": 186, "bells": 189}
 # Song → [difficulty 1–5, percent its successful notes deliver].
-const SONG_LEVELS := {"silent": [1, 100], "carol": [2, 120], "wish": [3, 150], "jingle": [3, 150], "angels": [4, 180], "rush": [5, 220]}
+const SONG_LEVELS := {"silent": [1, 100], "saint": [1, 100], "carol": [2, 120], "noel": [2, 120], "joy": [2, 120], "wish": [3, 150],
+	"jingle": [3, 150], "godrest": [3, 150], "angels": [4, 180], "ode": [4, 180], "rush": [5, 220], "bells": [5, 220]}
+# 빠르기 (percent of the song's own tempo) → percent on top of the song's difficulty. Mirrors SPEED_BONUS in the web rules.
+const SPEED_BONUS := {100: 100, 125: 120, 150: 150, 175: 180, 200: 220}
 const GRADE_BONUS := {"perfect": 30, "great": 20, "good": 10, "okay": 0, "bad": -10}
 const LOCAL_PATH := "user://gift_wallet.cfg"
 # 곡에 싣는 양(산타 체육관 10절): 음표 수 × 100·150·200%. Mirrors LOAD_PERCENT in web/santa-gym-core.mjs.
@@ -136,8 +140,8 @@ static func punch_expectation(best_bundles: int, santa_exp: int) -> int:
 	return best_bundles * growth_percent("santa", santa_exp) / 100
 
 ## Exp a good song adds: the load × difficulty × 아주 좋아요(+20%) × 순록 힘 (deliverySettle, rounded down).
-static func delivery_expectation(song_id: String, carried: int, reindeer_exp: int) -> int:
-	var level_pct: int = SONG_LEVELS.get(song_id, [1, 100])[1]
+static func delivery_expectation(song_id: String, carried: int, reindeer_exp: int, speed := 100) -> int:
+	var level_pct := level_percent(song_id, speed)
 	return carried * level_pct * (100 + int(GRADE_BONUS["great"])) * growth_percent("reindeer", reindeer_exp) / 1_000_000
 
 static func is_formal(song_id: String) -> bool:
@@ -146,9 +150,13 @@ static func is_formal(song_id: String) -> bool:
 static func level_of(song_id: String) -> int:
 	return SONG_LEVELS.get(song_id, [1, 100])[0]
 
-## "×1.5" for a level-3 song.
-static func multiplier_text(song_id: String) -> String:
-	var percent: int = SONG_LEVELS.get(song_id, [1, 100])[1]
+## Percent a successful note delivers: difficulty × speed, rounded to a tenth (levelPercent in the web rules).
+static func level_percent(song_id: String, speed := 100) -> int:
+	return (int(SONG_LEVELS.get(song_id, [1, 100])[1]) * int(SPEED_BONUS[speed]) + 500) / 1000 * 10
+
+## "×1.5" for a level-3 song at its own tempo.
+static func multiplier_text(song_id: String, speed := 100) -> String:
+	var percent := level_percent(song_id, speed)
 	return "×%d.%d" % [percent / 100, percent % 100 / 10]
 
 static func need_for(song_id: String) -> int:
@@ -175,7 +183,7 @@ func request_summary(done: Callable) -> void:
 
 ## A destination {"areaId", "target"} makes a delivery run land on that area when it settles (web only).
 ## `load_bundles` is how much the song carries: notes × 1, 1.5 or 2 (산타 체육관 10절). 0 loads one bundle a note.
-func start_run(kind: String, song_id: String, done: Callable, destination := {}, load_bundles := 0) -> void:
+func start_run(kind: String, song_id: String, done: Callable, destination := {}, load_bundles := 0, speed := 100) -> void:
 	var command := {"type": "startRun", "runId": "%s-%d-%d" % [kind, Time.get_unix_time_from_system(), randi()],
 		"kind": kind, "songId": song_id}
 	if web_wallet != null and not destination.is_empty():
@@ -183,6 +191,8 @@ func start_run(kind: String, song_id: String, done: Callable, destination := {},
 		command["target"] = int(destination["target"])
 	if web_wallet != null and kind == "delivery" and load_bundles > 0:
 		command["loadBundles"] = load_bundles
+	if web_wallet != null and kind == "delivery" and speed != 100:
+		command["speed"] = speed
 	send(command, done)
 
 ## Delivery runs pass the song grade: the web wallet adds a bonus (or drops a few gifts) by grade.

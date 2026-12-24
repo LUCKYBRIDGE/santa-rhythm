@@ -16,6 +16,13 @@ func run() -> void:
 	game.wallet = preload("res://modes/shared/gift_wallet.gd").new("user://render-wallet-d.cfg")
 	root.add_child(game)
 	await snap("delivery-home")
+	var speed: int = game.speed_preference
+	game.set_speed_preference(150)
+	game.set_home_page(1)
+	await snap("delivery-home-fast")
+	game.show_briefing("bells")
+	await snap("delivery-briefing-fast")
+	game.set_speed_preference(speed)
 	game.show_briefing("jingle")
 	await snap("delivery-briefing")
 	game.show_briefing("rush")

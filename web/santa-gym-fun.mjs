@@ -4,7 +4,8 @@ import { dayKey, growth, LEVEL_MAX, levelOf, tierOf } from "./santa-gym-core.mjs
 import { BUNDLE, SONG_LEVELS, SONG_LIMITS } from "./gift-wallet-core.mjs";
 
 export const SONG_NAMES = Object.freeze({
-  silent: "고요한 밤", carol: "아름답게 장식하세", wish: "즐거운 크리스마스", jingle: "징글벨", angels: "천사들의 노래", rush: "징글벨 썰매 질주",
+  silent: "고요한 밤", saint: "산타 할아버지", carol: "아름답게 장식하세", noel: "저 들 밖에 한밤중에", joy: "기쁘다 구주 오셨네", wish: "즐거운 크리스마스",
+  jingle: "징글벨", godrest: "만백성 기뻐하여라", angels: "천사들의 노래", ode: "환희의 송가", rush: "징글벨 썰매 질주", bells: "종소리 캐럴",
 });
 const DAY = 86_400_000;
 const WHO = { santa: "산타", reindeer: "순록" };
@@ -92,7 +93,7 @@ export const TRAINING = Object.freeze([
   { id: "song-perfect", who: "reindeer", icon: "star", title: "최고예요 배달", hint: "최고예요 판정으로 배달", test: s => s.perfect, frame: true },
   { id: "song-load-2", who: "reindeer", icon: "sleigh", title: "썰매 가득", hint: "×2로 싣고 배달", test: s => s.fullLoad },
   { id: "song-level-4", who: "reindeer", icon: "note", title: "어려운 곡 배달", hint: "난이도 ★4 이상 곡 배달", test: s => s.hardSong },
-  { id: "song-all", who: "reindeer", icon: "crown", title: "여섯 곡 모두", hint: "정식 곡 여섯 곡을 한 번씩 배달", test: s => s.songSet.size >= 6, frame: true },
+  { id: "song-all", who: "reindeer", icon: "crown", title: "여섯 곡 배달", hint: "서로 다른 정식 곡 여섯 곡 배달", test: s => s.songSet.size >= 6, frame: true },
   { id: "song-rush", who: "reindeer", icon: "sleigh", title: "썰매 질주", hint: "징글벨 썰매 질주 배달", test: s => s.songSet.has("rush") },
   { id: "song-300", who: "reindeer", icon: "gift", title: "한 곡 선물 300만", hint: "한 곡으로 선물 300만 개 배달", test: s => s.bestSongGifts >= man(300) },
   { id: "song-50", who: "reindeer", icon: "note", title: "배달 50곡", hint: "정식 곡 50곡 배달", test: s => s.songs >= 50 },

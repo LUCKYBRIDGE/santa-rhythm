@@ -25,10 +25,12 @@ async function play(steps, seed = 7) {
       const { receipt } = await wallet.startRun({ kind: "punch" });
       await wallet.finishRun(receipt.runId, random(200));
     } else if (kind === 1) {
-      const songId = Object.keys(SONG_LIMITS)[random(6)];
+      const songs = Object.keys(SONG_LIMITS);
+      const songId = songs[random(songs.length)];
+      const speed = [100, 125, 150][random(3)];
       const load = Math.floor(SONG_LIMITS[songId] * [100, 150, 200][random(3)] / 100);
       const to = random(2) ? { areaId: area, target: targets[area] } : {};
-      const run = await wallet.startRun({ kind: "delivery", songId, loadBundles: load, ...to });
+      const run = await wallet.startRun({ kind: "delivery", songId, loadBundles: load, speed, ...to });
       if (run.ok) await wallet.finishRun(run.receipt.runId, random(SONG_LIMITS[songId] + 1), to.areaId, grades[random(5)]);
     } else {
       const { ready } = await wallet.summary();
@@ -64,6 +66,8 @@ test("a changed receipt is refused where it was changed", async () => {
     [punch, op => { op.receipt.vigorExp += 1; }],
     [punch, op => { op.receipt.day = "2020-01-01"; }],
     [song, op => { op.receipt.strengthPct = 250; }],
+    [song, op => { op.receipt.speed = 200; }],
+    [song, op => { op.receipt.speed = op.receipt.speed === 150 ? 125 : 150; }],
     [song, op => { op.receipt.songId = "constructor"; }],
     [song, op => { op.args.bundles = 999; }],
     [send, op => { op.args.amount += 1; }],
