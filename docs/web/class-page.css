@@ -54,7 +54,6 @@
 /* 순위와 학생 관리 */
 .class-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; align-content: start; }
 .class-side h2 { margin: 0; font-size: 18px; }
-.class-side h3 { margin: 16px 0 6px; color: var(--ink-soft); font-size: 14px; }
 .class-tabs:has(button) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--r-small); background: #0b1026; }
 .class-tabs button { min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--ink-soft); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .class-tabs button[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
@@ -65,11 +64,8 @@
 .class-ranking b { color: var(--ink-soft); }
 .class-ranking .top b { color: var(--gold); font-size: 17px; }
 .class-ranking .sent { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.class-ranking .none { color: var(--ink-soft); }
 .class-ranking .mine { border-radius: var(--r-small); background: #ffd2992b; font-weight: 700; }
-.class-waiting { display: flex; flex-wrap: wrap; gap: 6px; }
-.class-waiting li { display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 5px; border-radius: var(--r-pill); background: #ffffff12; font-size: 14px; }
-.class-waiting img { width: 24px; height: 28px; object-fit: contain; }
-.class-waiting .mine { background: #ffd2992b; font-weight: 700; }
 .class-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
 .class-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .class-legend span::before { content: ""; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid; border-radius: 4px; }
