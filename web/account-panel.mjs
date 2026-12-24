@@ -28,7 +28,7 @@ const ERRORS = {
 };
 const errorText = code => ERRORS[code] ?? "연결하지 못했어요. 기록은 바뀌지 않았어요. 잠시 뒤 다시 눌러 주세요.";
 
-export async function mountAccount({ bar, dialog, reload = () => location.reload(), onPlayer = () => {} }) {
+export async function mountAccount({ bar, dialog, reload = () => location.reload(), onPlayer = () => {}, links }) {
   const show = (title, detail, action, status = "") => {
     const text = el("span", {}, el("b", { textContent: title }), detail);
     text.dataset.status = status;
@@ -69,10 +69,10 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       say(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요.", status !== "saved");
     } }));
     const teaches = mark.role === "teacher";
-    if (teaches) row.append(place("학급 시간 관리", "?class"), el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
-    if (mark.role === "student") row.append(place("우리 반 함께 모으기", "?class"), place("내 과제 (놀스토리)", studentLink()));
+    if (teaches) row.append(place("교사 페이지 (학급 시간)", "?class"), el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정 관리 (놀스토리)" }));
+    if (mark.role === "student") row.append(place("학생 페이지 (우리 반 모으기)", "?class"), place("내 과제 (놀스토리)", studentLink()));
     if (signedIn?.admin) row.append(place("리듬 산타 운영 현황", "?admin"));
-    row.append(place(mark.role === "student" ? "내 활동 (놀퀴즈)" : "한눈에 보기 (놀퀴즈)", KNOLQUIZ_MY));
+    row.append(place(mark.role === "student" ? "학생 페이지 (놀퀴즈)" : teaches ? "교사 페이지 (놀퀴즈)" : "내 페이지 (놀퀴즈)", KNOLQUIZ_MY));
     if (mark.role === "member") lines.push(el("p", { textContent: "선생님이라면 놀스토리에서 교사 등록을 하고 학급을 만들면 우리 반 함께 모으기를 열 수 있어요." }));
     row.append(leaveLink());
     lines.push(el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }));
@@ -133,7 +133,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   addEventListener("pageshow", event => { if (event.persisted && navigator.onLine) reload(); });
   if (usingAccount()) {
     if (takeClassReturn()) return location.replace("?class");
-    checkSession().then(now => { if (now.signedIn) { signedIn = now; onPlayer(now); } }).catch(() => {});
+    checkSession().then(now => { if (now.signedIn) { signedIn = now; if (links) links.hidden = now.role !== "member"; onPlayer(now); } }).catch(() => {});
     const label = playerLabel(usingAccount());
     watchAccount(({ status, dropped }) => {
       // The sign-in ended while this page was open: reopen on this browser's own wallet.
@@ -144,6 +144,8 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   }
   let now;
   try { now = await checkSession(); } catch { bar.hidden = true; return; } // accounts are off or unreachable: the game is as before
+  // Guests and ordinary members see both pages; a teacher or a student has the class tile instead.
+  if (links) links.hidden = now.signedIn && now.role !== "member";
   if (!now.signedIn) {
     // Signing in may finish in another tab. Coming back to this one is enough to go on.
     let asked = Date.now();

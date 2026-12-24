@@ -56,7 +56,12 @@ export async function mountClass(root, { wallet }) {
 
   let now;
   try { now = await checkSession(); } catch { return stop("지금은 연결할 수 없어요. 잠시 뒤 다시 열어 주세요."); }
-  if (!now.signedIn) return stop("선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
+  if (!now.signedIn) {
+    const as = new URLSearchParams(location.search).get("class");
+    if (as === "teacher" || as === "student") title.textContent = as === "teacher" ? "교사 페이지" : "학생 페이지";
+    return stop(as === "teacher" ? "선생님 계정으로 로그인하면 학급 시간을 열고 우리 반 지도와 순위를 볼 수 있어요."
+      : as === "student" ? "선생님이 준 학급 코드로 로그인하면 반 친구들과 선물을 모아 보낼 수 있어요." : "선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
+  }
   if (now.role === "student" && !usingAccount()) return stop("먼저 내 기록을 계정에 저장해 주세요. 첫 화면에서 ‘저장하기’를 누르면 돼요.", away("첫 화면에서 저장하기", "./", "저장하면 이 화면으로 돌아와요"));
   if (now.role === "student") await Promise.race([saveNow(), new Promise(resolve => setTimeout(resolve, 5_000))]);
 
@@ -250,6 +255,7 @@ export async function mountClass(root, { wallet }) {
     mine = summary.class;
     header.append(el("p", { className: "class-me" }, face({ santa: growth("santa", summary.santaExp).tier }), el("span", { textContent: playerLabel(now) })));
   }
+  title.prepend(el("small", { textContent: view.teaches ? "교사 페이지" : "학생 페이지" }));
   accept(view, true);
   const late = takeLateRounds();
   if (late) note.textContent = `닫힌 뒤에 끝난 ${late}판은 우리 반 지도에 더하지 못했어요. 산타와 순록은 그만큼 자랐어요.`;

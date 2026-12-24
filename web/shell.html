@@ -98,6 +98,11 @@
       text-shadow: 0 3px 0 #a12d45, 0 6px 0 #5b1428, 0 10px 22px #000000aa;
     }
     .logo p { margin: 8px 0 0; font-size: 15px; color: var(--gold); }
+    /* 가로로 든 휴대폰: 그림을 줄여 로그인과 교사·학생 페이지까지 첫 화면에 둔다. */
+    @media (max-height: 480px) {
+      .logo img { width: 104px; height: auto; margin-bottom: -10px; }
+      .logo h1 { font-size: 40px; }
+    }
     /* Mission card: the next move in big type, and how far the current trip and the world are. */
     .mission {
       display: grid; gap: 7px; padding: 10px 14px 12px; border: 2px solid #ffd29955; border-radius: var(--r-medium);
@@ -388,7 +393,8 @@
       <p>모으고 · 연주하고 · 온 세상에 보내요</p>
     </div>
     <div class="account-bar" id="account-bar" role="group" aria-label="계정" hidden></div>
-    <div id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#6f8fd0"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b>우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small><span class="badge" id="class-open" hidden>지금 열려 있어요</span></span><span class="go">들어가기</span></a></div>
+    <nav class="role-links" id="role-links" aria-label="학급" hidden><a href="?class=teacher">교사 페이지</a><a href="?class=student">학생 페이지</a></nav>
+    <div id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#6f8fd0"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b id="class-title">우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small><span class="badge" id="class-open" hidden>지금 열려 있어요</span></span><span class="go">들어가기</span></a></div>
     <section class="mission" id="mission" aria-label="다음 할 일">
       <p class="quest" id="wallet-note" aria-live="polite">처음 오면 선물 500만 개를 드려요.</p>
       <div class="progress" id="trip-progress" hidden><span class="row"><span id="trip-name"></span><b id="trip-pct"></b></span><span class="bar"><i id="trip-bar"></i></span></div>
@@ -667,7 +673,7 @@
       await Promise.all([walletReady, new Promise(resolve => { style.onload = style.onerror = resolve; })]);
       const [panel, account] = await Promise.all([import('./web/account-panel.mjs'), import('./web/santa-account.mjs')]);
       window.santaAccount = account.usingAccount;
-      await panel.mountAccount({ bar: document.getElementById('account-bar'), dialog: document.getElementById('account'), onPlayer: showClassTile });
+      await panel.mountAccount({ bar: document.getElementById('account-bar'), dialog: document.getElementById('account'), onPlayer: showClassTile, links: document.getElementById('role-links') });
     }
     // Only a class sees its tile. Whether the teacher has it open now is one small question to the server.
     async function showClassTile(player) {
@@ -680,8 +686,11 @@
       const open = Boolean(view?.round);
       document.getElementById('class-open').hidden = !open;
       document.getElementById('tile-class').classList.toggle('is-open', open);
-      document.getElementById('class-news').textContent = view?.teaches ? (open ? '지도와 순위, 학생을 봐요' : '학급 시간을 열고 관리해요')
-        : open ? '선물을 모아 함께 보내요' : '선생님이 열면 함께할 수 있어요';
+      const teaches = view?.teaches || player.role === 'teacher';
+      if (teaches) document.getElementById('role-links').hidden = true;
+      document.getElementById('class-title').textContent = teaches ? '교사 페이지' : '학생 페이지';
+      document.getElementById('class-news').textContent = teaches ? (open ? '우리 반 지도와 순위, 학생을 봐요' : '학급 시간을 열고 관리해요')
+        : open ? '우리 반 선물을 함께 모아 보내요' : '우리 반 함께 모으기 · 선생님이 열면 해요';
     }
     // How far the last destination is, and how much of the world's children have their gifts.
     async function showProgress() {

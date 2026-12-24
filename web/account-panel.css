@@ -10,3 +10,8 @@
 .account .main { background: var(--gold); border-color: var(--gold); color: #2a1a08; font-weight: 700; }
 .account a { display: grid; place-items: center; min-height: 48px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); text-decoration: none; }
 .account button:disabled { opacity: .55; cursor: default; }
+/* 로그인 전에도 교사·학생 페이지로 바로 간다. */
+.role-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.role-links[hidden] { display: none; }
+.role-links a { display: grid; place-items: center; min-height: 44px; border: 1px solid #ffffff3d; border-radius: var(--r-pill); background: var(--glass); color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none; }
+.role-links a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
