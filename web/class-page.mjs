@@ -1,6 +1,6 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
 import { createProfile } from "./profile-menu.mjs";
-import { accountLink, checkSession, classView, connect, planConnection, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
+import { accountLink, checkSession, classView, connect, ELSEWHERE, planConnection, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, signedOutElsewhere, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
 import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
 import { formatGifts, shortGifts } from "./gift-wallet.mjs";
@@ -43,7 +43,9 @@ export async function mountClass(root, { wallet }) {
   const stop = (text, ...next) => {
     stopped = true;
     dialog.close();
-    layout.replaceWith(el("section", { className: "class-card class-stop" }, el("p", { role: "status", textContent: text }), ...next));
+    const said = el("p", { role: "status", textContent: text });
+    layout.replaceWith(el("section", { className: "class-card class-stop" }, said, ...next));
+    return said;
   };
   const away = (text, href, detail = "") => el("a", { className: "main", href, onclick: returnToClass }, el("b", { textContent: text }), ...(detail ? [el("small", { textContent: detail })] : []));
   // Kakao and Google leave this page, so remember it; whoever finishes in the window is still here.
@@ -69,6 +71,7 @@ export async function mountClass(root, { wallet }) {
     showProfile();
     return stop("우리 반과 함께 모은 선물을 내 계정에 저장해요. 다른 기기에서도 이어서 할 수 있어요.", go, said);
   };
+  const elsewhere = ELSEWHERE.title + ". " + ELSEWHERE.detail + ".";
   const signIn = (text = "로그인") => account(text, "끝나면 이 화면으로 돌아와요");
 
   let now;
@@ -77,6 +80,7 @@ export async function mountClass(root, { wallet }) {
     const as = new URLSearchParams(location.search).get("class");
     if (as === "teacher" || as === "student") title.textContent = as === "teacher" ? "교사 페이지" : "학생 페이지";
     if (now.member) return stop("선생님과 학생만 로그인할 수 있어요. 선생님이라면 교사 등록을 해 주세요. 학생이라면 선생님이 만든 학급 계정으로 로그인해 주세요.", signIn("교사 등록 · 계정 바꾸기"));
+    if (signedOutElsewhere(now)) return stop(elsewhere, signIn("다시 로그인"));
     return stop(as === "teacher" ? "선생님 계정으로 로그인하면 학급 시간을 열고 우리 반 지도와 순위를 볼 수 있어요."
       : as === "student" ? "선생님이 준 학급 코드로 로그인하면 반 친구들과 선물을 모아 보낼 수 있어요." : "선생님이나 학급 학생 계정으로 로그인하면 함께할 수 있어요.", signIn());
   }
@@ -110,8 +114,10 @@ export async function mountClass(root, { wallet }) {
   const face = player => el("img", { src: `web/gym/santa-t${player.santa}-a.webp`, alt: "", loading: "lazy" });
   function signedOut(error) {
     if (error.code === "PLAYER_CHANGED") location.reload();
-    else if (error.code === "SESSION_REQUIRED") stop("로그인이 끝났어요. 다시 로그인하면 이어서 할 수 있어요.", signIn());
-    else return false;
+    else if (error.code === "SESSION_REQUIRED") {
+      const said = stop("로그인이 끝났어요. 다시 로그인하면 이어서 할 수 있어요.", signIn());
+      checkSession({ fresh: true }).then(again => { if (signedOutElsewhere(again)) said.textContent = elsewhere; }).catch(() => {});
+    } else return false;
     return true;
   }
   async function change(task) {

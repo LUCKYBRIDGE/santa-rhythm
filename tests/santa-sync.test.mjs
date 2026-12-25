@@ -164,3 +164,17 @@ test("replacing the account record moves every device to the new one", async () 
   await agrees(remote, a);
   assert.deepEqual(remote.active.operations.map(op => op.args.bundles), [77, 5]);
 });
+
+test("a page says why it was signed out only when a newer sign-in replaced it, and once", async () => {
+  const { dismissElsewhere, signedOutElsewhere } = await import("../web/santa-account.mjs");
+  const kept = new Map();
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: key => kept.delete(key) } });
+  try {
+    const now = { signedIn: false, replacedAt: 5 };
+    for (const other of [null, { signedIn: false }, { signedIn: true, replacedAt: 5 }, { signedIn: false, replacedAt: "5" }]) assert.equal(signedOutElsewhere(other), false);
+    assert.equal(signedOutElsewhere(now), true);
+    dismissElsewhere(now);
+    assert.deepEqual([signedOutElsewhere(now), signedOutElsewhere({ ...now, replacedAt: 6 })], [false, true]);
+  } finally { if (before) Object.defineProperty(globalThis, "localStorage", before); else delete globalThis.localStorage; }
+});

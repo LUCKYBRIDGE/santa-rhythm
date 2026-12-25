@@ -1,5 +1,5 @@
 // Lobby: the profile button, the account line (only while something is left to do) and its window (planning/world/account.md). Every decision about records is made here by the player.
-import { accountLink, accountState, openAccount, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, usingAccount, watchAccount } from "./santa-account.mjs";
+import { accountLink, accountState, openAccount, checkSession, connect, dismissElsewhere, ELSEWHERE, planConnection, playerLabel, saveNow, signedOutElsewhere, takeClassReturn, takeEndedNotice, usingAccount, watchAccount } from "./santa-account.mjs";
 import { formatGifts } from "./gift-wallet.mjs";
 import { createProfile } from "./profile-menu.mjs";
 
@@ -33,6 +33,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   const show = (title, detail, action, status = "") => {
     const text = el("span", {}, el("b", { textContent: title }), detail);
     text.dataset.status = status;
+    bar.classList.remove("is-notice");
     bar.replaceChildren(text, action);
     bar.hidden = false;
   };
@@ -171,8 +172,13 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
     const ended = takeEndedNotice();
     // An ordinary 놀스토리 account plays like a guest here. What it saved before stays in the account.
     if (now.member) return show("선생님과 학생만 로그인해요", "선생님은 교사 등록을 하면 기록을 이어서 저장해요", link("교사 등록"));
-    return ended ? show(ended + " 로그인이 끝났어요", "다시 로그인하면 이어서 할 수 있어요", link())
+    const usual = () => ended ? show(ended + " 로그인이 끝났어요", "다시 로그인하면 이어서 할 수 있어요", link())
       : show("로그인하면 기록을 저장해요", "다른 기기에서도 이어서 할 수 있어요", link());
+    if (!signedOutElsewhere(now)) return usual();
+    show(ELSEWHERE.title, ELSEWHERE.detail, el("span", { className: "both" }, link("다시 로그인"),
+      el("button", { type: "button", className: "quiet", textContent: "닫기", ariaLabel: "로그아웃 안내 닫기", onclick() { dismissElsewhere(now); usual(); bar.querySelector("a").focus(); } })));
+    bar.classList.add("is-notice");
+    return;
   }
   if (now.role === "teacher" && takeClassReturn()) return location.replace("?class");
   signedIn = now;
