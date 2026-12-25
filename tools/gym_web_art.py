@@ -1,88 +1,105 @@
 #!/usr/bin/env python3
-"""Export the 산타 체육관 art (planning/gym/art-source/*.png) as small WebP files for the web gym page.
+"""Photograph the 산타 체육관 models (web/gym3d/*.mjs) as the small WebP pictures of web/gym.
 
-Only whole-picture operations: a uniform resize and WebP encoding (planning/santa-gym-art.md 통째 규칙), plus a square
-head crop per body tier for the small round portraits. The reindeer sleighs go to assets/art for the game and the map.
-The near-opaque body alpha (253) is lifted to 255 so the characters never look see-through.
-Run again after the art is redrawn: python3 tools/gym_web_art.py
+The gym itself draws the models live. These pictures are for places without the live stage: the first screen's faces, the
+class page, the next-body silhouette, medal cards, and devices without WebGL2. tools/gym_capture.html takes the photos in
+a headless Chrome and this script shrinks and encodes them.
+Run again after a model changes: python3 tools/gym_web_art.py [--chrome /path/to/chrome]
+The reindeer sleighs of the game and the map are still painted pictures: --sleighs exports planning/gym/art-source/sleigh-r*.png.
 """
 
+import argparse
+import base64
+import io
+import shutil
+import subprocess
+import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "planning/gym/art-source"
 TARGET = ROOT / "web/gym"
-# name pattern → output height in px (about 2× the largest size on a 390-wide phone).
-SIZES = {"santa-t": 640, "reindeer-t": 640, "room": 960, "item-": 200}
-QUALITY = 82
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+QUALITY = 84
+SLEIGH_SOURCE = ROOT / "planning/gym/art-source"
 SLEIGH_TARGET = ROOT / "assets/art"
 SLEIGH_QUALITY = 86
-# Head centre (x, y) and crop side in the 1216×1344 render, tiers 1–8 (pose a).
-FACES = {
-    "santa": [(585, 560, 500), (600, 535, 500), (605, 510, 500), (605, 480, 500), (605, 460, 500), (605, 430, 500), (605, 410, 500), (600, 380, 500)],
-    "reindeer": [(455, 790, 420), (450, 760, 440), (400, 740, 460), (375, 690, 480), (375, 665, 500), (375, 640, 500), (355, 640, 500), (355, 625, 500)],
-}
-FACE_SIZE = 104
 
 
-def height_for(name):
-    for prefix, height in SIZES.items():
-        if name.startswith(prefix):
-            return height
-    return None
+def size_for(name):
+    if name.endswith("-face"):
+        return (104, 104)
+    if name.startswith("item-"):
+        return (200, 200)
+    return (720, 960) if name.startswith("room") else (579, 640)
 
 
-def export_face(who, tier):
-    x, y, side = FACES[who][tier - 1]
-    image = Image.open(SOURCE / f"{who}-t{tier}-a.png")
-    half = side // 2
-    image = image.crop((x - half, y - half, x + half, y + half)).resize((FACE_SIZE, FACE_SIZE), Image.LANCZOS)
-    out = TARGET / f"{who}-t{tier}-face.webp"
-    image.save(out, "WEBP", quality=QUALITY, method=6)
-    return out
-
-
-def export_sleigh(path):
-    out = SLEIGH_TARGET / (path.stem + ".webp")
-    Image.open(path).save(out, "WEBP", quality=SLEIGH_QUALITY, method=6)
-    return out
-
-
-def export(path):
-    height = height_for(path.stem)
-    if height is None:
-        return None
-    image = Image.open(path)
-    if image.mode == "RGBA":
-        alpha = image.getchannel("A").point(lambda value: 255 if value >= 250 else value)
-        image.putalpha(alpha)
-    width = round(image.width * height / image.height)
-    image = image.resize((width, height), Image.LANCZOS)
-    out = TARGET / (path.stem + ".webp")
-    image.save(out, "WEBP", quality=QUALITY, method=6)
-    return out
+def export_sleighs():
+    for path in sorted(SLEIGH_SOURCE.glob("sleigh-r*.png")):
+        Image.open(path).save(SLEIGH_TARGET / (path.stem + ".webp"), "WEBP", quality=SLEIGH_QUALITY, method=6)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chrome", default=CHROME)
+    parser.add_argument("--sleighs", action="store_true", help="only export the painted sleighs to assets/art")
+    args = parser.parse_args()
+    if args.sleighs:
+        export_sleighs()
+        return
+    shots, finished = {}, threading.Event()
+
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *rest, **more):
+            super().__init__(*rest, directory=str(ROOT), **more)
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            name = Path(self.path).name
+            shots[name] = body
+            self.send_response(204)
+            self.end_headers()
+            if name in {"done", "error"}:
+                finished.set()
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    profile = tempfile.mkdtemp()
+    chrome = subprocess.Popen(
+        [args.chrome, "--headless=new", "--enable-gpu", "--no-first-run", f"--user-data-dir={profile}",
+         f"http://127.0.0.1:{server.server_port}/tools/gym_capture.html"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        ok = finished.wait(180)
+    finally:
+        chrome.terminate()
+        chrome.wait()
+        server.shutdown()
+        shutil.rmtree(profile, ignore_errors=True)
+    if not ok or "error" in shots:
+        raise SystemExit("그림을 찍지 못했어요: " + shots.get("error", b"timeout").decode())
+    del shots["done"]
     TARGET.mkdir(parents=True, exist_ok=True)
-    # Godot scans the whole project; this folder is web-only.
-    (TARGET / ".gdignore").touch()
-    total = 0
-    count = 0
-    for path in sorted(SOURCE.glob("*.png")):
-        out = export(path)
-        if out:
-            total += out.stat().st_size
-            count += 1
-        elif path.stem.startswith("sleigh-r"):
-            export_sleigh(path)
-    for who in FACES:
-        for tier in range(1, 9):
-            total += export_face(who, tier).stat().st_size
-            count += 1
-    print(f"{count} files, {total / 1024:.0f} KiB → {TARGET.relative_to(ROOT)}")
+    (TARGET / ".gdignore").touch()  # Godot scans the whole project; this folder is web-only.
+
+    def save(item):
+        name, body = item
+        image = Image.open(io.BytesIO(base64.b64decode(body.split(b",")[1]))).convert("RGB" if name.startswith("room") else "RGBA")
+        out = TARGET / f"{name}.webp"
+        image.resize(size_for(name), Image.LANCZOS).save(out, "WEBP", quality=QUALITY, method=6)
+        return out.stat().st_size
+
+    with ThreadPoolExecutor() as pool:
+        total = sum(pool.map(save, shots.items()))
+    print(f"{len(shots)} files, {total / 1024:.0f} KiB → {TARGET.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

@@ -59,6 +59,28 @@
 .gym-hero.reindeer .bubble { left: 46%; }
 .gym-hero.santa .bubble { left: 54%; }
 .gym-hero .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+/* 입체 무대: the canvas takes the place of the pictures once it is ready. */
+.gym-canvas { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; opacity: 0; pointer-events: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent; transition: opacity .45s; }
+.gym-stage.live .gym-canvas { opacity: 1; pointer-events: auto; cursor: pointer; }
+.gym-stage.live :is(.gym-room, .gym-items, .room-spark, .gym-hero .body) { visibility: hidden; transition: visibility 0s .45s; }
+.gym-stage.live.gold::before { display: none; }
+.gym-stage.live .gym-hero { z-index: 6; pointer-events: none; }
+/* 입체 무대에서는 왼쪽 기둥에 작은 액자로 줄지어 건다. */
+.gym-stage.live .gym-frames { z-index: 6; top: 17%; left: .4%; flex-direction: column; flex-wrap: nowrap; gap: 3px; width: auto; }
+.gym-stage.live .gym-frames .frame { width: 16px; height: 16px; border-width: 1.5px; }
+.gym-stage.live .gym-frames svg { width: 10px; height: 10px; }
+.gym-stage .bubble.free {
+  position: absolute; z-index: 7; padding: 5px 13px; border-radius: 16px; background: #fff6e2; color: #5b1428; width: max-content; max-width: 46%;
+  font-size: clamp(15px, 4.4vw, 19px); line-height: 1.2; text-align: center; white-space: normal; word-break: keep-all; box-shadow: 0 3px 0 #0b0f2466;
+  opacity: 0; transform: translate(-50%, -86%) scale(.6); transform-origin: 50% 100%; transition: opacity .12s, transform .18s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none;
+}
+.gym-stage .bubble.free::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 10px; margin-left: -7px; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.gym-stage .bubble.free.show { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.gym-warmup { position: absolute; left: 50%; top: 5%; z-index: 8; margin: 0; padding: 5px 14px; border-radius: var(--r-pill); background: #1a1b3ad9; color: #ffe0ad; font-size: 14px; font-weight: 700; transform: translateX(-50%); }
+:is(.gym-show .figure.live, .gym-sendoff .pair.live) .gym-canvas { opacity: 1; pointer-events: auto; border-radius: var(--r-medium); touch-action: none; }
+.gym-sendoff .pair.live { position: relative; aspect-ratio: 1.12; }
+.gym-show .pop { z-index: 6; pointer-events: none; }
+
 /* Idle motion by body tier (4절 가만히 있을 때). */
 .gym-hero.santa[data-tier="1"] .body { animation: pant 1.6s ease-in-out infinite; }
 .gym-hero.santa[data-tier="2"] .body { animation: belly 2.4s ease-in-out infinite; }
@@ -321,5 +343,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .gym-hero .body, .gym-item.ceiling, .gym-items.jolt .gym-item, .gym-hero .spark, .gym-stage, .gym-stage::after, .gym-stage .room-spark, .gym-show *, .gym-sheet *, .gym .snowfall i { animation: none !important; }
-  .gym-hero .bubble { transition: none; }
+  .gym-hero .bubble, .gym-stage .bubble.free, .gym-canvas { transition: none; }
 }

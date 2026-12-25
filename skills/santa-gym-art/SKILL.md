@@ -5,6 +5,8 @@ description: 리듬 산타 산타 체육관 그림(정면 산타·순록 체형,
 
 # 산타 체육관 그림
 
+> **2026-12-25부터 체육관 안의 방·기구·산타·순록(`room*`, `item-*`, `santa-t*`, `reindeer-t*`)은 코드 모델이다.** 이 그림들을 고쳐 달라는 입력은 Blender나 이미지 생성이 아니라 `web/gym3d/`를 고치고 `python3 tools/gym_web_art.py`로 다시 찍는다. 아래 순서는 썰매(`sleigh-r*`)에만 쓴다.
+
 > 2026-12-22부터 산타·순록 32장과 눈사람 샌드백은 이미지 생성이 아니라 [Blender 모델](../../tools/gym_blender/README.md)로 만든다. `santa-t*`, `reindeer-t*`, `item-12-santa`를 고쳐 달라는 입력이 오면 모델 값을 고쳐 다시 렌더하고, 아래 이미지 생성 순서는 썰매·방·나머지 기구에만 쓴다.
 
 기준 문서는 [그림 작업 지시서](../../planning/santa-gym-art.md), 그림 한 장 한 장의 프롬프트와 파일은 [그림 목록](../../planning/gym/art-manifest.json)이다. 설계 배경은 [산타 체육관 설계](../../planning/santa-gym.md) 3~7절에 있다.
