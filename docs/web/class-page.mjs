@@ -1,8 +1,7 @@
 // `?class`: 우리 반 함께 모으기 (planning/world/account.md). One page for the students and the teacher's big screen.
-import { serviceMoves } from "./service-moves.mjs";
+import { createProfile } from "./profile-menu.mjs";
 import { accountLink, checkSession, classView, connect, planConnection, closeClass, openAccount, openClass, playerLabel, resetClass, returnToClass, saveNow, takeClassReturn, takeLateRounds, teacherLink, usingAccount } from "./santa-account.mjs";
 import { leftText, newFlights, sentRanking, studentGroups } from "./class-mode.mjs";
-import { growth } from "./santa-gym-core.mjs";
 import { SONG_LIMITS } from "./gift-wallet-core.mjs";
 import { formatGifts, shortGifts } from "./gift-wallet.mjs";
 import { createClassMap } from "../world/map/class-map.mjs";
@@ -53,21 +52,8 @@ export async function mountClass(root, { wallet }) {
     link.onclick = event => { returnToClass(); openAccount(event, () => { takeClassReturn(); location.reload(); }); };
     return link;
   };
-  // Who is signed in, the other two services, and the way out: a classroom tablet is handed on many times a day.
-  const menu = el("dialog", { className: "backup", ariaLabel: "내 계정" });
-  const openMenu = () => {
-    menu.replaceChildren(el("h2", { textContent: playerLabel(now) }), el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }), serviceMoves(now.role),
-      el("button", { type: "button", className: "quiet", textContent: now.role === "student" ? "로그아웃" : "이름 고치기 · 로그아웃", onclick(event) { menu.close(); openAccount(event); } }),
-      el("button", { type: "button", className: "quiet", textContent: "닫기", onclick: () => menu.close() }));
-    root.append(menu);
-    menu.showModal();
-  };
-  const me = (...label) => {
-    const item = el("button", { type: "button", className: "class-me", onclick: openMenu }, ...label);
-    item.setAttribute("aria-label", "내 계정 · " + playerLabel(now));
-    item.setAttribute("aria-haspopup", "dialog");
-    return item;
-  };
+  // Who is signed in, 서비스 전환, and the way out: a classroom tablet is handed on many times a day.
+  const showProfile = () => header.append(createProfile(now));
   // A student who has no record anywhere can start right here; choosing between two records stays on the first page.
   const start = () => {
     const said = el("p", { className: "class-note", role: "status" });
@@ -80,7 +66,7 @@ export async function mountClass(root, { wallet }) {
         go.disabled = false;
       }
     } }, el("b", { textContent: "저장하고 들어가기" }), el("small", { textContent: "모은 선물이 내 계정에 저장돼요" }));
-    header.append(me(playerLabel(now)));
+    showProfile();
     return stop("우리 반과 함께 모은 선물을 내 계정에 저장해요. 다른 기기에서도 이어서 할 수 있어요.", go, said);
   };
   const signIn = (text = "로그인") => account(text, "끝나면 이 화면으로 돌아와요");
@@ -292,8 +278,8 @@ export async function mountClass(root, { wallet }) {
   if (now.role === "student") {
     const summary = await wallet.summary();
     mine = summary.class;
-    header.append(me(face({ santa: growth("santa", summary.santaExp).tier }), playerLabel(now)));
-  } else header.append(me("내 계정"));
+    showProfile();
+  } else showProfile();
   title.prepend(el("small", { textContent: view.teaches ? "교사 페이지" : "학생 페이지" }));
   accept(view, true);
   const late = takeLateRounds();

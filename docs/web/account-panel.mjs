@@ -1,7 +1,7 @@
-// Lobby: the account line and its window (planning/world/account.md). Every decision about records is made here by the player.
+// Lobby: the profile button, the account line (only while something is left to do) and its window (planning/world/account.md). Every decision about records is made here by the player.
 import { accountLink, accountState, openAccount, checkSession, connect, planConnection, playerLabel, saveNow, takeClassReturn, takeEndedNotice, usingAccount, watchAccount } from "./santa-account.mjs";
 import { formatGifts } from "./gift-wallet.mjs";
-import { serviceMoves } from "./service-moves.mjs";
+import { createProfile } from "./profile-menu.mjs";
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -39,8 +39,6 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   const link = (textContent = "로그인") => el("a", { href: accountLink(), textContent, onclick: openAccount });
   // Signing out is for all three services at once, so it says so.
   const leaveLink = () => el("a", { href: accountLink(), textContent: "로그아웃 · 계정 바꾸기", onclick(event) { dialog.close(); openAccount(event); } });
-  const place = (textContent, href) => el("a", { href, textContent });
-  const manage = plan => el("button", { type: "button", className: "quiet", textContent: "계정", onclick: () => openMenu(plan) });
   const say = (text, error = false) => {
     const line = dialog.querySelector(".msg");
     line.textContent = text;
@@ -55,29 +53,34 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
 
   let signedIn;
   // `plan`: signed in, but the record is still this browser's own.
-  function openMenu(plan) {
-    const mark = usingAccount() ?? (plan && signedIn);
-    if (!mark) return reload();
-    const now = accountState();
-    const lines = [];
-    if (now.dropped) lines.push(el("p", { className: "warn", textContent: `다른 기기에서도 함께 놀아서 선물이 모자란 기록 ${now.dropped}개는 더하지 못했어요.` }));
-    const row = el("div", { className: "choices" });
-    if (plan) row.append(el("button", { type: "button", className: "main", textContent: "계정에 저장하기", onclick: () => ask(signedIn, plan) }));
-    else if (now.status !== "saved") row.append(el("button", { type: "button", className: "main", textContent: "지금 저장하기", async onclick(event) {
-      event.target.disabled = true;
-      say("저장하는 중이에요.");
-      await saveNow();
-      const { status } = accountState();
-      event.target.disabled = false;
-      say(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요.", status !== "saved");
-    } }));
-    const teaches = mark.role === "teacher";
-    if (teaches) row.append(place("교사 페이지 (학급 시간)", "?class"));
-    if (mark.role === "student") row.append(place("학생 페이지 (우리 반 모으기)", "?class"));
-    if (signedIn?.admin) row.append(place("리듬 산타 운영 현황", "?admin"));
-    row.append(serviceMoves(mark.role), leaveLink());
-    lines.push(el("p", { textContent: "로그아웃하면 놀퀴즈·놀스토리·리듬 산타에서 모두 로그아웃돼요." }));
-    open(playerLabel(mark), "모은 선물, 보낸 선물, 산타와 순록의 힘, 세계지도 기록을 계정에 저장해요. 곡과 펀치의 최고기록은 이 기기에만 있어요.", ...lines, row, closer());
+  function showProfile(player, plan) {
+    const picker = bar.closest(".picker");
+    picker.querySelector(".profile")?.remove();
+    const profile = createProfile(player, {
+      note: "곡과 펀치의 최고기록은 이 기기에만 있어요.",
+      status: () => plan ? "아직 계정에 저장하지 않아요" : STATUS[accountState().status],
+      rows({ row, say: tell, close }) {
+        const now = accountState();
+        const main = (text, action) => { const item = row(text, "", action); item.classList.add("is-main"); return item; };
+        return [
+          ...(now.dropped ? [el("p", { className: "warn", textContent: `다른 기기에서도 함께 놀아서 선물이 모자란 기록 ${now.dropped}개는 더하지 못했어요.` })] : []),
+          ...(plan ? [main("계정에 저장하기", () => { close(); ask(player, plan); })]
+            : now.status !== "saved" ? [main("지금 저장하기", async event => {
+              const item = event.currentTarget;
+              item.disabled = true;
+              tell("저장하는 중이에요");
+              await saveNow();
+              const { status } = accountState();
+              item.disabled = false;
+              if (status === "saved") item.remove();
+              tell(STATUS[status] ?? "로그인이 끝났어요. 화면을 새로 고쳐 주세요");
+            })] : []),
+          ...(signedIn?.admin ? [row("운영 현황", "숫자만 봐요", "?admin")] : []),
+        ];
+      },
+    });
+    picker.append(profile);
+    picker.classList.add("has-profile");
   }
 
   // One choice at a time: buttons stay off while it runs, and nothing changes unless the whole move succeeds.
@@ -127,19 +130,28 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
       el("div", { className: "choices" }, choice(now, plan, "계정 기록을 지우고 바꾸기", "device", "danger"),
         el("button", { type: "button", textContent: "다시 고르기", onclick: () => ask(now, plan) })));
   }
-  const waitingLine = (now, plan) => show(playerLabel(now) + " 계정으로 로그인했어요", "아직 계정에 저장하지 않아요",
-    now.role === "teacher" ? manage(plan) : el("button", { type: "button", textContent: "저장하기", onclick: () => ask(now, plan) }));
+  // A teacher comes to run the class: saving waits in the profile menu. A student sees the button that starts it.
+  const waitingLine = (now, plan) => {
+    showProfile(now, plan);
+    if (now.role === "teacher") { bar.hidden = true; return; }
+    show("아직 계정에 저장하지 않아요", "저장하면 다른 기기에서도 이어서 해요", el("button", { type: "button", textContent: "저장하기", onclick: () => ask(now, plan) }));
+  };
 
   // The browser's back button after signing in shows the kept page from before: look again.
   addEventListener("pageshow", event => { if (event.persisted && navigator.onLine) reload(); });
   if (usingAccount()) {
     if (takeClassReturn()) return location.replace("?class");
     checkSession().then(now => { if (now.signedIn) { signedIn = now; onPlayer(now); } }).catch(() => {});
-    const label = playerLabel(usingAccount());
+    const mark = usingAccount();
+    let told = 0;
+    showProfile(mark);
     watchAccount(({ status, dropped }) => {
       // The sign-in ended while this page was open: reopen on this browser's own wallet.
       if (status === "ended") return reload();
-      if (STATUS[status]) show(label, dropped ? `기록 ${dropped}개를 더하지 못했어요` : STATUS[status], manage(), status);
+      // The line speaks only when the record is not safe in the account yet; otherwise the profile menu tells it.
+      if (status === "waiting" || status === "refused") show(playerLabel(mark), STATUS[status], el("button", { type: "button", className: "quiet", textContent: "다시 저장", onclick: () => saveNow() }), status);
+      else if (dropped > told) show(playerLabel(mark), `다른 기기와 겹쳐 기록 ${dropped}개를 더하지 못했어요`, el("button", { type: "button", className: "quiet", textContent: "닫기", onclick() { told = dropped; bar.hidden = true; } }), "waiting");
+      else bar.hidden = true;
     });
     return;
   }
@@ -167,8 +179,7 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
   onPlayer(now);
   const plan = await planConnection(now);
   if (plan.choice === "account") {
-    show(playerLabel(now), "계정 기록을 불러오는 중이에요", manage());
-    bar.querySelector("button").disabled = true;
+    show(playerLabel(now), "계정 기록을 불러오는 중이에요", "");
     try {
       await connect(now, "account", plan);
       if (usingAccount()) return reload();
@@ -176,6 +187,6 @@ export async function mountAccount({ bar, dialog, reload = () => location.reload
     return show(playerLabel(now), "계정 기록을 불러오지 못했어요", el("button", { type: "button", textContent: "다시", onclick: reload }), "waiting");
   }
   waitingLine(now, plan);
-  // A teacher comes to run the class: the line above offers saving, and no window stands in the way.
+  // No window stands in a teacher's way.
   if (later() !== now.playerId && now.role !== "teacher") ask(now, plan);
 }
