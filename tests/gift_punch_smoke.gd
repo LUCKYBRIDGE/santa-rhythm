@@ -201,6 +201,7 @@ func test_pressure() -> void:
 func test_empty_taps() -> void:
 	var round := Round.new(Round.SEED)
 	var first := round.active[0]
+	check(not round.is_frozen(-1500) and not round.is_frozen(0), "Nothing is frozen during the countdown")
 	round.miss(100)
 	check(round.is_frozen(599) and not round.is_frozen(600), "The first empty tap freezes for half a second")
 	check(not round.tap(first, 300) and first.hits == 0, "A tap with frozen gloves does not count")

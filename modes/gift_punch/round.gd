@@ -231,7 +231,8 @@ static func streak_bonus(streak: int) -> int:
 	return mini(streak / STREAK_STEP, STREAK_MAX_BONUS)
 
 func is_frozen(at_ms: int) -> bool:
-	return at_ms < frozen_until_ms
+	# The board clock is negative during the 3-2-1, so the start of the freeze counts too.
+	return at_ms >= frozen_from_ms and at_ms < frozen_until_ms
 
 ## Uses up the one free extra tap on a place whose box has just gone. slot < 0 means outside every place.
 func forgive(slot: int, at_ms: int) -> bool:
