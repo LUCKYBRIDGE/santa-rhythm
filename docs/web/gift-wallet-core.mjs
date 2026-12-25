@@ -12,13 +12,13 @@ export const COHORTS = ["child", "youth", "mature", "middle", "senior"];
 // Formal songs: entry needs the chart's maximum bundles in stock. Practice and sections are free.
 // The limit is the chart's note count (two-hand charts count every chord tone and hold).
 export const SONG_LIMITS = Object.freeze({ silent: 47, saint: 48, carol: 69, noel: 72, joy: 100, wish: 82,
-  jingle: 125, godrest: 92, angels: 158, ode: 142, rush: 186, bells: 189 });
+  jingle: 125, godrest: 92, angels: 158, ode: 142, rush: 186, bells: 201 });
 // Difficulty 1–5 per song. Harder songs multiply what their successful notes deliver.
 export const SONG_LEVELS = Object.freeze({ silent: 1, saint: 1, carol: 2, noel: 2, joy: 2, wish: 3,
   jingle: 3, godrest: 3, angels: 4, ode: 4, rush: 5, bells: 5 });
 export const LEVEL_PERCENT = Object.freeze([0, 100, 120, 150, 180, 220]);
 // 빠르기: how fast a song is played (percent of its own tempo) → percent on top of the song's difficulty.
-export const SPEED_BONUS = Object.freeze({ 100: 100, 125: 120, 150: 150, 175: 180, 200: 220 });
+export const SPEED_BONUS = Object.freeze({ 100: 100, 125: 120, 150: 150, 175: 180, 200: 220, 250: 280, 300: 350 });
 export const PROFILE_KEY = "main";
 // Song grade → percent of the delivered bundles added as magic bonus (or lost off the sleigh when negative).
 export const GRADE_BONUS = Object.freeze({ perfect: 30, great: 20, good: 10, okay: 0, bad: -10 });

@@ -9,11 +9,11 @@ function write(storage, key, value) {
   try { if (value === null) storage?.removeItem(key); else storage?.setItem(key, value); } catch { /* the choice still holds for this page */ }
 }
 
-/** Chromium tells the memory size; Safari and Firefox do not, and a guess there would be a coin toss, so they start high. */
+/** 저사양 is the everyday mode and runs well anywhere; only a device that says it is strong starts in 고사양.
+ *  Safari and Firefox do not tell the memory size, so there 고사양 is one tap away instead of a guess. */
 export function guessQuality({ deviceMemory, hardwareConcurrency, connection } = globalThis.navigator ?? {}) {
   if (connection?.saveData) return 'low';
-  if (deviceMemory === undefined) return 'high';
-  return deviceMemory <= 4 || hardwareConcurrency <= 4 ? 'low' : 'high';
+  return deviceMemory >= 8 && hardwareConcurrency >= 8 ? 'high' : 'low';
 }
 
 export function readQuality({ storage = globalThis.localStorage, device = globalThis.navigator } = {}) {
