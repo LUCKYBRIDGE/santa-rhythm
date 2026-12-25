@@ -87,6 +87,8 @@ WORLD_ASSETS = (
     "web/santa-gym-core.mjs",
     "web/santa-gym-fun.mjs",
     "web/gym-page.mjs",
+    "web/gym-touch.mjs",
+    *(f"web/gym3d/{name}.mjs" for name in ("actor", "reindeer", "render", "room", "santa", "shape", "stage", "worker")),
     "web/gym-page.css",
     "web/site-footer.js",
     "web/site-footer.css",

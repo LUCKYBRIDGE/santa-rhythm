@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>산타 체육관 그림 찍기</title>
+<!-- tools/gym_web_art.py가 여는 화면: 체육관의 입체 모델을 한 장씩 찍어 돌려보낸다. 배포하지 않는다. -->
+<body><script type="module">
+import { createRenderer, M, Q, BONES } from "/web/gym3d/render.mjs";
+import { build } from "/web/gym3d/worker.mjs";
+import { Reindeer, Santa } from "/web/gym3d/actor.mjs";
+import { ROOM_LEVELS } from "/web/santa-gym-core.mjs";
+const send = (name, body) => fetch("/save/" + name, { method: "POST", body });
+try {
+  const canvas = document.createElement("canvas"), renderer = createRenderer(canvas, { high: true }), still = m => { const b = new Float32Array(BONES * 16); b.set(m); return b; };
+  await renderer.ready();
+  // Soft fur has no usable alpha of its own: photograph on black and on white, and what differs is see-through.
+  const flat = document.createElement("canvas"), pen = flat.getContext("2d", { willReadFrequently: true });
+  const shoot = async (name, w, h, options) => {
+    canvas.width = flat.width = w; canvas.height = flat.height = h;
+    const photo = clear => { renderer.render({ time: 1, calm: true, clear, ...options }); pen.drawImage(canvas, 0, 0); return pen.getImageData(0, 0, w, h); };
+    const black = photo([0, 0, 0, 1]);
+    if (!options.clear) {
+      const white = photo([1, 1, 1, 1]), a = black.data, b = white.data;
+      for (let i = 0; i < a.length; i += 4) { const alpha = 1 - Math.max(0, Math.min(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2])) / 255; for (let c = 0; c < 3; c++) a[i + c] = alpha ? a[i + c] / alpha : 0; a[i + 3] = alpha * 255; }
+      pen.putImageData(black, 0, 0);
+    }
+    await send(name, flat.toDataURL("image/png"));
+  };
+  const look = (at, tall, aspect, up = .5) => { const eye = [at[0], at[1] + up, 17]; return { eye, view: M.look(eye, at), projection: M.perspective(2 * Math.atan(tall / 2 / 17), aspect, 1, 60) }; };
+  // 몸: a는 가만히 선 모습, b는 그 체형의 힘자랑, face는 카드의 동그란 얼굴
+  const B = { santa: [["strain", .9], ["curl", 1.3], ["box", .95], ["flex", 1.0, { side: 1 }], ["flex", 1.1], ["press", 1.9], ["stomp", 1.05], ["flex", 1.1]], reindeer: [["cheer", .22], ["cheer", .22], ["stomp", .24], ["shake", .5], ["rear", .8], ["gallop", .62], ["rear", .8], ["rear", .8]] };
+  for (const kind of ["santa", "reindeer"]) for (let tier = 1; tier <= 8; tier++) {
+    const mesh = renderer.mesh(build({ kind, tier, fine: 1 })), pose = (act) => { const a = new (kind === "santa" ? Santa : Reindeer)(tier, { x: kind === "santa" ? 0 : .12, z: 0, yaw: kind === "santa" ? 0 : .62, scale: 1 }); a.time = 1; if (act) a.play(act[0], 4, act[2]); for (let t = 1; t < 1 + (act?.[1] ?? .6); t += 1 / 60) { a.blinkAt = 99; a.update(t, 1 / 60); } return a; };
+    const a = pose(), b = pose(B[kind][tier - 1]), world = x => ({ objects: [{ mesh, bones: x.bones, wind: x.wind }], center: [0, 2, 0], reach: 4.6 }), body = look([0, 2.86, 0], 6.35, 579 / 640), props = [];
+    await shoot(`${kind}-t${tier}-a`, 1158, 1280, { ...body, ...world(a) });
+    if (b.hold) { const [l, r] = b.hands, mid = b.hold === 2 ? l.map((v, i) => (v + r[i]) / 2) : r; for (const at of b.hold === 1 ? [l, r] : [mid]) props.push({ mesh: renderer.mesh(build({ kind: "prop", level: b.hold, tier })), bones: still(M.about([0, 0, 0], [0, 0, 0, 1], b.hold === 2 ? .62 : b.hold === 3 ? .62 : 1, at)) }); }
+    const scene = world(b); scene.objects.push(...props); await shoot(`${kind}-t${tier}-b`, 1158, 1280, { ...body, ...scene });
+    const face = a.at.nose.map((v, i) => v + (kind === "santa" ? [0, .22, 0] : [.18, .22 + tier * .02, 0])[i]); await shoot(`${kind}-t${tier}-face`, 416, 416, { ...look(face, kind === "santa" ? 2.35 : 2.0 + tier * .09, 1, 0), ...world(a) });
+    mesh.free();
+  }
+  for (const who of ["santa", "reindeer"]) for (const level of ROOM_LEVELS) {
+    if (level === 27 && who === "reindeer") continue;
+    const made = build({ kind: "item", level, who }), f = new Float32Array(made.data), lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < made.count; i++) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], f[i * 8 + c]); hi[c] = Math.max(hi[c], f[i * 8 + c]); }
+    const mid = lo.map((v, i) => (v + hi[i]) / 2), size = Math.max(hi[0] - lo[0], hi[1] - lo[1], (hi[2] - lo[2]) * .7), k = 4 / size, mesh = renderer.mesh(made);
+    await shoot(`item-${level}-${who}`, 800, 800, { ...look([0, 0, 0], 4.7, 1, 3.4), objects: [{ mesh, bones: still(M.about([0, 0, 0], Q.axis([0, 1, 0], -.25), k, mid.map(v => -v * k))) }], center: [0, 0, 0], reach: 4.6 }); mesh.free();
+  }
+  for (const gold of [false, true]) {
+    const objects = [{ mesh: renderer.mesh(build({ kind: "garland", gold })), bones: still(M.id()), wind: .04, still: true }, { mesh: renderer.mesh(build({ kind: "room", gold })), bones: still(M.id()), room: true }], eye = [0, 4.5, 17], shot = { view: M.look(eye, [0, 3.36, 0]), projection: M.perspective(2 * Math.atan(3.62 / .75 / 17), .75, 1, 60), eye, objects, gold: gold ? 1 : 0, spots: [[-1.98, 4.5, -2.85, 2.6], [1.98, 4.5, -2.85, 2.6]], center: [0, 2.6, -.2], reach: 5, clear: [.05, .02, .02, 1] };
+    await shoot(gold ? "room-gold" : "room", 1440, 1920, shot);
+    if (!gold) await shoot("item-27-reindeer", 800, 800, { ...shot, aurora: 1, view: M.look(eye, [0, 4.0, -3.4]), projection: M.perspective(2 * Math.atan(2.55 / 20.4), 1, 1, 60) });
+  }
+  await send("done", "ok");
+} catch (error) { await send("error", String(error.stack ?? error)); }
+</script>
