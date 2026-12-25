@@ -10,6 +10,7 @@ const ASKED = "santa-account-asked-v1";
 const ENDED = "santa-account-ended-v1";
 const LATE = "santa-class-late-v1";
 const NEXT = "santa-after-login-v1";
+const ELSEWHERE_SEEN = "santa-signed-out-seen-v1";
 const STORY = "https://story.knolquiz.com";
 const RETRY_MS = [5_000, 15_000, 60_000, 180_000];
 
@@ -79,11 +80,16 @@ const patientApi = player => async (path, body) => {
 };
 
 let session;
-// { signedIn, playerId, role, name, studentNumber, wallet } or { signedIn: false }. Rejects when the account server is off or unreachable.
+// { signedIn, playerId, role, name, studentNumber, wallet } or { signedIn: false, replacedAt? }. Rejects when the account server is off or unreachable.
 export function checkSession({ fresh = false, timeout = 4_000 } = {}) {
   if (fresh || !session) session = call("/session", { timeout });
   return session;
 }
+
+// 학생은 한 기기: a newer sign-in on another device ended this one's. The server then says when, and the page says why once.
+export const ELSEWHERE = { title: "다른 기기에서 로그인해서 여기서는 로그아웃됐어요", detail: "내가 로그인한 게 아니면 선생님께 알려 주세요" };
+export const signedOutElsewhere = now => now?.signedIn === false && Number.isSafeInteger(now.replacedAt) && now.replacedAt > Number(read(globalThis.localStorage, ELSEWHERE_SEEN) ?? 0);
+export const dismissElsewhere = now => write(globalThis.localStorage, ELSEWHERE_SEEN, String(now.replacedAt));
 
 export function playerLabel({ role, name, studentNumber }) {
   if (role === "student") return studentNumber ? studentNumber + "번 학생" : "학생";
