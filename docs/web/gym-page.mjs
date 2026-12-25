@@ -6,6 +6,8 @@ import {
 import {
   duoPoses, greeting, idleLine, news, nextTraining, records, runsOf, sendoffDue, SONG_NAMES, stamps, teaser, training,
 } from "./santa-gym-fun.mjs";
+import { createTouch, signature } from "./gym-touch.mjs";
+import { readQuality } from "./quality.mjs";
 
 const ART = "web/gym/";
 const SEEN_KEY = "santa-gym-seen";
@@ -15,12 +17,7 @@ const WHY = {
   santa: "펀치로 모은 선물이 모두 경험치가 돼요. 날마다 처음 쌓는 경험치 300까지는 두 배! 배달해도 줄지 않아요. 체형이 바뀌면 펀치에서 선물을 더 많이 모아요.",
   reindeer: "곡으로 배달한 선물이 모두 경험치가 돼요. 날마다 처음 쌓는 경험치 700까지는 두 배! 어려운 곡을 잘 칠수록 빨리 자라요. 체형이 바뀌면 연주로 선물을 더 많이 배달해요.",
 };
-// 눌렀을 때(4절): 체형 묶음마다 말과 진동 횟수.
-const PRESS = {
-  santa: [["으쌰…", 0], ["불끈!", 1], ["불끈!!", 2], ["불끈!!!", 3]],
-  reindeer: [["히잉…", 0], ["쿵!", 1], ["쿵쿵!!", 2], ["쿵쿵쿵!!!", 3]],
-};
-// 방 기구 자리: 무대 안의 % 위치(왼쪽 = 산타 자리, 오른쪽 = 순록 자리를 거울처럼). w는 무대 너비 %.
+// 입체 무대(web/gym3d)가 뜨기 전과 WebGL2가 없는 기기에서만 쓰는 그림의 기구 자리: 무대 안의 % 위치(왼쪽 = 산타 자리, 오른쪽 = 순록 자리를 거울처럼). w는 무대 너비 %.
 const SLOTS = {
   2: { x: 3, y: 2, w: 17, z: 3 },
   5: { x: 5, y: 37, w: 13 },
@@ -42,7 +39,7 @@ const SLOTS = {
 const CEILING = { 44: { x: 58, y: 80, w: 14 }, 47: { x: 54, y: 76, w: 22 } };
 
 // 그림 안에서 머리(뿔) 꼭대기의 높이 %: 말풍선이 바로 그 위에 뜬다.
-const HEAD_TOP = { santa: [22, 20, 18, 16, 14.5, 12.5, 10.5, 9], reindeer: [50, 45, 40, 32, 26, 18, 12, 5] };
+const HEAD_TOP = { santa: [30.2, 28.9, 27.0, 23.9, 21.2, 19.4, 18.8, 16.4], reindeer: [59.7, 53.1, 47.2, 37.2, 29.7, 19.2, 10.6, 3.6] };
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const format = value => new Intl.NumberFormat("ko-KR").format(value);
@@ -164,8 +161,35 @@ export function mountGym(root, { summary, history = [], now = Date.now(), previe
       body.append(el("i", { className: "spark", style: `left:${18 + i * 12}%;top:${14 + (i % 3) * 18}%;animation-delay:${i * 0.3}s` }));
     }
     stage.append(hero);
-    heroes[kind] = { hero, bubble, taps: [], restUntil: 0, presses: 0, lastLine: "" };
+    heroes[kind] = { hero, bubble, lastLine: "" };
   }
+  // 입체 무대: 같은 그림을 코드로 빚어 움직인다. 준비되면 위의 그림을 대신한다.
+  const canvas = el("canvas", { className: "gym-canvas", ariaHidden: "true" });
+  stage.append(canvas);
+  let live3d = null;
+  const touch = createTouch({ tiers: { santa: states.santa.tier, reindeer: states.reindeer.tier } });
+  const goLive = on => {
+    stage.classList.toggle("live", on);
+    for (const kind of ["santa", "reindeer"]) { const { hero, bubble } = heroes[kind]; bubble.style.left = bubble.style.top = ""; (on ? stage : hero).append(bubble); bubble.classList.toggle("free", on); }
+  };
+  const ready3d = import("./gym3d/stage.mjs").then(({ createStage }) => createStage(canvas, {
+    states: { santa: { tier: states.santa.tier }, reindeer: { tier: states.reindeer.tier } },
+    items: ["santa", "reindeer"].flatMap(who => roomItems(who, states[who].level).map(level => ({ level, who }))),
+    gold: bothLegend, high: readQuality().mode === "high", calm: reduced(),
+    onTouch: hit => react(touch.touch(hit, performance.now()), hit),
+    onFrame: ({ project, actors }) => {
+      for (const kind of ["santa", "reindeer"]) {
+        const { bubble } = heroes[kind], at = actors[kind].at?.top ?? actors[kind].at?.hat;
+        if (!at || !bubble.classList.contains("show")) continue;
+        const [x, y] = project(at);
+        bubble.style.left = Math.min(74, Math.max(26, x * 100)) + "%";
+        bubble.style.top = Math.min(80, Math.max(9, y * 100 - 1.5)) + "%";
+      }
+    },
+    onLost: () => { live3d = null; goLive(false); },
+  })).then(made => { if (made && gone) { made.destroy(); return null; } if (made) { live3d = made; goLive(true); } return made; })
+    .catch(error => { console.warn("입체 체육관을 열지 못해 그림으로 보여 줘요", error); return null; });
+  let gone = false;
   const openPoses = poses.filter(item => item.open);
   if (openPoses.length) {
     const together = el("button", { type: "button", className: "gym-together", ariaLabel: "함께 포즈 고르기" }, icon("heart"), el("span", { textContent: "함께" }));
@@ -204,57 +228,62 @@ export function mountGym(root, { summary, history = [], now = Date.now(), previe
 
   root.append(head, stage, cards, go, next, ...(goalCard ? [goalCard] : []), books, heart, live);
 
-  // Idle: 체형 5부터 6~9초마다 혼자 B 자세(4절). 효과 줄이기에서도 자세 바꾸기는 남긴다.
-  const timers = [];
+  // 가만히 있을 때(4절): 가끔 혼자 자기 동작을 하고, 45초 넘게 아무도 만지지 않으면 존다.
+  const timers = new Set();
+  const later = (ms, run) => { if (!ms) { run(); return; } const id = setTimeout(() => { timers.delete(id); run(); }, ms); timers.add(id); };
+  let touchedAt = performance.now();
+  const alone = kind => later(7000 + Math.random() * 6000, () => {
+    alone(kind);
+    if (document.hidden || touch.dark || root.querySelector("[role=dialog]")) return;
+    if (!live3d) { if (states[kind].tier >= 5) flashPose(heroes[kind].hero, 800); return; }
+    const actor = live3d.actors[kind];
+    if (actor.busy) return;
+    if (performance.now() - touchedAt > 45_000) { actor.play("sleep", 6.5); say(kind, kind === "santa" ? "쿨… 쿨…" : "새근새근…", 2400); return; }
+    const [act, seconds, options] = Math.random() < .55 ? signature(kind, states[kind].tier) : kind === "santa" ? ["wave", 1.8] : ["wag", 1.5];
+    actor.play(act, seconds, options);
+  });
+  alone("santa");
+  alone("reindeer");
+
+  // 키보드와 화면 낭독기, 그리고 입체 무대가 없을 때는 캐릭터 버튼으로 누른다.
   for (const kind of ["santa", "reindeer"]) {
-    if (states[kind].tier < 5) continue;
-    const loop = () => timers.push(setTimeout(() => { flashPose(heroes[kind].hero, 800); loop(); }, 6000 + Math.random() * 3000));
-    loop();
+    heroes[kind].hero.addEventListener("click", () => { const hit = { who: kind, zone: kind === "santa" ? "chest" : "back" }; react(touch.touch(hit, performance.now()), hit); });
   }
 
-  for (const kind of ["santa", "reindeer"]) heroes[kind].hero.addEventListener("click", () => press(kind));
-
-  function press(kind) {
-    const state = heroes[kind];
-    const now = performance.now();
-    if (now < state.restUntil) return;
-    state.taps = state.taps.filter(at => now - at < 1000);
-    state.taps.push(now);
-    // 연타 놀이가 되지 않게: 1초에 3번 넘게 누르면 헉헉 하며 잠깐 쉰다.
-    if (state.taps.length > 3) {
-      state.restUntil = now + 1500;
-      state.taps = [];
-      say(kind, "헉헉…", 1400);
-      state.hero.classList.add("tired");
-      setTimeout(() => state.hero.classList.remove("tired"), 1400);
-      return;
-    }
-    const { tier } = states[kind];
-    const group = tier <= 2 ? 0 : tier <= 4 ? 1 : tier <= 6 ? 2 : 3;
-    const [text, buzz] = PRESS[kind][group];
-    // 세 번에 한 번은 힘 소리 대신 말을 건다. 바로 전에 한 말은 다시 고르지 않는다.
-    state.presses++;
-    if (state.presses % 3 === 0) talk(kind);
-    else say(kind, text, 900);
-    vibrate(buzz);
-    if (group === 0) {
-      state.hero.classList.remove("wobble");
-      void state.hero.offsetWidth;
-      state.hero.classList.add("wobble");
-    } else {
-      flashPose(state.hero, 800);
-    }
-    if (!reduced() && group >= 2) shake(stage, group === 3 ? "big" : "small");
-    if (!reduced() && group === 3) {
-      items.classList.remove("jolt");
-      void items.offsetWidth;
-      items.classList.add("jolt");
-    }
-    // 둘 다 체형 5 이상이면 가끔 함께 포즈를 잡는다.
-    const other = kind === "santa" ? "reindeer" : "santa";
-    if (states.santa.tier >= 5 && states.reindeer.tier >= 5 && Math.random() < 0.3) {
-      setTimeout(() => { flashPose(heroes[other].hero, 800); say(other, PRESS[other][Math.min(3, group)][0], 900); }, 160);
-    }
+  /** gym-touch.mjs가 정한 일을 화면에 옮긴다 */
+  function react(answer, hit = {}) {
+    touchedAt = performance.now();
+    if (!answer) return;
+    const both = ["santa", "reindeer"];
+    for (const { who, act, seconds, options, delay } of answer.moves) later(delay, () => {
+      if (live3d) live3d.actors[who].play(act, seconds, options ?? {});
+      else if (!answer.tired) flashPose(heroes[who].hero, 800);
+    });
+    for (const { who, text, idle, ms, delay } of answer.says) later(delay, () => (idle ? talk(who) : say(who, text, ms)));
+    vibrate(answer.buzz);
+    if (answer.tired) { const { hero } = heroes[hit.who]; hero.classList.add("tired"); later(1400, () => hero.classList.remove("tired")); }
+    if (answer.secret) live.textContent = answer.says.map(({ who, text }) => `${WHO[who]}: ${text}`).join(" ");
+    if (!live3d) { if (answer.shake && !reduced()) shake(stage, answer.shake >= 1 ? "big" : "small"); return; }
+    const { effects, actors } = live3d;
+    live3d.dim(answer.dark);
+    if (answer.poke) live3d.poke(hit.item);
+    // 발을 구르는 동작은 발이 닿는 순간(fx의 thud)에 흔든다
+    if (answer.shake && !answer.fx.some(({ thud }) => thud)) later(240, () => { live3d?.shake(answer.shake * .6); if (answer.jolt) live3d?.jolt(); });
+    for (const { name, who, zone, delay, k, thud, seconds } of answer.fx) later(delay, () => {
+      if (!live3d) return;
+      const spot = who === "item" ? live3d.place(hit.item) : live3d.spot[who] ?? (who === "point" ? null : actors[who]?.at?.[zone ?? (who === "santa" ? "chest" : "mane")]);
+      const floor = name === "dust" ? (who === "both" ? both : [who]).map(one => [actors[one].place.x, 0, actors[one].place.z + .3]) : [];
+      if (name === "dust") { for (const at of floor) effects.dust(at, k); if (thud >= 2) live3d.shake(thud === 3 ? 1 : .5); if (thud === 3) live3d.jolt(); }
+      else if (name === "snow") live3d.snow(seconds);
+      else if (name === "comet") effects.comet();
+      else if (!spot) return;
+      else if (name === "sweat") effects.sweat(actors[who].at[who === "santa" ? "hat" : "head"], 4);
+      else if (name === "cookie") effects.crumbs(spot);
+      else if (name === "carrot") effects.crumbs(spot, [1, .42, .08]);
+      else if (name === "ring") effects.ring(spot, k);
+      else if (name === "stars") effects.stars(spot, who === "item" ? 7 : 14, who === "item" ? .5 : 1);
+      else effects[name]?.(spot);
+    });
   }
 
   function talk(kind) {
@@ -264,20 +293,35 @@ export function mountGym(root, { summary, history = [], now = Date.now(), previe
     say(kind, text, 2600);
   }
 
-  // 합동 포즈(5-5절): 두 그림을 각각 움직여 만든다. 효과 줄이기에서는 자세와 말만 바뀐다.
+  // 합동 포즈(5-5절): 입체 무대에서는 서로 다가서며 짝을 맞추고, 그림일 때와 효과 줄이기에서는 자세와 말만 바뀐다.
+  const DUO = [
+    [["wave", 1.6], ["stomp", 1.3, { n: 1 }], at => { live3d.effects.ring(at, 1.1); live3d.effects.stars(at, 18, 1); }, 380],
+    [["jog", 2.4], ["gallop", 2.4], () => { for (const kind of ["santa", "reindeer"]) live3d.effects.dust([live3d.actors[kind].place.x, 0, live3d.actors[kind].place.z], .8); }, 300],
+    [["flex", 2.2], ["rear", 2.2], at => { live3d.effects.stars(at, 30, 1.4); live3d.shake(.5); }, 420],
+    [["onehand", 3.4], ["fly", 3.6], at => { live3d.effects.ring(at, 2.2); live3d.effects.confetti(at, 70); live3d.effects.comet(); live3d.shake(.8); }, 900],
+  ];
   function playDuo(item) {
     const index = item.tier / 2;
-    stage.classList.remove("duo-1", "duo-2", "duo-3", "duo-4");
-    void stage.offsetWidth;
-    stage.classList.add("duo-" + index);
-    clearTimeout(stage.duoTimer);
-    stage.duoTimer = setTimeout(() => stage.classList.remove("duo-" + index), 1600);
+    touchedAt = performance.now();
+    if (live3d) {
+      const [santa, reindeer, burst, at] = DUO[index - 1];
+      live3d.actors.santa.play(...santa);
+      live3d.actors.reindeer.play(...reindeer);
+      live3d.together(santa[1]);
+      later(at, () => live3d && burst(live3d.spot.both));
+    } else {
+      stage.classList.remove("duo-1", "duo-2", "duo-3", "duo-4");
+      void stage.offsetWidth;
+      stage.classList.add("duo-" + index);
+      clearTimeout(stage.duoTimer);
+      stage.duoTimer = setTimeout(() => stage.classList.remove("duo-" + index), 1600);
+      if (!reduced() && index >= 3) shake(stage, index === 4 ? "big" : "small");
+    }
     ["santa", "reindeer"].forEach((kind, i) => {
-      flashPose(heroes[kind].hero, 1400);
-      say(kind, item.say[i], 1400);
+      if (!live3d) flashPose(heroes[kind].hero, 1400);
+      say(kind, item.say[i], 1600);
     });
     vibrate(index);
-    if (!reduced() && index >= 3) shake(stage, index === 4 ? "big" : "small");
     live.textContent = `함께 포즈: ${item.name}`;
   }
 
@@ -328,22 +372,36 @@ export function mountGym(root, { summary, history = [], now = Date.now(), previe
   const newPose = openPoses.filter(item => !(before?.duo ?? []).includes(item.id)).at(-1);
   // 순서: 레벨업 연출 → 출동식 → 새로 열린 합동 포즈 → 먼저 건네는 말.
   const done = (async () => {
-    if (shows.length) await playShows(root, shows, live);
-    if (due) await playSendoff(root, { states, summary, trainingCards, now });
+    // 연출이 있으면 입체 무대를 잠깐 기다린다. 늦거나 없으면 그림으로 보여 준다.
+    if (shows.length || due) {
+      const loading = el("p", { className: "gym-warmup", textContent: "몸 푸는 중…" });
+      stage.append(loading);
+      await Promise.race([ready3d, wait(9000)]);
+      loading.remove();
+    }
+    const theatre = live3d && { stage: live3d, canvas, home: stage };
+    if (shows.length) await playShows(root, shows, live, theatre);
+    if (due) await playSendoff(root, { states, summary, trainingCards, now, theatre });
     remember();
+    await Promise.race([ready3d, wait(9000)]);
+    if (gone) return;
     if (newPose && before) {
       playDuo(newPose);
       await wait(1700);
     }
     const hello = greeting({ states, shows, last: runs.at(-1) ?? null, lastVisit: before?.visit ?? null, now });
     heroes[hello.kind].lastLine = hello.text;
+    if (gone) return;
+    live3d?.actors[hello.kind].play(...(hello.kind === "santa" ? ["wave", 2.2] : ["nuzzle", 2.0]));
+    const month = new Date(now);
+    if (live3d && month.getMonth() === 11 && (month.getDate() === 24 || month.getDate() === 25)) live3d.snow(12);
     say(hello.kind, hello.text, 4200);
     live.textContent = `${WHO[hello.kind]}: ${hello.text}`;
   })();
 
   return {
     states, shows, done,
-    destroy() { timers.forEach(clearTimeout); },
+    destroy() { gone = true; timers.forEach(clearTimeout); live3d?.destroy(); live3d = null; },
   };
 }
 
@@ -428,7 +486,7 @@ function trainingPage(cards, seenStickers, visited) {
 }
 
 // 크리스마스 출동식(6절): 12월 24·25일, 한 해에 한 번. 화면을 캡처하기 좋은 세로 카드 한 장.
-function playSendoff(root, { states, summary, trainingCards, now }) {
+function playSendoff(root, { states, summary, trainingCards, now, theatre }) {
   return new Promise(resolve => {
     const legend = states.santa.tier === 8 && states.reindeer.tier === 8;
     const medals = kind => MEDAL_LEVELS.filter(at => states[kind].level >= at).length;
@@ -439,7 +497,8 @@ function playSendoff(root, { states, summary, trainingCards, now }) {
       el("div", { className: "panel" },
         el("small", { textContent: `${new Date(now).getFullYear()} 크리스마스 출동식` }),
         el("h2", { textContent: "올해의 산타와 순록" }),
-        el("div", { className: "pair" }, ...["santa", "reindeer"].map(kind => el("img", { src: pose(kind, states[kind].tier, "b"), alt: tierName(kind, states[kind].tier) }))),
+        theatre ? el("div", { className: "pair live", role: "img", ariaLabel: `${tierName("santa", states.santa.tier)}, ${tierName("reindeer", states.reindeer.tier)}` })
+          : el("div", { className: "pair" }, ...["santa", "reindeer"].map(kind => el("img", { src: pose(kind, states[kind].tier, "b"), alt: tierName(kind, states[kind].tier) }))),
         el("div", { className: "names" }, who("santa"), who("reindeer")),
         el("dl", {},
           ...[["메달", `${medals("santa") + medals("reindeer")} / 10`], ["훈련 수첩", `${trainingCards.filter(item => item.done).length} / 24`],
@@ -447,10 +506,12 @@ function playSendoff(root, { states, summary, trainingCards, now }) {
             .map(([label, value]) => el("div", {}, el("dt", { textContent: label }), el("dd", { textContent: value })))),
         el("p", { className: "word", textContent: legend ? "전설의 한 팀, 세계로 출동해요!" : "메리 크리스마스! 내년엔 더 튼튼하게!" }),
         ok));
-    const close = () => { dialog.remove(); resolve(); };
+    let parade = null;
+    const close = () => { parade?.end(); theatre?.home.append(theatre.canvas); dialog.remove(); resolve(); };
     ok.addEventListener("click", close);
     dialog.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
     root.append(dialog);
+    if (theatre) { dialog.querySelector(".pair").append(theatre.canvas); parade = theatre.stage.parade(); }
     vibrate(3);
     ok.focus({ preventScroll: true });
   });
@@ -525,11 +586,11 @@ function shake(node, size) {
 }
 
 // 연출 창: 보통 레벨(B 자세 + 이름 도장), 체형 공개(실루엣이 흔들리다 펑!), 메달 레벨(불꽃 + 메달 카드).
-async function playShows(root, shows, live) {
-  for (const show of shows) await playShow(root, show, live);
+async function playShows(root, shows, live, theatre) {
+  for (const show of shows) await playShow(root, show, live, theatre);
 }
 
-function playShow(root, show, live) {
+function playShow(root, show, live, theatre) {
   const { kind, from, to, tierFrom, tierTo, tierChanged, medal, percent } = show;
   return new Promise(resolve => {
     const dialog = el("div", { className: "gym-show" + (tierChanged ? " reveal" : "") + (medal ? " medal" : ""), role: "dialog", ariaModal: "true",
@@ -537,7 +598,8 @@ function playShow(root, show, live) {
     const figure = el("div", { className: `figure ${kind}` });
     const oldImg = el("img", { className: "old", src: pose(kind, tierFrom, "a"), alt: "" });
     const newImg = el("img", { className: "new", src: pose(kind, tierTo, tierChanged ? "a" : "b"), alt: tierName(kind, tierTo) });
-    figure.append(oldImg, newImg, el("span", { className: "pop", ariaHidden: "true", textContent: "펑!" }));
+    if (theatre) figure.classList.add("live"); else figure.append(oldImg, newImg);
+    figure.append(el("span", { className: "pop", ariaHidden: "true", textContent: "펑!" }));
     const title = tierChanged ? `${josa(WHO[kind], ["이", "가"])} 자랐어요!` : `${WHO[kind]} 힘이 올랐어요!`;
     const stamp = el("p", { className: "stamp" }, el("small", { textContent: `Lv ${from} → ${to}` }), el("b", { textContent: levelName(kind, to) }));
     const lines = [el("h2", { textContent: title }), figure, stamp];
@@ -549,26 +611,35 @@ function playShow(root, show, live) {
       const index = MEDAL_LEVELS.indexOf(medal);
       lines.push(el("p", { className: "medal-card" }, el("img", { src: `${ART}item-${medal}-${kind}.webp`, alt: "" }),
         el("b", { textContent: `${josa(MEDAL_NAMES[index], ["을", "를"])} 받았어요! 체육관 벽에 걸었어요.` })));
-      if (!reduced()) dialog.append(confetti());
+      if (!reduced() && !theatre) dialog.append(confetti());
     }
     const ok = el("button", { type: "button", className: "ok", textContent: "좋아요" });
     lines.push(ok);
     dialog.append(el("div", { className: "panel" }, ...lines));
     root.append(dialog);
+    let scene = null;
     live.textContent = `${title} 힘 Lv ${to}, ${levelName(kind, to)}`;
     const begin = async () => {
       if (tierChanged && !reduced()) {
         dialog.classList.add("shaking");
-        await wait(1100);
+        scene?.tremble();
+        await wait(scene ? 1500 : 1100);
         dialog.classList.remove("shaking");
       }
+      if (!dialog.isConnected) return;
       dialog.classList.add("shown");
+      if (tierChanged) scene?.burst(); else scene?.plain();
       vibrate(tierChanged ? 3 : medal ? 2 : 1);
       ok.focus({ preventScroll: true });
     };
     // 그림을 다 읽은 뒤 시작해서 실루엣이 비어 보이지 않게 한다.
-    Promise.all([oldImg.decode?.(), newImg.decode?.()].map(p => p?.catch(() => {}))).then(begin);
+    if (theatre) {
+      figure.prepend(theatre.canvas);
+      theatre.stage.show(kind, tierFrom, tierTo, { reveal: tierChanged, reward: Boolean(medal) || tierTo === 8 }).then(made => { scene = made; return begin(); });
+    } else Promise.all([oldImg.decode?.(), newImg.decode?.()].map(p => p?.catch(() => {}))).then(begin);
     const close = () => {
+      scene?.end();
+      theatre?.home.append(theatre.canvas);
       dialog.remove();
       resolve();
     };
