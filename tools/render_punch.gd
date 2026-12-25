@@ -71,6 +71,33 @@ func run() -> void:
 			game._process(0.03)
 			await process_frame
 		await snap("punch-open")
+	# A thief among the boxes, then frozen gloves, then the thief running off.
+	var thief: Round.Gift = null
+	while thief == null and t < 60000:
+		t += 100
+		data.advance(t)
+		for gift in data.active.duplicate():
+			if gift.thief:
+				thief = gift
+			elif gift.rest or data.active.size() > 3:
+				for i in range(gift.required_hits - gift.hits):
+					data.tap(gift, t)
+	if thief != null:
+		game.set_process(false)
+		game.board.advance(t + 350)
+		await snap("punch-thief")
+		data.combo = 0
+		var free := 0
+		while data.active.any(func(gift): return gift.slot == free):
+			free += 1
+		data.miss(t + 360)
+		game.board.mark_miss(Board.CENTERS[free], t + 360, true)
+		game.board.advance(t + 480)
+		await snap("punch-frozen")
+		data.advance(thief.deadline_ms + 1)
+		game.board.advance(data.time_ms + 330)
+		await snap("punch-escape")
+		game.set_process(true)
 	game.started_ms = Time.get_ticks_msec() - data.duration_ms + 3200
 	game._process(0.016)
 	await snap("punch-final")

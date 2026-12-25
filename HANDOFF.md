@@ -7,7 +7,7 @@
 - **무엇인가.** Godot 4.7.2로 만든 웹 리듬 게임 **리듬 산타**. 공개 게임은 **선물배달**(리듬)과 **선물펀치**(30초 두드리기, 쉼표 상자로 최대 90초)이고, 둘이 모은 선물을 **세계지도**에서 237개 국가·지역 어린이에게 보낸다.
 - **어디서 도나.** 저장소 [LUCKYBRIDGE/santa-rhythm](https://github.com/LUCKYBRIDGE/santa-rhythm)의 `main` 브랜치. `main`의 `docs/` 폴더를 GitHub Pages가 보여 주고, 공개 주소는 **[santa.knolquiz.com](https://santa.knolquiz.com/)**(Cloudflare DNS의 `santa` CNAME → `luckybridge.github.io`, DNS 전용·회색 구름, GitHub Pages 인증서·HTTPS 강제, 인증서 만료 2027-03-09 자동 갱신). 예전 주소 `luckybridge.github.io/santa-rhythm`은 새 주소로 넘어간다.
 - **선물 흐름.** 최초 500만 개 → 펀치 1개 = 보유 선물 1만 개 적립 → `선물배달`에서 목적지 나라를 고르고 정식 곡을 연주 → 성공 음표 1개 = 1만 개 + 판정 보너스(최고 +30% … 별로 −10%)가 **그 나라 어린이에게 바로 도착**(넘치면 `보낼 선물`) → 세계지도에서는 남은 `보낼 선물`을 1개 단위로 보냄. 규칙은 `planning/world/contract.md#목적지-배달과-판정-보너스-2026-12-09-추가`. 저장은 브라우저 IndexedDB(`santa-gift-wallet`) 하나를 메인·두 게임·지도가 함께 쓴다.
-- **마지막 상태.** 2026-12-25. `main`을 모두 공개했다(santa-rhythm PR 4). 놀스토리 서버 규칙(new-knolstory PR 457)을 먼저 배포했다.
+- **마지막 상태.** 2026-12-25. `main`을 모두 공개했다(santa-rhythm PR 4). 이어서 선물펀치 빈 곳 얼기·콤보 보너스·도둑도 공개했다(게임만, 서버 규칙은 그대로). 놀스토리 서버 규칙(new-knolstory PR 457)을 먼저 배포했다.
   - **산타 체육관**(12-22): 산타·순록 성장, 곡에 싣는 양 고르기, 키우는 재미, 오늘의 기운, 순록 체형별 썰매까지 끝났다.
   - **계정 저장**(12-24): 놀스토리 교사·학생 계정으로 로그인하면 지갑·성장·세계지도 기록이 계정에 저장된다. 로그인하지 않으면 전처럼 이 기기에 저장된다.
   - **학급 모드**(12-24): 교사가 연 시간에 학급이 한국·세계 지도를 함께 채운다. 학생 관리와 학급 전원 순위표가 있다. 규격은 [계정별 저장과 학급 모드](planning/world/account.md).
@@ -187,7 +187,7 @@ make web-build && make web-serve   # 현재 소스의 공개 게임을 http://12
 - **iOS는 진동이 없다.** Safari가 Vibration API를 지원하지 않는다. 소리·흔들림·멈춤만으로도 손맛이 나도록 맞춰 두었다.
 - **도메인 인증서가 멈추면.** 처음 등록 때 25분 동안 인증서가 나오지 않았다. `gh api -X PUT repos/LUCKYBRIDGE/santa-rhythm/pages --input -`로 `{"cname":null}` 후 `{"cname":"santa.knolquiz.com"}`를 다시 넣자 바로 발급됐다. 이때 GitHub가 `docs/CNAME`을 지웠다 만드는 커밋 2개를 남기므로 `git pull`한다.
 - **Cloudflare Pages를 쓰지 않은 이유.** `index.wasm`이 약 38MB라 Cloudflare Pages·Workers의 파일당 25MiB 한도를 넘는다. 그래서 Cloudflare는 DNS만 맡고(프록시 끔) 호스팅과 HTTPS 인증서는 GitHub Pages가 맡는다. 프록시(주황 구름)를 켜려면 영역의 SSL 모드가 `Full`인지 먼저 확인해야 하고, `knolquiz.com`의 다른 하위 도메인에 영향을 주는 영역 전체 설정은 바꾸지 않는다.
-- **펀치 기록 키를 올렸다.** 쉼표로 시간이 늘어나 `time_attack_rest_v2`부터 새로 기록한다. 이전 30초 고정 기록은 보이지 않는다.
+- **펀치 기록 키를 올렸다.** 쉼표로 시간이 늘어나 `time_attack_rest_v2`부터 새로 기록한다. 이전 30초 고정 기록은 보이지 않는다. 12-25에 빈 곳 얼기·콤보 보너스·도둑을 넣으며 `time_attack_thief_v3`으로 다시 올렸다.
 - **연주 뒤 장면이 두 개다.** 정식 곡이 끝나면 게임 위에 HTML 수령 장면(`delivery-arrival*.mjs`)이 먼저 나오고, 결과의 `지도에서 보기`를 누르면 지도에서 같은 영수증으로 비행을 한 번 더 보여 준다. 실기기에서 반복이 지루하면 둘 중 하나를 줄일지 사용자와 정한다.
 - **프로젝트 이름은 바꾸지 않는다.** Godot는 `config/name`(`산타의 선물 박자`)으로 저장 폴더(`/userfs/godot/app_userdata/산타의 선물 박자/`)를 정한다. 이름을 바꾸면 모든 플레이어의 곡·펀치 기록이 사라진다. 탭 제목은 `web/shell.html`이 게임 시작 뒤 `선물배달 · 리듬 산타`처럼 바꾼다.
 - **예전 0% 기록.** 이번 수정 전에 한 음도 못 친 판은 `최고 0.0%`로 남아 있을 수 있다. 추천 강조는 60% 이상만 깬 곡으로 보므로 흐름에는 영향이 없다.

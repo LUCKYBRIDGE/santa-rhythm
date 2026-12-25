@@ -30,6 +30,11 @@ const COLORS := [Color("#c23a58"), Color("#1c8a7d"), Color("#3c66b0"), Color("#c
 const RIBBONS := [Color("#ffd0b8"), Color("#b8ffe2"), Color("#cfe0ff"), Color("#fff0b0"), Color("#a8c6d8")]
 const REST_WRAP := Color("#283466")
 const REST_RIBBON := Color("#e3ecff")
+const THIEF_COAT := Color("#454c66")
+const THIEF_SKIN := Color("#f3c9a0")
+const THIEF_INK := Color("#1d2136")
+const ESCAPE_MS := 620
+const THIEF_CALL_MS := 1500
 const IMPACT_MS := 220
 const BURST_MS := 360
 const HITSTOP_MS := 55
@@ -48,6 +53,9 @@ var now := 0
 var last_now := 0
 var displayed_gifts := 0
 var flights: Array[Dictionary] = []
+var streak_flights: Array[Dictionary] = []
+var escapes: Array[Dictionary] = []
+var thief_at := -100000
 var frost: Array[Dictionary] = []
 var impacts: Array[Dictionary] = []
 var particles: Array[Dictionary] = []
@@ -60,6 +68,8 @@ var miss_point := Vector2.ZERO
 var combo_break_at := -1000
 var streak_at := -1000
 var streak_count := 0
+var streak_bonus := 0
+const STREAK_FLIGHT_MS := 620
 var extend_at := -100000
 var final_pulse_at := -100000
 # Santa throws his weight at the box being hit, and each box tips away from the finger.
@@ -73,6 +83,7 @@ var paper: StyleBoxFlat
 var rest_paper: StyleBoxFlat
 var counter: StyleBoxFlat
 var rest_badge: StyleBoxFlat
+var thief_badge: StyleBoxFlat
 var rng := RandomNumberGenerator.new()
 # What is being painted right now. The picture is split into layers, back to front: this node (snow), the edge glow,
 # Santa, his bag, what flies behind the boxes, three layers for each box, and everything in front.
@@ -112,6 +123,7 @@ func _ready() -> void:
 	rest_paper.shadow_offset = Vector2(0, 3)
 	counter = surface(Color("#20233f"), Color("#d5d4e26e"), 10)
 	rest_badge = surface(Color("#1a6f8f"), TIME_BLUE, 20)
+	thief_badge = surface(Color("#a0394b"), GOLD, 20)
 	rng.seed = 77
 
 func paint_on(canvas: CanvasItem, painter: Callable) -> void:
@@ -122,6 +134,9 @@ func paint_on(canvas: CanvasItem, painter: Callable) -> void:
 func reset(data: Round) -> void:
 	round_data = data
 	flights.clear()
+	streak_flights.clear()
+	escapes.clear()
+	thief_at = -100000
 	frost.clear()
 	impacts.clear()
 	particles.clear()
@@ -146,6 +161,18 @@ func target_at(where: Vector2) -> Round.Gift:
 		if Rect2(CENTERS[gift.slot] - HIT_SIZE * 0.5, HIT_SIZE).has_point(where):
 			return gift
 	return null
+
+## Which of the six places a point is on, boxed or empty; -1 between and outside them.
+func slot_at(where: Vector2) -> int:
+	for slot in range(CENTERS.size()):
+		if Rect2(CENTERS[slot] - HIT_SIZE * 0.5, HIT_SIZE).has_point(where):
+			return slot
+	return -1
+
+## The combo bonus flies from the combo line into the bag and counts when it lands, like a box's gifts.
+func seal_streak(bonus: int) -> void:
+	streak_bonus = bonus
+	streak_flights.append({"count": bonus, "start": now, "duration": STREAK_FLIGHT_MS})
 
 func seal_open(gift: Round.Gift) -> void:
 	if gift.rest:
@@ -174,7 +201,7 @@ func strike(point: Vector2, gift: Round.Gift, combo: int) -> void:
 		else:
 			burst_confetti(center + Vector2(0, -40), 14 + gift.required_hits * 8, gift.required_hits)
 			burst_strength(center + Vector2(0, -20))
-			floaters.append({"text": "+%d" % gift.required_hits, "from": center + Vector2(0, -70),
+			floaters.append({"text": "+%d" % gift.worth(), "from": center + Vector2(0, -70),
 				"to": center + Vector2(0, -150), "start": now, "duration": 620, "color": GOLD,
 				"size": 44 + gift.required_hits * 6})
 	else:
@@ -184,6 +211,17 @@ func strike(point: Vector2, gift: Round.Gift, combo: int) -> void:
 		streak_count = combo
 		burst_streak(combo)
 		combo_break_at = -1000
+
+func call_thief(at_ms: int) -> void:
+	thief_at = at_ms
+
+## The thief runs off the nearer side with his sack, and what he took leaves the counter at once.
+func run_away(gift: Round.Gift, at_ms: int) -> void:
+	escapes.append({"gift": gift, "start": at_ms})
+	displayed_gifts -= gift.stolen
+	if gift.stolen > 0:
+		floaters.append({"text": "-%d" % gift.stolen, "from": BAG + Vector2(0, -60), "to": CENTERS[gift.slot],
+			"start": at_ms, "duration": 900, "color": DANGER, "size": 60})
 
 func freeze(gift: Round.Gift, at_ms: int) -> void:
 	frost.append({"gift": gift, "start": at_ms})
@@ -218,21 +256,32 @@ func advance(at_ms: int) -> void:
 		var flight := flights[index]
 		if now >= flight.start + flight.duration:
 			var box: Round.Gift = flight.gift
-			arrival_count = arrival_count + box.required_hits if now - arrival_at < 140 else box.required_hits
+			arrival_count = arrival_count + box.worth() if now - arrival_at < 140 else box.worth()
 			arrival_at = now
-			displayed_gifts += box.required_hits
-			landed += box.required_hits
+			displayed_gifts += box.worth()
+			landed += box.worth()
 			flights.remove_at(index)
 			if not reduced_effects:
 				for i in range(plenty(6 + box.required_hits * 2)):
 					spawn_particle("spark", BAG + Vector2(rng.randf_range(-30, 30), -20),
 						Vector2.from_angle(rng.randf_range(PI * 1.05, TAU - 0.1)) * rng.randf_range(120, 260),
 						GOLD, rng.randf_range(2.5, 4.5), 420)
+	for index in range(streak_flights.size() - 1, -1, -1):
+		var bonus := streak_flights[index]
+		if now >= bonus.start + bonus.duration:
+			arrival_count = arrival_count + bonus.count if now - arrival_at < 140 else bonus.count
+			arrival_at = now
+			displayed_gifts += bonus.count
+			landed += bonus.count
+			streak_flights.remove_at(index)
 	if landed > 0:
 		gifts_landed.emit(landed)
 	for index in range(frost.size() - 1, -1, -1):
 		if now >= frost[index].start + 280:
 			frost.remove_at(index)
+	for index in range(escapes.size() - 1, -1, -1):
+		if now >= escapes[index].start + ESCAPE_MS:
+			escapes.remove_at(index)
 	for index in range(impacts.size() - 1, -1, -1):
 		if now >= impacts[index].start + impacts[index].duration + HITSTOP_MS:
 			impacts.remove_at(index)
@@ -252,7 +301,7 @@ func advance(at_ms: int) -> void:
 	queue_redraw()
 
 func settled() -> bool:
-	return flights.is_empty() and frost.is_empty()
+	return flights.is_empty() and streak_flights.is_empty() and frost.is_empty() and escapes.is_empty()
 
 # Particles -----------------------------------------------------------------
 
@@ -395,6 +444,14 @@ func draw_behind() -> void:
 			draw_burst(CENTERS[box.slot], Color("#a8dbf2"), progress, 1.2)
 	for flight in flights:
 		draw_flight(flight)
+	for item in escapes:
+		var box: Round.Gift = item.gift
+		var progress := clampf((now - item.start) / float(ESCAPE_MS), 0.0, 1.0)
+		var side := -1.0 if CENTERS[box.slot].x < 360.0 else 1.0
+		var hop := 0.0 if reduced_effects else absf(sin(progress * PI * 4.0)) * 26.0
+		pen.draw_set_transform(CENTERS[box.slot] + Vector2(side * progress * progress * 420.0, -hop), side * 0.12, Vector2.ONE * BOX_SCALE)
+		draw_thief(box, false)
+		pen.draw_set_transform(Vector2.ZERO)
 
 func draw_front() -> void:
 	if round_data == null:
@@ -420,9 +477,25 @@ func draw_front() -> void:
 		var fade := clampf((700.0 - streak_age) / 200.0, 0.0, 1.0)
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - streak_age / 140.0)
 		pen.draw_set_transform(Vector2(360, COMBO_Y - minf(streak_age, 110.0) * 0.12), 0.0, Vector2.ONE * pop)
-		centered("%d 콤보!" % streak_count, Vector2.ZERO, 52, Color(combo_color(streak_count), fade), Color("#2a1631", fade))
+		centered("%d 콤보! 선물 +%d" % [streak_count, streak_bonus], Vector2.ZERO, 52, Color(combo_color(streak_count), fade), Color("#2a1631", fade))
 		pen.draw_set_transform(Vector2.ZERO)
+	var call_age := now - thief_at
+	if call_age >= 0 and call_age < THIEF_CALL_MS:
+		centered("도둑이다! 놓치면 선물을 가져가요", Vector2(360, COMBO_Y + 58.0), 36,
+			Color(Color.WHITE, minf(1.0, (THIEF_CALL_MS - call_age) / 300.0)), Color("#2a1631", minf(1.0, (THIEF_CALL_MS - call_age) / 300.0)))
+	draw_frozen_gloves()
 	draw_countdown()
+
+## While the gloves are frozen the whole board is iced over, and a ring at the empty place runs down to the thaw.
+func draw_frozen_gloves() -> void:
+	if not round_data.is_frozen(now) or round_data.finished:
+		return
+	pen.draw_rect(Rect2(-60, 150, 840, 1200), Color("#bfe6ff", 0.34))
+	var at := Vector2(clampf(miss_point.x, 120.0, 600.0), clampf(miss_point.y, 280.0, 1000.0))
+	var left := float(round_data.frozen_until_ms - now) / maxf(1.0, round_data.frozen_until_ms - round_data.frozen_from_ms)
+	pen.draw_circle(at, 92.0, Color("#173a5c", 0.88))
+	pen.draw_arc(at, 84.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(left, 0.0, 1.0), 40, TIME_BLUE, 9.0)
+	centered("꽁꽁!", at, 50, Color.WHITE)
 
 func combo_color(combo: int) -> Color:
 	if combo >= 40:
@@ -682,6 +755,9 @@ class Pose:
 		if box.rest and not frozen:
 			wrap = REST_WRAP
 			ribbon = REST_RIBBON
+		if box.thief and not frozen:
+			wrap = THIEF_COAT
+			ribbon = GOLD
 		remaining = clampf(float(box.deadline_ms - now) / maxf(1.0, box.deadline_ms - box.spawned_ms), 0.0, 1.0)
 		var compression := 0.0 if calm else impact * impact
 		var spring := sin(PI * impact) * impact if not calm else 0.0
@@ -720,7 +796,7 @@ func show_box(box: Round.Gift) -> void:
 	# 고사양 keeps the bow, the light rays and the rest box's glow and stars moving; 저사양 holds them still.
 	var moment := 0
 	if not Quality.low and not reduced_effects:
-		moment = now if box.rest or box.hits > 0 else roundi(sin(now * 0.006 + box.hits) * 10.0)
+		moment = now / 420 if box.thief else now if box.rest or box.hits > 0 else roundi(sin(now * 0.006 + box.hits) * 10.0)
 	crates[box.slot].transform = pose.crate_place()
 	crates[box.slot].show_as([box.id, box.hits, pose.lift, moment, reduced_effects], paint_on.bind(draw_crate.bind(pose, box)))
 	tags[box.slot].transform = pose.tag_place()
@@ -747,7 +823,41 @@ func draw_frozen_box(box: Round.Gift, opacity: float) -> void:
 func draw_shadow(opacity: float) -> void:
 	pen.draw_colored_polygon(ellipse(Vector2.ZERO, Vector2(86, 13)), Color(0.02, 0.03, 0.10, 0.42 * opacity))
 
+## 도둑: a striped shirt, a mask and a sack over the shoulder, as wide as a box so he is hit like one.
+## His belly is where the note label goes.
+func draw_thief(box: Round.Gift, looks_around: bool) -> void:
+	# Sack of stolen gifts behind him.
+	pen.draw_colored_polygon(ellipse(Vector2(62, -42), Vector2(42, 46)), Color("#6d4a2c"))
+	pen.draw_colored_polygon(ellipse(Vector2(60, -45), Vector2(37, 41)), Color("#a87545"))
+	draw_parcel(Vector2(66, -88), COLORS[0], RIBBONS[0], 0.55)
+	# Legs, arms and a striped shirt.
+	for side in [-1.0, 1.0]:
+		pen.draw_rect(Rect2(side * 34.0 - 17.0, 62, 34, 26), THIEF_INK)
+		pen.draw_colored_polygon(ellipse(Vector2(side * 88.0, 0), Vector2(16, 34)), THIEF_COAT.darkened(0.2))
+		pen.draw_colored_polygon(ellipse(Vector2(side * 90.0, 32), Vector2(14, 14)), THIEF_SKIN)
+	pen.draw_colored_polygon(ellipse(Vector2(0, 14), Vector2(86, 68)), THIEF_COAT)
+	for row in range(3):
+		var y := -34.0 + row * 44.0
+		var half := 86.0 * sqrt(maxf(0.0, 1.0 - pow((y - 8.0) / 68.0, 2.0)))
+		pen.draw_rect(Rect2(-half * 0.96, y, half * 1.92, 13), Color("#e9edf7"))
+	# Head: beanie, mask, eyes that dart about, and a worried mouth once he is hit.
+	pen.draw_colored_polygon(ellipse(Vector2(-8, -80), Vector2(36, 34)), THIEF_SKIN)
+	pen.draw_colored_polygon(ellipse(Vector2(-8, -100), Vector2(37, 21)), THIEF_INK)
+	pen.draw_rect(Rect2(-46, -101, 76, 10), Color("#c23a58"))
+	pen.draw_rect(Rect2(-43, -89, 70, 19), THIEF_INK)
+	var glance := 3.0 if looks_around and (now / 420) % 2 == 0 else -3.0
+	for x in [-22.0, 6.0]:
+		Specks.disc(pen, Vector2(x, -79.5), 7.5, Color.WHITE)
+		Specks.disc(pen, Vector2(x + glance, -79.5), 3.6, THIEF_INK)
+	if box.hits > 0:
+		Specks.disc(pen, Vector2(-8, -60), 5.0, THIEF_INK)
+	else:
+		pen.draw_line(Vector2(-18, -62), Vector2(4, -65), THIEF_INK, 3.5, true)
+
 func draw_crate(pose: Pose, box: Round.Gift) -> void:
+	if box.thief:
+		draw_thief(box, not Quality.low and not reduced_effects)
+		return
 	var frozen := pose.frozen
 	var wrap := pose.wrap
 	var ribbon := pose.ribbon
@@ -808,6 +918,10 @@ func draw_tag(pose: Pose, box: Round.Gift) -> void:
 			draw_dotted_v(tick, tick_color if filled else Color("#c3cde0"), 3.0 if filled else 2.5)
 		else:
 			pen.draw_polyline(tick, tick_color, 6.5 if filled else 4.5, true)
+	if box.thief:
+		var prize := Rect2(28, -122, 82, 40)
+		pen.draw_style_box(thief_badge, prize)
+		centered("+%d" % box.worth(), prize.get_center(), 28, Color.WHITE)
 	if box.rest and not frozen:
 		var badge := "+%d초" % (box.bonus_ms() / 1000)
 		var badge_rect := Rect2(36, -122 - lift, 82, 40)
