@@ -30,7 +30,7 @@ check:
 	"$(GODOT)" --headless --path . --script res://tests/rhythm_smoke.gd 2>&1 | $(REQUIRE_PASS)
 	"$(GODOT)" --headless --path . --script res://tests/gift_punch_smoke.gd 2>&1 | $(REQUIRE_PASS)
 	"$(GODOT)" --headless --path . --script res://tests/font_coverage.gd 2>&1 | $(REQUIRE_PASS)
-	node --test tests/gift-wallet.test.mjs tests/gift-ledger.test.mjs tests/santa-sync.test.mjs tests/class-mode.test.mjs tests/santa-gym.test.mjs tests/santa-gym-fun.test.mjs tests/quality.test.mjs
+	node --test tests/gift-wallet.test.mjs tests/gift-ledger.test.mjs tests/santa-sync.test.mjs tests/class-mode.test.mjs tests/santa-gym.test.mjs tests/santa-gym-fun.test.mjs tests/quality.test.mjs tests/graphics-answers.test.mjs
 	$(PYTHON) planning/world/check_design.py
 
 web-build:

@@ -132,9 +132,9 @@ def quarters(text):
 
 # American traditional 'Jolly Old Saint Nicholas' (19th century), in C.
 SAINT_LINE = quarters("64 64 64 64") + [[(2, 62), (2, 62), (4, 62)]] + quarters("60 60 60 60")
-SAINT_ANSWER = quarters("57 57 57 57") + [[(2, 55), (2, 55), (4, 60)]] + quarters("62 60 62 64")
-SAINT = SAINT_LINE + [[(8, 64)]] + SAINT_ANSWER + [[(4, 62), (4, REST)]] \
-    + SAINT_LINE + [[(8, 64)]] + SAINT_ANSWER + [[(8, 60)]]
+SAINT_ANSWER = quarters("57 57 57 57") + [[(2, 55), (2, 55), (4, 60)]]
+SAINT = SAINT_LINE + [[(8, 64)]] + SAINT_ANSWER + quarters("59 60 62 64") + [[(4, 62), (4, REST)]] \
+    + SAINT_LINE + [[(8, 64)]] + SAINT_ANSWER + quarters("62 60 62 64") + [[(8, 60)]]
 SAINT_CHORDS = [0, 7, (9, 3), (4, 3), 5, 0, 7, 7, 0, 7, (9, 3), (4, 3), 5, 0, 7, 0]
 
 # Traditional English 'The First Nowell', in C, three beats a bar.
@@ -187,21 +187,21 @@ ODE = ODE_LINE + [[(3, 64), (1, 62), (4, 62)]] + ODE_LINE + [ODE_CLOSE] \
     + ODE_SECOND + [[(3, 62), (1, 60), (2, 60), (2, REST)]] + ODE_SECOND + [ODE_CLOSE]
 ODE_CHORDS = [0, 7, 0, 7, 0, 7, 0, 7] + [7, 7, 7, 7, 0, 7, 0, 7] * 2
 
-# Mykola Leontovych's 'Shchedryk' (1916), known as Carol of the Bells, in A minor. The famous four-note bell
-# figure is his; the middle section is shortened and arranged for this game.
-BELL = [[(2, 72), (1, 71), (1, 72), (2, 69)]] * 4
-BELL_HIGH = [[(2, 76), (1, 74), (1, 76), (2, 72)]] * 4
+# Mykola Leontovych's 'Shchedryk' (1916), known as Carol of the Bells, in E minor so its high middle section stays
+# inside the staff. The soprano line as written; only the repeats of the four-note bell figure are shortened.
+BELL = [[(2, 67), (1, 66), (1, 67), (2, 64)]] * 4
+BELL_HIGH = [[(2, 71), (1, 69), (1, 71), (2, 67)]] * 4
 BELL_MIDDLE = [
-    [(2, 69), (1, 69), (1, 69), (1, 67), (1, 65)], [(2, 64), (1, 64), (1, 64), (1, 62), (1, 60)],
-    [(2, 62), (1, 62), (1, 62), (1, 64), (1, 62)], [(4, 57), (2, REST)],
+    [(2, 76), (1, 76), (1, 76), (1, 74), (1, 72)], [(2, 71), (1, 71), (1, 71), (1, 69), (1, 67)],
+    [(2, 69), (1, 69), (1, 69), (1, 71), (1, 69)], [(2, 64), (1, 64), (1, 64), (2, 64)],
 ]
-BELL_RUN = [[(1, 64), (1, 66), (1, 68), (1, 69), (1, 71), (1, 72)], [(2, 71), (4, 69)]]
-BELLS = BELL + BELL_HIGH + BELL_MIDDLE * 2 + BELL_RUN * 2 + BELL + BELL_HIGH + BELL_MIDDLE + BELL_RUN + BELL + [[(6, 69)]]
-BELL_CHORDS = [A_MINOR, 0, 5, A_MINOR]
-BELL_MIDDLE_CHORDS = [5, 0, (2, 3), A_MINOR]
-BELL_RUN_CHORDS = [(4, 4), A_MINOR]
+BELL_RUN = [[(1, 59), (1, 61), (1, 63), (1, 64), (1, 66), (1, 67)], [(1, 69), (1, 71), (2, 69), (2, 67)]]
+BELLS = BELL + BELL_HIGH + BELL_MIDDLE * 2 + BELL_RUN * 2 + BELL + BELL_HIGH + BELL_MIDDLE + BELL_RUN + BELL + [[(4, 64), (2, REST)]]
+BELL_CHORDS = [E_MINOR, 7, 0, E_MINOR]
+BELL_MIDDLE_CHORDS = [0, 7, A_MINOR, E_MINOR]
+BELL_RUN_CHORDS = [B_MAJOR, B_MAJOR]
 BELLS_CHORDS = BELL_CHORDS * 2 + BELL_MIDDLE_CHORDS * 2 + BELL_RUN_CHORDS * 2 + BELL_CHORDS * 2 \
-    + BELL_MIDDLE_CHORDS + BELL_RUN_CHORDS + BELL_CHORDS + [A_MINOR]
+    + BELL_MIDDLE_CHORDS + BELL_RUN_CHORDS + BELL_CHORDS + [E_MINOR]
 
 
 def chord_of(chord):
@@ -396,9 +396,9 @@ def build(name, title, bpm, measures, chords, *, melody_sample, beats=4, hands=N
     chart["melody_sample"] = f"res://assets/audio/{melody_sample}.ogg"
     (OUT / f"{name}.json").write_text(json.dumps(chart, ensure_ascii=False, indent=2) + "\n")
 
-def build_voice(name, color):
-    voice = np.zeros((round(4.5 * RATE), 2))
-    synth(voice, 0, 4.5, 60, .9, color)
+def build_voice(name, color, seconds=4.5):
+    voice = np.zeros((round(seconds * RATE), 2))
+    synth(voice, 0, seconds, 60, .9, color)
     write_audio(name, voice)
 
 
@@ -427,7 +427,7 @@ SONGS = {
 
 def build_songs(names=None):
     build_voice(JINGLE_VOICE, "lead")
-    build_voice(CAROL_VOICE, "chime")
+    build_voice(CAROL_VOICE, "chime", 5.0)  # the long high note of Silent Night at three times the speed
     build_voice(BELL_VOICE, "bell")
     for name in names or SONGS:
         SONGS[name]()

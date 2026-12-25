@@ -73,6 +73,8 @@ var village: Village
 var world_window: SubViewportContainer
 var space: SubViewport
 var frame_watch := Quality.Watch.new()
+var village_rests := false
+var village_still := false
 var track: Track
 var score: Score
 var score_visible := false
@@ -201,6 +203,9 @@ var delivery_tally: Label
 func _ready() -> void:
 	Fonts.install()
 	Quality.install()
+	# A touch is judged and heard the moment it arrives. Held back until the next frame, the same finger would be later
+	# on a slow phone than on a fast one.
+	Input.use_accumulated_input = false
 	get_window().title = GAME_TITLE
 	var ui_theme := Theme.new()
 	ui_theme.default_font = UI_FONT
@@ -600,7 +605,7 @@ func build_home() -> void:
 		home_tabs.append(tab)
 	# How fast every song plays. The cards below show the length, gifts and best result at this speed.
 	var speeds := HBoxContainer.new()
-	speeds.add_theme_constant_override("separation", 10)
+	speeds.add_theme_constant_override("separation", 6)
 	home.add_child(speeds)
 	var speed_caption := label("빠르기", 24, GOLD)
 	speed_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -672,7 +677,7 @@ const HOME_SONGS := ["silent", "saint", "carol", "noel", "joy", "wish", "jingle"
 const SONGS_PER_PAGE := 6
 const PAGE_NAMES := ["쉬운 곡 ★1~3", "어려운 곡 ★3~5"]
 # 빠르기, as a percent of each song's own tempo. Faster songs deliver more (GiftWallet.SPEED_BONUS).
-const SPEED_NAMES := {100: "보통", 125: "1.25배", 150: "1.5배", 175: "1.75배", 200: "2배"}
+const SPEED_NAMES := {100: "보통", 125: "1.25배", 150: "1.5배", 175: "1.75배", 200: "2배", 250: "2.5배", 300: "3배"}
 const HANDS_RED := Kit.WARN
 
 static func song_length(seconds: float) -> String:
@@ -1311,12 +1316,15 @@ func hint_for_next_round(section: Dictionary = {}) -> String:
 func _process(delta: float) -> void:
 	if state == Run.PAUSED:
 		# Nothing moves behind the pause panel, so the scene is drawn once more and then left alone.
-		if space.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		if not village_still:
+			village_still = true
 			space.render_target_update_mode = SubViewport.UPDATE_ONCE
 			track.queue_redraw()
 		return
-	if space.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
-		space.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	village_still = false
+	# A phone that keeps falling behind in 저사양 gets a new village picture every other frame. Notes keep every frame.
+	village_rests = not village_rests and Quality.low and state == Run.PLAYING and frame_watch.relief
+	space.render_target_update_mode = SubViewport.UPDATE_DISABLED if village_rests else SubViewport.UPDATE_ALWAYS
 	ambient += delta
 	update_atmosphere(delta)
 	animate_flight(delta)

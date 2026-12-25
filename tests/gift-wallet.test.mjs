@@ -307,8 +307,9 @@ test("song limits match the charts and the Godot wallet table", () => {
 });
 
 test("a faster song delivers more, keeps its speed on the receipt and survives a backup", async () => {
-  assert.deepEqual(["silent", "carol", "wish", "angels", "rush"].map(song => [100, 125, 150, 175, 200].map(speed => levelPercent(song, speed))),
-    [[100, 120, 150, 180, 220], [120, 140, 180, 220, 260], [150, 180, 230, 270, 330], [180, 220, 270, 320, 400], [220, 260, 330, 400, 480]]);
+  assert.deepEqual(["silent", "carol", "wish", "angels", "rush"].map(song => [100, 125, 150, 175, 200, 250, 300].map(speed => levelPercent(song, speed))),
+    [[100, 120, 150, 180, 220, 280, 350], [120, 140, 180, 220, 260, 340, 420], [150, 180, 230, 270, 330, 420, 530],
+      [180, 220, 270, 320, 400, 500, 630], [220, 260, 330, 400, 480, 620, 770]]);
   const w = wallet();
   const run = await w.startRun({ kind: "delivery", songId: "carol", speed: 150 });
   assert.equal((await w.startRun({ runId: run.receipt.runId, kind: "delivery", songId: "carol" })).code, "RUN_CONFLICT");

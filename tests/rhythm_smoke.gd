@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Quality = preload("res://modes/shared/quality.gd")
 const Chart = preload("res://scripts/rhythm_chart.gd")
 const Judge = preload("res://scripts/rhythm_judge.gd")
 const Grades = preload("res://scripts/delivery_grade.gd")
@@ -22,11 +23,27 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+# 저사양 draws the village less often only while that really makes frames shorter.
+func test_relief() -> void:
+	var watch := Quality.Watch.new()
+	watch.start()
+	for i in range(600):
+		watch.add(1.0 / 60.0)
+	check(not watch.relief, "A smooth round keeps the whole picture")
+	for i in range(1500):
+		watch.add(1.0 / 58.0 if watch.relief else 1.0 / 40.0)
+	check(watch.relief and not watch.relief_failed, "A slow phone that gets faster keeps the relief")
+	watch.start()
+	for i in range(1500):
+		watch.add(1.0 / 30.0)
+	check(not watch.relief and watch.relief_failed, "A phone held at 30 frames gets its picture back")
+
 func fixture() -> Chart:
 	return Chart.load_data({"bpm":120,"intro_beats":4,"title":"fixture","audio":"",
 		"spans":[[8,60],[1,64],[1,67],[2,-1],[4,65]]})
 
 func run() -> void:
+	test_relief()
 	test_handover()
 	test_score_handover()
 	test_windows()
@@ -531,6 +548,10 @@ func test_speed(name: String, speed: float, own: Chart, tone: AudioStream) -> vo
 	judge.advance(fast.duration_seconds + 1.0)
 	check(judge.results.size() == fast.notes.size() and judge.results.values().all(func(result): return result["grade"] == "perfect"),
 		"%s: playing on the beat is perfect" % what)
+	# A finger is seen up to a frame late. That must never turn into a missed note, whatever the speed.
+	for note in fast.notes:
+		if note.silence_at - note.finish > 0.001 or note.silence_at == INF:
+			check(note.late_press_window >= 0.018, "%s: a press one frame late still counts for note %d (%.3f)" % [what, note.id, note.late_press_window])
 
 # The menu's speed and page choices, then the song clock against the recording at the fastest speed.
 func test_speed_choice(game) -> void:
@@ -538,19 +559,19 @@ func test_speed_choice(game) -> void:
 	game.set_home_page(1)
 	check(game.home_songs["bells"]["card"].is_visible_in_tree() and not game.home_songs["silent"]["card"].is_visible_in_tree(),
 		"The second page shows the harder songs")
-	game.set_speed_preference(200)
-	check(game.shown_page() == 1 and game.speed_buttons[4].button_pressed, "Choosing a speed keeps the page")
-	check(game.home_songs["rush"]["sub"].text.ends_with("×4.8"), "The card shows the gifts at the chosen speed")
-	check(game.record_key("rush") == "rush@200" and game.record_key("practice") == "practice", "Each speed keeps its own records")
+	game.set_speed_preference(300)
+	check(game.shown_page() == 1 and game.speed_buttons[-1].button_pressed, "Choosing a speed keeps the page")
+	check(game.home_songs["rush"]["sub"].text.ends_with("×7.7"), "The card shows the gifts at the chosen speed")
+	check(game.record_key("rush") == "rush@300" and game.record_key("practice") == "practice", "Each speed keeps its own records")
 	game.request_start("rush")
-	check(is_equal_approx(game.music.pitch_scale, 2.0) and is_equal_approx(game.chart.beat_seconds, 60.0 / 224.0), "The recording and chart speed up together")
+	check(is_equal_approx(game.music.pitch_scale, 3.0) and is_equal_approx(game.chart.beat_seconds, 60.0 / 336.0), "The recording and chart speed up together")
 	await create_timer(0.5).timeout
 	var from: float = game.elapsed
 	var started := Time.get_ticks_usec()
 	await create_timer(1.5).timeout
 	var ratio: float = (game.elapsed - from) / ((Time.get_ticks_usec() - started) / 1000000.0)
 	check(absf(ratio - 1.0) < 0.08, "The song clock runs in real seconds at any speed: %s" % ratio)
-	check(absf(game.music.get_playback_position() / 2.0 - game.chart.intro_seconds - game.elapsed) < 0.15, "The clock follows the recording")
+	check(absf(game.music.get_playback_position() / 3.0 - game.chart.intro_seconds - game.elapsed) < 0.15, "The clock follows the recording")
 	game.show_menu()
 	game.set_speed_preference(100)
 	game.set_home_page(0)

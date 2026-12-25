@@ -7,12 +7,12 @@ const BUNDLE := 10_000
 const START_GIFTS := 5_000_000
 # Mirrors web/gift-wallet-core.mjs (a wallet test checks both tables against the charts).
 const SONG_LIMITS := {"silent": 47, "saint": 48, "carol": 69, "noel": 72, "joy": 100, "wish": 82,
-	"jingle": 125, "godrest": 92, "angels": 158, "ode": 142, "rush": 186, "bells": 189}
+	"jingle": 125, "godrest": 92, "angels": 158, "ode": 142, "rush": 186, "bells": 201}
 # Song → [difficulty 1–5, percent its successful notes deliver].
 const SONG_LEVELS := {"silent": [1, 100], "saint": [1, 100], "carol": [2, 120], "noel": [2, 120], "joy": [2, 120], "wish": [3, 150],
 	"jingle": [3, 150], "godrest": [3, 150], "angels": [4, 180], "ode": [4, 180], "rush": [5, 220], "bells": [5, 220]}
 # 빠르기 (percent of the song's own tempo) → percent on top of the song's difficulty. Mirrors SPEED_BONUS in the web rules.
-const SPEED_BONUS := {100: 100, 125: 120, 150: 150, 175: 180, 200: 220}
+const SPEED_BONUS := {100: 100, 125: 120, 150: 150, 175: 180, 200: 220, 250: 280, 300: 350}
 const GRADE_BONUS := {"perfect": 30, "great": 20, "good": 10, "okay": 0, "bad": -10}
 const LOCAL_PATH := "user://gift_wallet.cfg"
 # 곡에 싣는 양(산타 체육관 10절): 음표 수 × 100·150·200%. Mirrors LOAD_PERCENT in web/santa-gym-core.mjs.

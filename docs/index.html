@@ -626,11 +626,12 @@
     };
 
     // 저사양·고사양: read before the engine starts, because it fixes the canvas size and what the games build.
-    const qualityReady = import('./web/quality.mjs').then(quality => {
+    const qualityReady = Promise.all([import('./web/quality.mjs'), import('./web/graphics-answers.mjs')]).then(([quality, graphics]) => {
       const root = document.documentElement;
       if (title) {
         window.xmasQuality = quality.readQuality().mode;
         quality.limitCanvas(window.xmasQuality);
+        graphics.rememberAnswers();
         window.xmasFrameReport = choppy => quality.noteRound(choppy, window.xmasQuality);
       } else {
         for (const box of document.querySelectorAll('[data-quality]')) {
@@ -1132,7 +1133,7 @@
           await new Engine({
             executable: 'index',
             mainPack: selected + '.pck',
-            fileSizes: {"index.wasm":39514754,"delivery.pck":9377632,"punch.pck":1445108},
+            fileSizes: {"index.wasm":39514754,"delivery.pck":9388132,"punch.pck":1453848},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;

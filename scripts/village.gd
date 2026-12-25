@@ -19,6 +19,8 @@ class Shape:
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
 	var extras: Array[Array] = []
+	# 저사양: the light each side catches is painted into its colour here, instead of being worked out for every pixel.
+	static var coats := {}
 
 	func _init(unit_box: Array) -> void:
 		box_shape = unit_box
@@ -34,7 +36,28 @@ class Shape:
 		var turned := Basis(Vector3.BACK, turn)
 		points.append_array(Transform3D(turned * Basis.from_scale(dimensions), where) * (box_shape[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 		normals.append_array(Transform3D(turned, Vector3.ZERO) * (box_shape[Mesh.ARRAY_NORMAL] as PackedVector3Array))
-		paint(tint)
+		if Quality.low:
+			var key := [tint, turn]
+			if not coats.has(key):
+				coats[key] = lit_coat(tint, Transform3D(turned, Vector3.ZERO) * (box_shape[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+			tints.append_array(coats[key])
+		else:
+			paint(tint)
+
+	## The colour a surface shows under those lights, as the engine would work it out for a plain, matte material.
+	static func lit(tint: Color, facing: Vector3) -> Color:
+		var light: Color = AMBIENT[0].srgb_to_linear() * AMBIENT[1]
+		for lamp in [MOON, FILL]:
+			var toward := Basis.from_euler(lamp[2] * (PI / 180.0)).z
+			light += lamp[0].srgb_to_linear() * lamp[1] * maxf(0.0, facing.dot(toward))
+		var seen := (tint.srgb_to_linear() * light).linear_to_srgb().clamp()
+		return Color(seen, 1.0)
+
+	static func lit_coat(tint: Color, facing: PackedVector3Array) -> PackedColorArray:
+		var coat := PackedColorArray()
+		for side in facing:
+			coat.append(lit(tint, side))
+		return coat
 
 	## Any other shape. These join after the boxes.
 	func add(shape: Array, place: Transform3D, tint: Color) -> void:
@@ -58,7 +81,10 @@ class Shape:
 			var first := points.size()
 			points.append_array(extra[0])
 			normals.append_array(extra[1])
-			paint(extra[3])
+			if Quality.low:
+				tints.append_array(lit_coat(extra[3], extra[1]))
+			else:
+				paint(extra[3])
 			for index in extra[2]:
 				order.append(first + index)
 		var arrays := []
@@ -69,6 +95,11 @@ class Shape:
 		arrays[Mesh.ARRAY_INDEX] = order
 		into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		into.surface_set_material(into.get_surface_count() - 1, surface)
+
+# The village's lights: colour, strength, and where each shines from (degrees).
+const AMBIENT := [Color("#a5afd7"), 0.88]
+const MOON := [Color("#e3e1ff"), 0.77, Vector3(-38.0, -35.0, 0.0)]
+const FILL := [Color("#ffcaba"), 0.25, Vector3(-26.0, 150.0, 0.0)]
 
 const HOUSE_PROFILES := [Vector3(1.00, 1.08, 39.0), Vector3(0.88, 1.39, 45.0), Vector3(1.17, 0.88, 30.0)]
 
@@ -118,7 +149,7 @@ func _ready() -> void:
 	rim_light = material(palette["trim"])
 	rim_light.emission_enabled = true
 	rim_light.emission = Color("#ffbd65")
-	rim_light.emission_energy_multiplier = 0.83
+	glow(rim_light, 0.83)
 	box_shape = unit_box.get_mesh_arrays()
 	var wreath := TorusMesh.new()
 	wreath.inner_radius = 0.064
@@ -136,22 +167,23 @@ func _ready() -> void:
 	var environment := WorldEnvironment.new()
 	atmosphere = Environment.new()
 	atmosphere.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	atmosphere.ambient_light_color = Color("#a5afd7")
-	atmosphere.ambient_light_energy = 0.88
+	atmosphere.ambient_light_color = AMBIENT[0]
+	atmosphere.ambient_light_energy = AMBIENT[1]
 	environment.environment = atmosphere
 	add_child(environment)
 
 	moon = DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-38.0, -35.0, 0)
-	moon.light_color = Color("#e3e1ff")
-	moon.light_energy = 0.77
-	add_child(moon)
+	moon.rotation_degrees = MOON[2]
+	moon.light_color = MOON[0]
+	moon.light_energy = MOON[1]
 
 	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-26.0, 150.0, 0)
-	fill.light_color = Color("#ffcaba")
-	fill.light_energy = 0.25
-	add_child(fill)
+	fill.rotation_degrees = FILL[2]
+	fill.light_color = FILL[0]
+	fill.light_energy = FILL[1]
+	for lamp in [moon, fill]:
+		lamp.visible = not Quality.low
+		add_child(lamp)
 
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 9.0, 16.0)
@@ -185,6 +217,10 @@ func update_lighting(mood: float) -> void:
 	light_mood = mood
 	var warm := maxf(0.0, mood)
 	var cold := maxf(0.0, -mood)
+	if Quality.low:
+		# The light is part of the paint, so the mood is a tint over all of it.
+		painted.albedo_color = Color.WHITE.lerp(Color(1.42, 1.24, 0.98), warm).lerp(Color(0.68, 0.72, 0.78), cold)
+		return
 	atmosphere.ambient_light_color = Color("#a5afd7").lerp(Color("#f3cdb7"), warm).lerp(Color("#8492ba"), cold)
 	atmosphere.ambient_light_energy = 0.88 + warm * 0.28 - cold * 0.24
 	moon.light_color = Color("#e3e1ff").lerp(Color("#fff0d0"), warm).lerp(Color("#a8b3cd"), cold)
@@ -276,14 +312,27 @@ func refresh_house(id: int) -> void:
 	if Grades.delivered(grade):
 		var rank: int = Grades.FEEDBACK[grade]["rank"]
 		light.albedo_color = Color("#efb274").lerp(Color("#fff0bb"), rank / 4.0)
-		light.emission_energy_multiplier = 0.35 + rank * 0.15
+		glow(light, 0.35 + rank * 0.15)
 	elif grade in ["bad", "miss"]:
 		light.albedo_color = Color("#977664")
-		light.emission_energy_multiplier = 0.11
+		glow(light, 0.11)
 	else:
 		light.albedo_color = Color("#d6a377") if id == current_target else Color("#bc8d75")
-		light.emission_energy_multiplier = 0.31 if id == current_target else 0.16
+		glow(light, 0.31 if id == current_target else 0.16)
 	house["rim"].visible = grade.is_empty() and id == current_target
+
+## How brightly a lamp shines by itself. 저사양 materials take no light, so there its glow is worked into the colour.
+func glow(lamp: StandardMaterial3D, energy: float) -> void:
+	lamp.emission_energy_multiplier = energy
+	if not Quality.low:
+		return
+	# The colour set just before is the unlit one; while a glow fades, the first one is kept.
+	if lamp.albedo_color != lamp.get_meta("shown", Color.TRANSPARENT):
+		lamp.set_meta("plain", lamp.albedo_color)
+	var plain: Color = Shape.lit(lamp.get_meta("plain"), Vector3.BACK).srgb_to_linear()
+	lamp.albedo_color = (plain + lamp.emission.srgb_to_linear() * energy).linear_to_srgb().clamp()
+	lamp.albedo_color.a = 1.0
+	lamp.set_meta("shown", lamp.albedo_color)
 
 func mark_landing(id: int, grade: String, fever := false) -> void:
 	landing_grades[id] = grade
@@ -293,9 +342,10 @@ func mark_landing(id: int, grade: String, fever := false) -> void:
 	var house: Dictionary = houses[id]
 	var light: StandardMaterial3D = house["window"]
 	var steady := light.emission_energy_multiplier
-	light.emission_energy_multiplier = 0.66 + int(Grades.FEEDBACK[grade]["rank"]) * 0.44 + (0.68 if fever else 0.0)
+	var bright := 0.66 + int(Grades.FEEDBACK[grade]["rank"]) * 0.44 + (0.68 if fever else 0.0)
+	glow(light, bright)
 	var pulse: Tween = house["node"].create_tween()
-	pulse.tween_property(light, "emission_energy_multiplier", steady, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	pulse.tween_method(func(energy: float): glow(light, energy), bright, steady, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	house["pulse"] = pulse
 
 func reset_lights(result_history: Dictionary) -> void:
@@ -347,7 +397,7 @@ func make_house(note: Chart.Entry) -> Dictionary:
 	var window := material(Color("#c5a078"))
 	window.emission_enabled = true
 	window.emission = Color("#ec873b")
-	window.emission_energy_multiplier = 0.17
+	glow(window, 0.17)
 	mesh(home, shape["building"], Vector3.ZERO, null).set_surface_override_material(1, window)
 	var rim := mesh(home, unit_box, shape["rim"], rim_light)
 	rim.scale = Vector3(0.45, 0.031, 0.44)
@@ -469,4 +519,6 @@ func material(tint: Color) -> StandardMaterial3D:
 	var surface := StandardMaterial3D.new()
 	surface.albedo_color = tint
 	surface.roughness = 0.93
+	if Quality.low:
+		surface.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return surface

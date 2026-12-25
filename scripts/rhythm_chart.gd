@@ -1,5 +1,9 @@
 extends RefCounted
 
+# Two quick notes in one hand leave little room to recover from a late press, at triple speed only 2 ms, less than one
+# frame. However fast the song, a press up to this late still counts (or up to halfway to the next note, if sooner).
+const LATE_PRESS_FLOOR := 0.060
+
 class Entry:
 	const HANDOVER_GRACE := 0.08
 	var id: int
@@ -115,7 +119,7 @@ static func load_data(data: Dictionary):
 			var following: Entry = track[i + 1]
 			var gap := following.start - preceding.start
 			preceding.next_press_at = following.start - following.press_window
-			var recovery_room := gap - preceding.rescue_hold() - preceding.delivery_window - 0.008
+			var recovery_room := maxf(minf(gap * 0.5, LATE_PRESS_FLOOR), gap - preceding.rescue_hold() - preceding.delivery_window - 0.008)
 			preceding.late_press_window = minf(preceding.late_press_window,
 				maxf(0.0, minf(recovery_room, gap - following.press_window)))
 

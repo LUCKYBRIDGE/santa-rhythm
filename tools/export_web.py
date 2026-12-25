@@ -66,6 +66,7 @@ WORLD_ASSETS = (
     "assets/art/santa-delivery-result.webp",
     *(f"assets/audio/{name}.ogg" for name in ("good", "great", "perfect", "okay", "release")),
     "web/quality.mjs",
+    "web/graphics-answers.mjs",
     "web/gift-wallet.mjs",
     "web/gift-wallet-core.mjs",
     "web/gift-ledger.mjs",
