@@ -29,7 +29,7 @@ const SEED := 1203
 const POINTS_PER_GIFT := 100
 # An empty tap freezes the gloves: no tap counts until they thaw. Another empty tap soon after thawing freezes
 # them longer, so drumming on every place loses to looking at the boxes. The last value repeats.
-const FREEZE_MS := [500, 1000, 1600, 2200]
+const FREEZE_MS := [400, 800, 1400, 2000]
 const FREEZE_AGAIN_MS := 1200
 # One extra tap on a box that has just opened or vanished is an honest slip and costs nothing.
 const FORGIVE_MS := 350

@@ -203,17 +203,17 @@ func test_empty_taps() -> void:
 	var first := round.active[0]
 	check(not round.is_frozen(-1500) and not round.is_frozen(0), "Nothing is frozen during the countdown")
 	round.miss(100)
-	check(round.is_frozen(599) and not round.is_frozen(600), "The first empty tap freezes for half a second")
+	check(round.is_frozen(499) and not round.is_frozen(500), "The first empty tap freezes for 0.4 s")
 	check(not round.tap(first, 300) and first.hits == 0, "A tap with frozen gloves does not count")
 	round.miss(300)
-	check(round.frozen_until_ms == 600, "Tapping on while frozen does not make it longer")
+	check(round.frozen_until_ms == 500, "Tapping on while frozen does not make it longer")
 	round.miss(700)
-	check(round.frozen_until_ms == 1700, "An empty tap soon after thawing freezes longer")
-	check(round.tap(first, 1700), "Thawed gloves hit again")
-	check(round.forgive(first.slot, 1900) and not round.forgive(first.slot, 1950),
+	check(round.frozen_until_ms == 1500, "An empty tap soon after thawing freezes longer")
+	check(round.tap(first, 1500), "Thawed gloves hit again")
+	check(round.forgive(first.slot, 1700) and not round.forgive(first.slot, 1750),
 		"One extra tap on a box that just opened is free, a second one is not")
 	round.miss(4000)
-	check(round.frozen_until_ms == 4500, "After a while the freeze starts short again")
+	check(round.frozen_until_ms == 4400, "After a while the freeze starts short again")
 	var drummed := 0
 	for seed in range(30):
 		var mashed := Round.new(seed)
