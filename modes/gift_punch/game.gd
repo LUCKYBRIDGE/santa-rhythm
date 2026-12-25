@@ -150,6 +150,8 @@ func start_round() -> void:
 	data.punched.connect(on_punched)
 	data.expired.connect(on_expired)
 	data.extended.connect(on_extended)
+	data.streaked.connect(board.seal_streak)
+	data.thief_came.connect(on_thief_came)
 	board.reset(data)
 	shake.clear()
 	contacts.clear()
@@ -315,7 +317,14 @@ func punch_at(where: Vector2, contact: Variant) -> void:
 	var at := elapsed()
 	if point.y < 182 or at > data.duration_ms:
 		return
+	# Frozen gloves: nothing counts until they thaw, and hammering on does not make it longer.
+	if data.is_frozen(at):
+		get_viewport().set_input_as_handled()
+		return
 	var gift := board.target_at(point)
+	if gift == null and data.forgive(board.slot_at(point), at):
+		get_viewport().set_input_as_handled()
+		return
 	if data.tap(gift, at):
 		board.strike(point, gift, data.combo)
 		# The whole stage gives way in the direction of the punch.
@@ -325,12 +334,11 @@ func punch_at(where: Vector2, contact: Variant) -> void:
 	else:
 		var broken := data.miss(at)
 		board.mark_miss(point, at, broken)
+		play_sound(FROST_SOUND, -10.0, 0.8)
 		if broken:
 			play_sound(TAP_SOUND, -18.0, 0.5)
-			haptics.play("combo_break")
-			shake.add(0.16)
-		else:
-			haptics.play("miss")
+		haptics.play("combo_break")
+		shake.add(0.16)
 	update_combo()
 	board.queue_redraw()
 	get_viewport().set_input_as_handled()
@@ -368,7 +376,18 @@ func on_extended(_gift: Round.Gift, added_ms: int) -> void:
 func on_gifts_landed(count: int) -> void:
 	play_sound(LAND_SOUND, -16.0, 1.0 + minf(count, 5) * 0.07)
 
+func on_thief_came(gift: Round.Gift) -> void:
+	board.call_thief(gift.spawned_ms)
+	play_sound(COUNT_SOUND, -3.0, 0.7)
+	haptics.play("count")
+
 func on_expired(gift: Round.Gift) -> void:
+	if gift.thief:
+		board.run_away(gift, data.time_ms)
+		play_sound(TAP_SOUND, -6.0, 0.5)
+		haptics.play("combo_break")
+		shake.add(0.3)
+		return
 	board.freeze(gift, data.time_ms)
 	if data.time_ms <= data.duration_ms:
 		play_sound(FROST_SOUND, -23.0, 1.07)
@@ -423,7 +442,7 @@ func show_results() -> void:
 	var saved := records.submit(data.gifts) == OK
 	var headline := "새 최고기록!" if improved and saved else "시간 종료!"
 	var best := "최고기록 선물 %s개" % gift_amount(records.best_gifts) if saved else "기록을 저장하지 못했어요."
-	show_panel(headline, "선물 0개", "", best, "다시 도전")
+	show_panel(headline, "선물 0개", extras_text(data), best, "다시 도전")
 	set_stats([[str(data.opened_boxes), "연 상자"], [str(data.best_combo), "최대 콤보"],
 		["+%d초" % (data.bonus_ms / 1000), "늘린 시간"]])
 	# A new record already says so in the headline; the best line is only for runs below it.
@@ -529,6 +548,17 @@ func on_growth_leveled(_level: int, tier_changed: bool) -> void:
 # One punch gift is a bundle of 10,000 in the shared wallet, so results read in the same 만 units.
 static func gift_amount(bundles: int) -> String:
 	return "0" if bundles <= 0 else "%d만" % bundles
+
+# Where the gifts that did not come from boxes came from, and where some went.
+static func extras_text(round: Round) -> String:
+	var parts := PackedStringArray()
+	if round.streak_gifts > 0:
+		parts.append("콤보 선물 +%s" % gift_amount(round.streak_gifts))
+	if round.thieves_caught > 0:
+		parts.append("잡은 도둑 %d명" % round.thieves_caught)
+	if round.stolen_gifts > 0:
+		parts.append("도둑맞은 선물 -%s" % gift_amount(round.stolen_gifts))
+	return " · ".join(parts)
 
 static func medal_for(gifts: int) -> int:
 	var earned := -1

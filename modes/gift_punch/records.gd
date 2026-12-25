@@ -1,8 +1,9 @@
 extends RefCounted
 
 const DEFAULT_PATH := "user://gift_punch_records.cfg"
-# v2: rest boxes can extend the round, so v1 (fixed 30 s) records are not compared.
-const ROUND_KEY := "time_attack_rest_v2"
+# v3: empty taps freeze the gloves, combos and thieves change the gifts, so v2 records (which drumming on every
+# place could push very high) are not compared.
+const ROUND_KEY := "time_attack_thief_v3"
 
 var best_gifts := 0
 var config := ConfigFile.new()

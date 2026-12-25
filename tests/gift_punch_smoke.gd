@@ -19,6 +19,9 @@ func run() -> void:
 	test_deadlines_and_rewards()
 	test_rest_boxes()
 	test_pressure()
+	test_empty_taps()
+	test_streak_bonus()
+	test_thieves()
 	await test_game()
 	if failures == 0:
 		print("PASS: Gift Punch input, independent deadlines, closing gifts, replay, and local score.")
@@ -115,6 +118,7 @@ func test_rest_boxes() -> void:
 				pass
 			else:
 				open_box(fresh, gift)
+	fresh.combo = 0
 	var gifts := fresh.gifts
 	var before := fresh.duration_ms
 	var clipped := note_box(fresh)
@@ -193,6 +197,81 @@ func test_pressure() -> void:
 	idle.advance(4000)
 	check(idle.missed_boxes == 1, "An untouched note box counts as missed")
 
+# Drumming on every place must lose to looking: an empty tap freezes the gloves, longer each time in a row.
+func test_empty_taps() -> void:
+	var round := Round.new(Round.SEED)
+	var first := round.active[0]
+	round.miss(100)
+	check(round.is_frozen(599) and not round.is_frozen(600), "The first empty tap freezes for half a second")
+	check(not round.tap(first, 300) and first.hits == 0, "A tap with frozen gloves does not count")
+	round.miss(300)
+	check(round.frozen_until_ms == 600, "Tapping on while frozen does not make it longer")
+	round.miss(700)
+	check(round.frozen_until_ms == 1700, "An empty tap soon after thawing freezes longer")
+	check(round.tap(first, 1700), "Thawed gloves hit again")
+	check(round.forgive(first.slot, 1900) and not round.forgive(first.slot, 1950),
+		"One extra tap on a box that just opened is free, a second one is not")
+	round.miss(4000)
+	check(round.frozen_until_ms == 4500, "After a while the freeze starts short again")
+	var drummed := 0
+	for seed in range(30):
+		var mashed := Round.new(seed)
+		var t := 0
+		while not mashed.finished:
+			t += 33
+			mashed.advance(t)
+			var slot := (t / 33) % Round.SLOT_COUNT
+			var hit := false
+			for gift in mashed.active.duplicate():
+				if gift.slot == slot:
+					mashed.tap(gift, t)
+					hit = true
+			if not hit and not mashed.is_frozen(t) and not mashed.forgive(slot, t):
+				mashed.miss(t)
+		drummed += mashed.gifts
+	check(drummed / 30.0 < 20.0, "Drumming on all six places stays under bronze (got %.1f)" % (drummed / 30.0))
+
+func test_streak_bonus() -> void:
+	check([10, 20, 50, 90].map(func(streak): return Round.streak_bonus(streak)) == [1, 2, 5, 5], "Combo bonus grows to five")
+	var round := Round.new(Round.SEED)
+	round.combo = 19
+	round.tap(round.active[0], 0)
+	check(round.gifts == 3 and round.streak_gifts == 2, "The twentieth hit adds two gifts beside the box's own")
+
+func thief_round() -> Round:
+	var round := Round.new(Round.SEED)
+	var t := 0
+	while not round.active.any(func(gift): return gift.thief) and t < 40000:
+		t += 100
+		round.advance(t)
+		for gift in round.active.duplicate():
+			if not gift.thief:
+				open_box(round, gift)
+	return round
+
+func test_thieves() -> void:
+	var round := thief_round()
+	var thief: Round.Gift = round.active.filter(func(gift): return gift.thief)[0]
+	check(thief.spawned_ms >= Round.FIRST_THIEF_MS and not thief.rest, "Thieves come after the opening")
+	check(thief.deadline_ms <= round.duration_ms, "A thief always leaves time to be caught")
+	round.combo = 0
+	var before := round.gifts
+	open_box(round, thief)
+	check(round.gifts == before + thief.required_hits * 3 and round.thieves_caught == 1, "A caught thief drops three gifts per hit")
+	var robbed := thief_round()
+	thief = robbed.active.filter(func(gift): return gift.thief)[0]
+	before = robbed.gifts
+	var missed := robbed.missed_boxes
+	robbed.active.assign([thief])
+	robbed.advance(thief.deadline_ms + 1)
+	check(thief.stolen == clampi(roundi(before * 0.1), 1, 15) and robbed.gifts == before - thief.stolen
+		and robbed.missed_boxes == missed, "A thief who gets away takes a tenth of this round's gifts")
+	var poor := thief_round()
+	thief = poor.active.filter(func(gift): return gift.thief)[0]
+	poor.gifts = 0
+	poor.advance(thief.deadline_ms + 1)
+	check(poor.gifts == 0 and thief.stolen == 0, "With nothing collected there is nothing to steal")
+
 func test_game() -> void:
 	change_scene_to_file(PICKER)
 	await scene_changed
@@ -246,8 +325,14 @@ func test_game() -> void:
 	check(a.hits == 1 and b.hits == 1, "Simultaneous fingers must target distinct boxes")
 	touch(33, Vector2(360, 748), true)
 	touch(33, Vector2(360, 748), false)
-	check(game.data.combo == 0 and game.combo_label.text == "0 콤보" and game.data.gifts == 11,
-		"An empty touch breaks the visible combo and keeps the earned gifts")
+	check(game.data.combo == 0 and game.combo_label.text == "0 콤보" and game.data.gifts == 12,
+		"An empty touch breaks the visible combo and keeps the earned gifts, tenth-hit bonus included")
+	check(game.data.is_frozen(game.elapsed()), "An empty touch freezes the gloves")
+	var other := a if game.data.active.has(a) else b
+	var other_hits := other.hits
+	touch(34, Board.CENTERS[other.slot], true)
+	touch(34, Board.CENTERS[other.slot], false)
+	check(other.hits == other_hits, "Touches with frozen gloves do nothing")
 	game.pause_button.pressed.emit()
 	var paused_frame: int = game.board.now
 	game._process(0.0)
@@ -258,7 +343,7 @@ func test_game() -> void:
 	check(not game.panel.visible and game.elapsed() >= paused_frame, "Resume returns to the current board")
 	game.started_ms = Time.get_ticks_msec() - 29900
 	game._process(0.0)
-	check(game.data.gifts == 11, "The first four boxes and the extra quarter note award eleven gifts")
+	check(game.data.gifts == 12, "The first four boxes, the extra quarter note and the tenth-hit bonus award twelve gifts")
 	var last: Round.Gift = note_box(game.data)
 	for i in range(last.required_hits):
 		check(game.data.tap(last, game.data.time_ms), "A late box can be opened before the end")
