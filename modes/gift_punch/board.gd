@@ -4,6 +4,7 @@ signal gifts_landed(count: int)
 
 const Specks = preload("res://modes/shared/specks.gd")
 const Quality = preload("res://modes/shared/quality.gd")
+const Still = preload("res://modes/shared/still.gd")
 const Round = preload("res://modes/gift_punch/round.gd")
 const Notes = preload("res://modes/gift_punch/notes.gd")
 const FONT = preload("res://modes/shared/fonts.gd").DISPLAY
@@ -73,8 +74,33 @@ var rest_paper: StyleBoxFlat
 var counter: StyleBoxFlat
 var rest_badge: StyleBoxFlat
 var rng := RandomNumberGenerator.new()
+# What is being painted right now. The picture is split into layers, back to front: this node (snow), the edge glow,
+# Santa, his bag, what flies behind the boxes, three layers for each box, and everything in front.
+# Still layers are only moved from frame to frame and painted again when they change.
+var pen: CanvasItem = self
+var edge_glow := Still.new()
+var santa := Still.new()
+var bag := Still.new()
+var behind := Node2D.new()
+var shadows: Array[Still] = []
+var crates: Array[Still] = []
+var tags: Array[Still] = []
+var front := Node2D.new()
 
 func _ready() -> void:
+	for slot in range(CENTERS.size()):
+		shadows.append(Still.new())
+		crates.append(Still.new())
+		tags.append(Still.new())
+	for layer: Node2D in [edge_glow, santa, bag, behind]:
+		add_child(layer)
+	for slot in range(CENTERS.size()):
+		for layer: Still in [shadows[slot], crates[slot], tags[slot]]:
+			layer.hide()
+			add_child(layer)
+	add_child(front)
+	behind.draw.connect(paint_on.bind(behind, draw_behind))
+	front.draw.connect(paint_on.bind(front, draw_front))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper = surface(Color("#fbf3df"), Color("#fffaf0"), 14)
 	paper.shadow_color = Color(0, 0, 0, 0.25)
@@ -87,6 +113,11 @@ func _ready() -> void:
 	counter = surface(Color("#20233f"), Color("#d5d4e26e"), 10)
 	rest_badge = surface(Color("#1a6f8f"), TIME_BLUE, 20)
 	rng.seed = 77
+
+func paint_on(canvas: CanvasItem, painter: Callable) -> void:
+	pen = canvas
+	painter.call()
+	pen = self
 
 func reset(data: Round) -> void:
 	round_data = data
@@ -308,25 +339,25 @@ func draw_particles() -> void:
 		var tint: Color = item.c
 		match item.kind:
 			"confetti":
-				draw_set_transform(item.p, item.r, Vector2(1.0, absf(sin(item.age * 11.0 + item.r)) * 0.8 + 0.2))
-				draw_rect(Rect2(-item.s * 0.5, -item.s * 0.3, item.s, item.s * 0.6), Color(tint, minf(1.0, fade * 2.0)))
-				draw_set_transform(Vector2.ZERO)
+				pen.draw_set_transform(item.p, item.r, Vector2(1.0, absf(sin(item.age * 11.0 + item.r)) * 0.8 + 0.2))
+				Specks.block(pen, Rect2(-item.s * 0.5, -item.s * 0.3, item.s, item.s * 0.6), Color(tint, minf(1.0, fade * 2.0)))
+				pen.draw_set_transform(Vector2.ZERO)
 			"star":
-				draw_set_transform(item.p, item.r)
-				Specks.star(self, Vector2.ZERO, item.s * (0.6 + fade * 0.6), Color(tint, fade))
-				draw_set_transform(Vector2.ZERO)
+				pen.draw_set_transform(item.p, item.r)
+				Specks.star(pen, Vector2.ZERO, item.s * (0.6 + fade * 0.6), Color(tint, fade))
+				pen.draw_set_transform(Vector2.ZERO)
 			"snow":
-				Specks.disc(self, item.p, item.s * fade, Color(tint, fade * 0.85))
+				Specks.disc(pen, item.p, item.s * fade, Color(tint, fade * 0.85))
 			_:
 				var tail: Vector2 = item.v * 0.035
-				Specks.line(self, item.p, item.p - tail, Color(tint, fade), item.s)
+				Specks.line(pen, item.p, item.p - tail, Color(tint, fade), item.s)
 
 func draw_star(center: Vector2, radius: float, angle: float, tint: Color) -> void:
 	var points := PackedVector2Array()
 	for i in range(8):
 		var reach := radius if i % 2 == 0 else radius * 0.4
 		points.append(center + Vector2.from_angle(angle + TAU * i / 8.0) * reach)
-	draw_colored_polygon(points, tint)
+	pen.draw_colored_polygon(points, tint)
 
 # Drawing ------------------------------------------------------------------
 
@@ -337,21 +368,39 @@ func _draw() -> void:
 		for i in range(8 if Quality.low else 24):
 			var x := fposmod(37.0 + i * 143.0 + sin(now * 0.001 + i) * 21.0, 720.0)
 			var y := fposmod(i * 163.0 + now * (0.026 + (i % 3) * 0.007), 960.0) + 228.0
-			Specks.disc(self, Vector2(x, y), 1.2 + (i % 3) * 0.7, Color(0.82, 0.91, 1.0, 0.52))
+			Specks.disc(pen, Vector2(x, y), 1.2 + (i % 3) * 0.7, Color(0.82, 0.91, 1.0, 0.52))
 	draw_vignette()
 	draw_santa()
 	draw_bag()
+	for slot in range(CENTERS.size()):
+		shadows[slot].hide()
+		crates[slot].hide()
+		tags[slot].hide()
+	for box in round_data.active:
+		show_box(box)
+	behind.queue_redraw()
+	front.queue_redraw()
+
+func draw_behind() -> void:
+	var landed := now - arrival_at
+	if landed >= 0 and landed < 470 and arrival_count > 0:
+		centered("+%d" % arrival_count, BAG + Vector2(80, -20 - landed * 0.054), 34,
+			Color(GOLD, 1.0 - landed / 470.0))
 	for item in frost:
 		var box: Round.Gift = item.gift
 		var progress := clampf((now - item.start) / 280.0, 0.0, 1.0)
 		if progress < 0.6:
-			draw_box(box, true, 1.0 - progress * 0.68)
+			draw_frozen_box(box, 1.0 - progress * 0.68)
 		if not reduced_effects:
 			draw_burst(CENTERS[box.slot], Color("#a8dbf2"), progress, 1.2)
 	for flight in flights:
 		draw_flight(flight)
+
+func draw_front() -> void:
+	if round_data == null:
+		return
 	for box in round_data.active:
-		draw_box(box)
+		draw_box_life(Pose.new(self, box, false), box, false)
 	for hit in impacts:
 		draw_impact(hit)
 	draw_particles()
@@ -360,8 +409,8 @@ func _draw() -> void:
 	if miss_age >= 0 and miss_age < 220:
 		var fade := 1.0 - miss_age / 220.0
 		var arm := 12.0 + miss_age * 0.03
-		Specks.line(self, miss_point + Vector2(-arm, -arm), miss_point + Vector2(arm, arm), Color(DANGER, fade * 0.8), 4.0)
-		Specks.line(self, miss_point + Vector2(arm, -arm), miss_point + Vector2(-arm, arm), Color(DANGER, fade * 0.8), 4.0)
+		Specks.line(pen, miss_point + Vector2(-arm, -arm), miss_point + Vector2(arm, arm), Color(DANGER, fade * 0.8), 4.0)
+		Specks.line(pen, miss_point + Vector2(arm, -arm), miss_point + Vector2(-arm, arm), Color(DANGER, fade * 0.8), 4.0)
 	var break_age := now - combo_break_at
 	if break_age >= 0 and break_age < 760:
 		var drop := minf(break_age, 200.0) * 0.08
@@ -370,9 +419,9 @@ func _draw() -> void:
 	if streak_age >= 0 and streak_age < 700:
 		var fade := clampf((700.0 - streak_age) / 200.0, 0.0, 1.0)
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - streak_age / 140.0)
-		draw_set_transform(Vector2(360, COMBO_Y - minf(streak_age, 110.0) * 0.12), 0.0, Vector2.ONE * pop)
+		pen.draw_set_transform(Vector2(360, COMBO_Y - minf(streak_age, 110.0) * 0.12), 0.0, Vector2.ONE * pop)
 		centered("%d 콤보!" % streak_count, Vector2.ZERO, 52, Color(combo_color(streak_count), fade), Color("#2a1631", fade))
-		draw_set_transform(Vector2.ZERO)
+		pen.draw_set_transform(Vector2.ZERO)
 	draw_countdown()
 
 func combo_color(combo: int) -> Color:
@@ -393,19 +442,24 @@ func draw_vignette() -> void:
 		tint = Color(TIME_BLUE, 0.45 * (1.0 - extend_age / 700.0))
 	elif round_data.combo >= 20 and tint.a == 0.0 and not reduced_effects:
 		tint = Color(combo_color(round_data.combo), 0.10 + 0.04 * sin(now * 0.008))
-	if tint.a <= 0.0:
-		return
+	edge_glow.visible = tint.a > 0.0
+	if edge_glow.visible:
+		edge_glow.modulate = tint
+		edge_glow.show_as(true, paint_on.bind(paint_edge_glow))
+
+func paint_edge_glow() -> void:
+	var tint := Color.WHITE
 	var edge := 110.0
 	var clear := Color(tint, 0.0)
 	var w := 720.0
 	var h := 1280.0
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w - edge, edge), Vector2(edge, edge)]),
+	pen.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w - edge, edge), Vector2(edge, edge)]),
 		PackedColorArray([tint, tint, clear, clear]))
-	draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(edge, h - edge), Vector2(w - edge, h - edge), Vector2(w, h)]),
+	pen.draw_polygon(PackedVector2Array([Vector2(0, h), Vector2(edge, h - edge), Vector2(w - edge, h - edge), Vector2(w, h)]),
 		PackedColorArray([tint, clear, clear, tint]))
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(edge, edge), Vector2(edge, h - edge), Vector2(0, h)]),
+	pen.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(edge, edge), Vector2(edge, h - edge), Vector2(0, h)]),
 		PackedColorArray([tint, clear, clear, tint]))
-	draw_polygon(PackedVector2Array([Vector2(w, 0), Vector2(w, h), Vector2(w - edge, h - edge), Vector2(w - edge, edge)]),
+	pen.draw_polygon(PackedVector2Array([Vector2(w, 0), Vector2(w, h), Vector2(w - edge, h - edge), Vector2(w - edge, edge)]),
 		PackedColorArray([tint, tint, clear, clear]))
 
 func draw_countdown() -> void:
@@ -417,10 +471,10 @@ func draw_countdown() -> void:
 	var t := age / 520.0
 	var scale_at := 1.6 - 0.6 * minf(1.0, t * 4.0) + t * 0.15
 	var fade := 1.0 if t < 0.6 else 1.0 - (t - 0.6) / 0.4
-	draw_set_transform(Vector2(360, 700), 0.0, Vector2.ONE * scale_at)
+	pen.draw_set_transform(Vector2(360, 700), 0.0, Vector2.ONE * scale_at)
 	var go := countdown_text.length() > 1
 	centered(countdown_text, Vector2.ZERO, 120 if go else 150, Color(GOLD if go else CREAM, fade), Color("#1a1030", fade))
-	draw_set_transform(Vector2.ZERO)
+	pen.draw_set_transform(Vector2.ZERO)
 
 func draw_floaters() -> void:
 	for item in floaters:
@@ -429,9 +483,9 @@ func draw_floaters() -> void:
 		var at: Vector2 = item.from.lerp(item.to, ease)
 		var pop := 1.0 + 0.4 * maxf(0.0, 1.0 - t * 5.0)
 		var fade := 1.0 if t < 0.7 else 1.0 - (t - 0.7) / 0.3
-		draw_set_transform(at, 0.0, Vector2.ONE * pop)
+		pen.draw_set_transform(at, 0.0, Vector2.ONE * pop)
 		centered(item.text, Vector2.ZERO, item.size, Color(item.color, fade), Color("#1b1030", fade))
-		draw_set_transform(Vector2.ZERO)
+		pen.draw_set_transform(Vector2.ZERO)
 
 # Santa seen from behind at the bottom edge: the player stands with him, facing the boxes.
 # Only his red hat, white hair and shoulders show; he bobs gently and leans in when a gift lands.
@@ -440,41 +494,43 @@ func draw_santa() -> void:
 	var pop := 0.0 if reduced_effects else clampf(1.0 - since / 240.0, 0.0, 1.0)
 	var breath := 0.0 if reduced_effects else sin(now * 0.0021) * 2.5
 	var reach := 0.0 if reduced_effects else pow(clampf(1.0 - (now - lunge_at) / float(LUNGE_MS), 0.0, 1.0), 2.0)
-	draw_set_transform(SANTA + Vector2(pop * 4.0, breath - sin(PI * pop) * 5.0) + lunge * reach * 26.0,
-		pop * 0.03 + lunge.x * reach * 0.16, Vector2.ONE * SANTA_SCALE)
+	santa.transform = Transform2D(pop * 0.03 + lunge.x * reach * 0.16, Vector2.ONE * SANTA_SCALE, 0.0,
+		SANTA + Vector2(pop * 4.0, breath - sin(PI * pop) * 5.0) + lunge * reach * 26.0)
+	santa.show_as(true, paint_on.bind(paint_santa))
+
+func paint_santa() -> void:
 	var coat := Color("#b3263c")
 	var coat_shade := Color("#7d1628")
 	var fur := Color("#f4efe6")
 	var fur_shade := Color("#cdc5b8")
 	# Shoulders and back of the coat, running off the bottom of the screen, with a seam down the back.
-	draw_colored_polygon(ellipse(Vector2(0, 52), Vector2(206, 96)), coat)
-	draw_colored_polygon(PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(4, 160), Vector2(-4, 160)]), coat_shade)
+	pen.draw_colored_polygon(ellipse(Vector2(0, 52), Vector2(206, 96)), coat)
+	pen.draw_colored_polygon(PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(4, 160), Vector2(-4, 160)]), coat_shade)
 	# Fur collar.
-	draw_colored_polygon(ellipse(Vector2(0, 2), Vector2(104, 33)), fur_shade)
-	draw_colored_polygon(ellipse(Vector2(0, -3), Vector2(100, 29)), fur)
+	pen.draw_colored_polygon(ellipse(Vector2(0, 2), Vector2(104, 33)), fur_shade)
+	pen.draw_colored_polygon(ellipse(Vector2(0, -3), Vector2(100, 29)), fur)
 	# White hair at the back of the head, beard tufts poking out at both sides.
 	for side in [-1.0, 1.0]:
-		Specks.disc(self, Vector2(side * 58.0, -14.0), 21.0, fur_shade)
-		Specks.disc(self, Vector2(side * 56.0, -17.0), 19.0, fur)
+		Specks.disc(pen, Vector2(side * 58.0, -14.0), 21.0, fur_shade)
+		Specks.disc(pen, Vector2(side * 56.0, -17.0), 19.0, fur)
 	# Hair: a soft white mass, wider at the bottom where it meets the collar, with curls along its edge.
-	draw_colored_polygon(ellipse(Vector2(0, -46), Vector2(60, 46)), Color("#e9e3d8"))
-	draw_colored_polygon(ellipse(Vector2(0, -22), Vector2(72, 30)), Color("#e9e3d8"))
+	pen.draw_colored_polygon(ellipse(Vector2(0, -46), Vector2(60, 46)), Color("#e9e3d8"))
+	pen.draw_colored_polygon(ellipse(Vector2(0, -22), Vector2(72, 30)), Color("#e9e3d8"))
 	for i in range(7):
 		var x := -60.0 + i * 20.0
-		Specks.disc(self, Vector2(x, -8.0 - absf(x) * 0.12), 13.0, Color("#e9e3d8"))
-	draw_arc(Vector2(0, -30), 40.0, PI * 0.15, PI * 0.85, 12, Color(fur_shade, 0.7), 2.5, true)
+		Specks.disc(pen, Vector2(x, -8.0 - absf(x) * 0.12), 13.0, Color("#e9e3d8"))
+	pen.draw_arc(Vector2(0, -30), 40.0, PI * 0.15, PI * 0.85, 12, Color(fur_shade, 0.7), 2.5, true)
 	# Red hat flopping to the right, white brim and pom-pom.
 	var hat := PackedVector2Array([Vector2(-66, -92), Vector2(-58, -140), Vector2(-26, -176), Vector2(20, -182),
 		Vector2(62, -162), Vector2(100, -126), Vector2(106, -108), Vector2(72, -112), Vector2(66, -92)])
-	draw_colored_polygon(hat, coat)
-	draw_colored_polygon(PackedVector2Array([Vector2(26, -178), Vector2(62, -162), Vector2(100, -126),
+	pen.draw_colored_polygon(hat, coat)
+	pen.draw_colored_polygon(PackedVector2Array([Vector2(26, -178), Vector2(62, -162), Vector2(100, -126),
 		Vector2(106, -108), Vector2(72, -112), Vector2(40, -108)]), coat_shade)
-	draw_line(Vector2(-44, -150), Vector2(-10, -172), Color(1, 1, 1, 0.22), 5.0, true)
-	draw_colored_polygon(ellipse(Vector2(0, -90), Vector2(74, 22)), fur_shade)
-	draw_colored_polygon(ellipse(Vector2(0, -94), Vector2(71, 19)), fur)
-	Specks.disc(self, Vector2(110, -104), 19.0, fur_shade)
-	Specks.disc(self, Vector2(108, -107), 17.0, fur)
-	draw_set_transform(Vector2.ZERO)
+	pen.draw_line(Vector2(-44, -150), Vector2(-10, -172), Color(1, 1, 1, 0.22), 5.0, true)
+	pen.draw_colored_polygon(ellipse(Vector2(0, -90), Vector2(74, 22)), fur_shade)
+	pen.draw_colored_polygon(ellipse(Vector2(0, -94), Vector2(71, 19)), fur)
+	Specks.disc(pen, Vector2(110, -104), 19.0, fur_shade)
+	Specks.disc(pen, Vector2(108, -107), 17.0, fur)
 
 func draw_bag() -> void:
 	var since := now - arrival_at
@@ -483,13 +539,16 @@ func draw_bag() -> void:
 	var bounce := sin(PI * pop)
 	var anchor := BAG + Vector2(0, -bounce * 15.0 + fullness * 7.0)
 	if not reduced_effects and pop > 0.0:
-		draw_arc(anchor + Vector2(0, 12), 48.0 + (1.0 - pop) * 48.0, PI, TAU, 28,
+		pen.draw_arc(anchor + Vector2(0, 12), 48.0 + (1.0 - pop) * 48.0, PI, TAU, 14 if Quality.low else 28,
 			Color(GOLD, pop * 0.77), 2.5 + 2.2 * pop, true)
 		draw_burst(anchor + Vector2(0, -12), GOLD, 1.0 - pop, 0.62)
-	draw_set_transform(anchor, 0.0, Vector2(1.0 + pop * 0.21 + fullness * 0.86,
-		1.0 - pop * 0.13 + bounce * 0.13 + fullness * 0.44) * BAG_SCALE)
-	Specks.disc(self, Vector2(4, 14), 36, Color("#3a0a1640"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-24, -31), Vector2(24, -31),
+	bag.transform = Transform2D(0.0, Vector2(1.0 + pop * 0.21 + fullness * 0.86,
+		1.0 - pop * 0.13 + bounce * 0.13 + fullness * 0.44) * BAG_SCALE, 0.0, anchor)
+	bag.show_as(displayed_gifts, paint_on.bind(paint_bag.bind(fullness)))
+
+func paint_bag(fullness: float) -> void:
+	Specks.disc(pen, Vector2(4, 14), 36, Color("#3a0a1640"))
+	pen.draw_colored_polygon(PackedVector2Array([Vector2(-24, -31), Vector2(24, -31),
 		Vector2(17, -9), Vector2(-17, -9)]), Color("#896636"))
 	var visible_gifts := mini(5, ceili(displayed_gifts / 4.0))
 	for i in range(visible_gifts):
@@ -499,20 +558,16 @@ func draw_bag() -> void:
 	var sack := PackedVector2Array([Vector2(-15, -15), Vector2(-29, 0), Vector2(-36, 19),
 		Vector2(-31, 32), Vector2(-21, 40), Vector2(21, 40), Vector2(31, 32),
 		Vector2(36, 19), Vector2(29, 0), Vector2(15, -15)])
-	draw_colored_polygon(sack, Color("#a0394b"))
+	pen.draw_colored_polygon(sack, Color("#a0394b"))
 	sack.append(sack[0])
-	draw_polyline(sack, Color("#f9cb91"), 2.0, true)
-	draw_line(Vector2(-27, 14), Vector2(-23, 25), Color("#d76362"), 3.0, true)
-	draw_line(Vector2(-20, -13), Vector2(19, -13), GOLD, 6.0, true)
-	draw_line(Vector2(14, -13), Vector2(28, 1), GOLD, 3.0, true)
-	draw_line(Vector2(14, -13), Vector2(29, -22), GOLD, 3.0, true)
-	draw_set_transform(Vector2.ZERO)
-	if since >= 0 and since < 470 and arrival_count > 0:
-		centered("+%d" % arrival_count, BAG + Vector2(80, -20 - since * 0.054), 34,
-			Color(GOLD, 1.0 - since / 470.0))
+	pen.draw_polyline(sack, Color("#f9cb91"), 2.0, true)
+	pen.draw_line(Vector2(-27, 14), Vector2(-23, 25), Color("#d76362"), 3.0, true)
+	pen.draw_line(Vector2(-20, -13), Vector2(19, -13), GOLD, 6.0, true)
+	pen.draw_line(Vector2(14, -13), Vector2(28, 1), GOLD, 3.0, true)
+	pen.draw_line(Vector2(14, -13), Vector2(29, -22), GOLD, 3.0, true)
 
 func gradient_rect(rect: Rect2, top: Color, bottom: Color) -> void:
-	draw_polygon(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+	pen.draw_polygon(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
 		Vector2(rect.position.x, rect.end.y)]), PackedColorArray([top, top, bottom, bottom]))
 
 ## A flat-coloured picture kept as triangles: many shapes that are always drawn together go out as one.
@@ -552,11 +607,11 @@ func draw_wrapping(part: String, box: Round.Gift, frozen: bool, wrap: Color, rib
 		pieces[kind] = cut_body(box, wrap, ribbon) if part == "body" else cut_lid(wrap, ribbon)
 	# The lid rises as the box fills, so its picture is moved for a moment and then put back.
 	if at == Vector2.ZERO:
-		(pieces[kind] as Cutout).draw(get_canvas_item())
+		(pieces[kind] as Cutout).draw(pen.get_canvas_item())
 	else:
-		draw_set_transform_matrix(box_place * Transform2D(0.0, at))
-		(pieces[kind] as Cutout).draw(get_canvas_item())
-		draw_set_transform_matrix(box_place)
+		pen.draw_set_transform_matrix(box_place * Transform2D(0.0, at))
+		(pieces[kind] as Cutout).draw(pen.get_canvas_item())
+		pen.draw_set_transform_matrix(box_place)
 
 func cut_body(box: Round.Gift, wrap: Color, ribbon: Color) -> Cutout:
 	var cut := Cutout.new()
@@ -582,11 +637,15 @@ func cut_lid(wrap: Color, ribbon: Color) -> Cutout:
 	cut.rect(Rect2(-15, 0, 30, 36), ribbon)
 	if Quality.low:
 		# 저사양: the bow is part of the lid and holds still.
-		for side in [-1.0, 1.0]:
-			cut.shape(bow_loop(Vector2(0, -4), side, 0.0, 1.12), ribbon.darkened(0.35))
-			cut.shape(bow_loop(Vector2(0, -4), side, 0.0), ribbon)
-			cut.shape(PackedVector2Array([Vector2(4 * side, 2), Vector2(22 * side, 26), Vector2(12 * side, 28), Vector2(0, 4)]), ribbon.darkened(0.12))
+		cut_bow(cut, Vector2(0, -4), ribbon)
 	return cut
+
+func cut_bow(cut: Cutout, at: Vector2, ribbon: Color) -> void:
+	for side in [-1.0, 1.0]:
+		cut.shape(bow_loop(at, side, 0.0, 1.12), ribbon.darkened(0.35))
+		cut.shape(bow_loop(at, side, 0.0), ribbon)
+		cut.shape(PackedVector2Array([at + Vector2(4 * side, 6), at + Vector2(22 * side, 30), at + Vector2(12 * side, 32), at + Vector2(0, 8)]),
+			ribbon.darkened(0.12))
 
 func bow_loop(at: Vector2, side: float, wiggle: float, grow := 1.0) -> PackedVector2Array:
 	var loop := PackedVector2Array()
@@ -596,49 +655,107 @@ func bow_loop(at: Vector2, side: float, wiggle: float, grow := 1.0) -> PackedVec
 		loop.append(at + p.rotated(-0.35 + wiggle) * Vector2(side, 1.0))
 	return loop
 
-func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
-	if now < box.spawned_ms:
-		return
-	var elapsed := now - box.last_hit_ms
-	var impact := clampf(1.0 - elapsed / 160.0, 0.0, 1.0) if not frozen else 0.0
-	var spawn_t := clampf((now - box.spawned_ms) / float(SPAWN_MS), 0.0, 1.0)
-	var center: Vector2 = CENTERS[box.slot]
-	var index := 4 if frozen else box.required_hits - 1
-	var wrap: Color = COLORS[index]
-	var ribbon: Color = RIBBONS[index]
-	if box.rest and not frozen:
-		wrap = REST_WRAP
-		ribbon = REST_RIBBON
-	var remaining := clampf(float(box.deadline_ms - now) / maxf(1.0, box.deadline_ms - box.spawned_ms), 0.0, 1.0)
-	var progress := float(box.hits) / box.required_hits
-	var urgent := not frozen and remaining < 0.3
-	var compression := 0.0 if reduced_effects else impact * impact
-	var spring := sin(PI * impact) * impact if not reduced_effects else 0.0
+## Where a box stands this moment, and how squashed, tipped and lifted it is.
+class Pose:
+	var frozen: bool
+	var wrap: Color
+	var ribbon: Color
+	var remaining: float
+	var elapsed: int
+	var lift: float
+	var origin: Vector2
+	var tilt: float
+	var squash: Vector2
 	var spawn_scale := 1.0
 	var drop := 0.0
-	if not reduced_effects and spawn_t < 1.0:
-		# Back-out ease: overshoots, then settles.
-		var s := spawn_t - 1.0
-		spawn_scale = 1.0 + 2.70158 * s * s * s + 1.70158 * s * s
-		drop = -46.0 * (1.0 - spawn_t) * (1.0 - spawn_t)
-	var bob := 0.0 if reduced_effects or frozen else sin(now * 0.004 + box.slot * 1.7) * 2.5
-	var jitter := 0.0
-	if urgent and not reduced_effects:
-		jitter = sin(now * 0.09 + box.slot) * 4.0 * (1.0 - remaining / 0.3)
-	var origin := center + Vector2(jitter, compression * 10.0 - spring * 4 + drop + bob)
-	var squash := Vector2(spawn_scale * (1.0 + compression * 0.12 - spring * 0.04),
-		spawn_scale * (1.0 - compression * 0.17 + spring * 0.13))
+
+	func _init(board, box: Round.Gift, is_frozen: bool) -> void:
+		frozen = is_frozen
+		var now: int = board.now
+		var calm: bool = board.reduced_effects
+		elapsed = now - box.last_hit_ms
+		var impact := clampf(1.0 - elapsed / 160.0, 0.0, 1.0) if not frozen else 0.0
+		var spawn_t := clampf((now - box.spawned_ms) / float(SPAWN_MS), 0.0, 1.0)
+		var index := 4 if frozen else box.required_hits - 1
+		wrap = COLORS[index]
+		ribbon = RIBBONS[index]
+		if box.rest and not frozen:
+			wrap = REST_WRAP
+			ribbon = REST_RIBBON
+		remaining = clampf(float(box.deadline_ms - now) / maxf(1.0, box.deadline_ms - box.spawned_ms), 0.0, 1.0)
+		var compression := 0.0 if calm else impact * impact
+		var spring := sin(PI * impact) * impact if not calm else 0.0
+		if not calm and spawn_t < 1.0:
+			# Back-out ease: overshoots, then settles.
+			var s := spawn_t - 1.0
+			spawn_scale = 1.0 + 2.70158 * s * s * s + 1.70158 * s * s
+			drop = -46.0 * (1.0 - spawn_t) * (1.0 - spawn_t)
+		var bob := 0.0 if calm or frozen else sin(now * 0.004 + box.slot * 1.7) * 2.5
+		var jitter := 0.0
+		if not frozen and remaining < 0.3 and not calm:
+			jitter = sin(now * 0.09 + box.slot) * 4.0 * (1.0 - remaining / 0.3)
+		var tip: float = board.tips.get(box.id, 0.0)
+		origin = CENTERS[box.slot] + Vector2(jitter - tip * compression * 12.0, compression * 10.0 - spring * 4 + drop + bob)
+		squash = Vector2(spawn_scale * (1.0 + compression * 0.12 - spring * 0.04),
+			spawn_scale * (1.0 - compression * 0.17 + spring * 0.13))
+		tilt = spring * 0.067 * (1.0 if box.hits % 2 == 0 else -1.0) - tip * compression * 0.11
+		lift = snappedf(float(box.hits) / box.required_hits * 12.0 + spring * 10.0, 2.0 if Quality.low else 0.5)
+
+	func crate_place() -> Transform2D:
+		return Transform2D(tilt, squash * BOX_SCALE, 0.0, origin)
+
+	func tag_place() -> Transform2D:
+		return Transform2D(0.0, Vector2.ONE * spawn_scale * BOX_SCALE, 0.0, origin)
+
+	func shadow_place(center: Vector2) -> Transform2D:
+		return Transform2D(0.0, Vector2(squash.x * (1.0 + drop * -0.004), 1.0) * BOX_SCALE, 0.0, center + Vector2(0, 94 * BOX_SCALE))
+
+func show_box(box: Round.Gift) -> void:
+	if now < box.spawned_ms:
+		return
+	var pose := Pose.new(self, box, false)
 	# Ground shadow stays on the floor.
-	draw_set_transform(center + Vector2(0, 94 * BOX_SCALE), 0.0, Vector2(squash.x * (1.0 + drop * -0.004), 1.0) * BOX_SCALE)
-	draw_colored_polygon(ellipse(Vector2.ZERO, Vector2(86, 13)), Color(0.02, 0.03, 0.10, 0.42 * opacity))
-	var tip: float = tips.get(box.id, 0.0)
-	origin.x -= tip * compression * 12.0
-	var tilt := spring * 0.067 * (1.0 if box.hits % 2 == 0 else -1.0) - tip * compression * 0.11
-	box_place = Transform2D(tilt, squash * BOX_SCALE, 0.0, origin)
-	draw_set_transform_matrix(box_place)
+	shadows[box.slot].transform = pose.shadow_place(CENTERS[box.slot])
+	shadows[box.slot].show_as(true, paint_on.bind(draw_shadow.bind(1.0)))
+	# 고사양 keeps the bow, the light rays and the rest box's glow and stars moving; 저사양 holds them still.
+	var moment := 0
+	if not Quality.low and not reduced_effects:
+		moment = now if box.rest or box.hits > 0 else roundi(sin(now * 0.006 + box.hits) * 10.0)
+	crates[box.slot].transform = pose.crate_place()
+	crates[box.slot].show_as([box.id, box.hits, pose.lift, moment, reduced_effects], paint_on.bind(draw_crate.bind(pose, box)))
+	tags[box.slot].transform = pose.tag_place()
+	tags[box.slot].show_as([box.id, box.hits, pose.lift if box.rest else 0.0], paint_on.bind(draw_tag.bind(pose, box)))
+
+## An expired box for the moment it fades, painted straight onto the layer behind the others.
+func draw_frozen_box(box: Round.Gift, opacity: float) -> void:
+	if now < box.spawned_ms:
+		return
+	var pose := Pose.new(self, box, true)
+	pen.draw_set_transform_matrix(pose.shadow_place(CENTERS[box.slot]))
+	draw_shadow(opacity)
+	box_place = pose.crate_place()
+	pen.draw_set_transform_matrix(box_place)
+	draw_crate(pose, box)
+	box_place = Transform2D.IDENTITY
+	pen.draw_set_transform_matrix(pose.tag_place())
+	draw_tag(pose, box)
+	draw_box_life(pose, box, true)
+	pen.draw_set_transform_matrix(pose.tag_place())
+	pen.draw_rect(Rect2(-100, -124, 200, 214), Color(0.20, 0.30, 0.42, (1.0 - opacity) * 0.94))
+	pen.draw_set_transform(Vector2.ZERO)
+
+func draw_shadow(opacity: float) -> void:
+	pen.draw_colored_polygon(ellipse(Vector2.ZERO, Vector2(86, 13)), Color(0.02, 0.03, 0.10, 0.42 * opacity))
+
+func draw_crate(pose: Pose, box: Round.Gift) -> void:
+	var frozen := pose.frozen
+	var wrap := pose.wrap
+	var ribbon := pose.ribbon
+	var lift := pose.lift
+	var progress := float(box.hits) / box.required_hits
 	if box.rest and not frozen and not reduced_effects:
 		var glow := 0.45 + 0.25 * sin(now * 0.008)
-		draw_rect(Rect2(-100, -92, 200, 186), Color(TIME_BLUE, 0.16 * glow), false, 10.0)
+		pen.draw_rect(Rect2(-100, -92, 200, 186), Color(TIME_BLUE, 0.16 * glow), false, 10.0)
 	# Body with a vertical gradient, side shade and gloss.
 	draw_wrapping("body", box, frozen, wrap, ribbon, Vector2.ZERO)
 	if box.required_hits == 3 and not box.rest:
@@ -646,36 +763,39 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 			for col in range(5):
 				var x := -74 + col * 37 + (row % 2) * 18
 				if absf(x) > 16.0:
-					Specks.disc(self, Vector2(x, -30 + row * 44), 5.0, Color(ribbon, 0.35))
+					Specks.disc(pen, Vector2(x, -30 + row * 44), 5.0, Color(ribbon, 0.35))
 	if box.rest:
 		for i in range(5):
 			if i != 2:
 				draw_star(Vector2(-70 + i * 35, -28 + (i % 2) * 90), 5.0, now * 0.002 + i, Color(1, 1, 1, 0.35))
 	# Light leaks from the seam as the box fills, so the next hit feels close to opening.
-	var lift := progress * 12.0 + spring * 10.0
 	if progress > 0.0 and not frozen:
 		var leak := Color(GOLD if not box.rest else TIME_BLUE, 0.35 + 0.5 * progress)
-		draw_rect(Rect2(-88, -52 - lift, 176, lift + 4), leak)
+		Specks.block(pen, Rect2(-88, -52 - lift, 176, lift + 4), leak)
 		if not reduced_effects:
 			for i in range(5):
 				var x := -70.0 + i * 35.0
 				var reach := 26.0 + 40.0 * progress + sin(now * 0.02 + i) * 6.0
-				draw_line(Vector2(x, -52 - lift * 0.5), Vector2(x * 1.25, -52 - lift * 0.5 - reach),
-					Color(leak, leak.a * 0.6), 5.0, true)
+				# Only ever painted on a layer of its own, so no transform is lost here.
+				Specks.line(pen, Vector2(x, -52 - lift * 0.5), Vector2(x * 1.25, -52 - lift * 0.5 - reach),
+					Color(leak, leak.a * 0.6), 5.0)
 	# Lid and bow.
 	var lid := Rect2(-99, -84 - lift, 198, 36)
 	draw_wrapping("lid", box, frozen, wrap, ribbon, Vector2(0, lid.position.y))
 	if not Quality.low:
 		draw_bow(Vector2(0, lid.position.y - 4), ribbon, box.hits)
-	draw_set_transform(origin, 0.0, Vector2.ONE * spawn_scale * BOX_SCALE)
+
+func draw_tag(pose: Pose, box: Round.Gift) -> void:
+	var frozen := pose.frozen
+	var lift := pose.lift
 	# Label: what to hit and how many times. Sized to read at a glance mid-round: a 58px note or rest (about a third bigger than before)
 	# on a label nearly as wide as the box, and Vs about half as big again as before.
-	draw_style_box(rest_paper if box.rest else paper, Rect2(-82, -55, 164, 96))
-	Notes.draw_glyph(self, Vector2(0, -14), box.required_hits, 58, box.rest)
+	pen.draw_style_box(rest_paper if box.rest else paper, Rect2(-82, -55, 164, 96))
+	Notes.draw_glyph(pen, Vector2(0, -14), box.required_hits, 58, box.rest)
 	centered(Notes.name_for(box.required_hits, box.rest), Vector2(0, 31), 17, Color(Notes.INK, 0.78))
 	var spacing := 35.0
 	var counter_width := spacing * box.required_hits + 16.0
-	draw_style_box(counter, Rect2(-counter_width * 0.5, 44, counter_width, 31))
+	pen.draw_style_box(counter, Rect2(-counter_width * 0.5, 44, counter_width, 31))
 	var offset := -spacing * 0.5 * (box.required_hits - 1)
 	for i in range(box.required_hits):
 		var x := offset + spacing * i
@@ -687,27 +807,32 @@ func draw_box(box: Round.Gift, frozen := false, opacity := 1.0) -> void:
 			# Even arms and dots with clear gaps, so a tapped V still reads as a V and not a lump.
 			draw_dotted_v(tick, tick_color if filled else Color("#c3cde0"), 3.0 if filled else 2.5)
 		else:
-			draw_polyline(tick, tick_color, 6.5 if filled else 4.5, true)
+			pen.draw_polyline(tick, tick_color, 6.5 if filled else 4.5, true)
 	if box.rest and not frozen:
 		var badge := "+%d초" % (box.bonus_ms() / 1000)
 		var badge_rect := Rect2(36, -122 - lift, 82, 40)
-		draw_style_box(rest_badge, badge_rect)
+		pen.draw_style_box(rest_badge, badge_rect)
 		centered(badge, badge_rect.get_center(), 26, Color.WHITE)
+
+## The parts that change every frame: the lifetime bar, and the white flash of a hit.
+func draw_box_life(pose: Pose, box: Round.Gift, frozen: bool) -> void:
+	if now < box.spawned_ms:
+		return
+	var remaining := pose.remaining
+	pen.draw_set_transform_matrix(pose.tag_place())
 	# Lifetime bar: turns gold, then red and pulsing near the end.
-	Specks.bar(self, Vector2(-80, 80), Vector2(80, 80), Color("#10172e"), 8.0)
+	Specks.bar(pen, Vector2(-80, 80), Vector2(80, 80), Color("#10172e"), 8.0)
 	if not frozen and remaining > 0:
-		var bar_color: Color = (TIME_BLUE if box.rest else ribbon)
+		var bar_color: Color = (TIME_BLUE if box.rest else pose.ribbon)
 		if remaining < 0.3:
 			bar_color = DANGER.lerp(Color.WHITE, 0.5 + 0.5 * sin(now * 0.03)) if not reduced_effects else DANGER
 		elif remaining < 0.5:
 			bar_color = GOLD
-		Specks.bar(self, Vector2(-80, 80), Vector2(-80 + 160.0 * remaining, 80), bar_color, 8.0)
-	if elapsed >= 0 and elapsed < 70 and not frozen and not reduced_effects:
-		draw_set_transform(origin, tilt, squash * BOX_SCALE)
-		draw_rect(Rect2(-91, -84 - lift, 182, 170 + lift), Color(1, 1, 1, 0.45 * (1.0 - elapsed / 70.0)))
-	if opacity < 1.0:
-		draw_rect(Rect2(-100, -124, 200, 214), Color(0.20, 0.30, 0.42, (1.0 - opacity) * 0.94))
-	draw_set_transform(Vector2.ZERO)
+		Specks.bar(pen, Vector2(-80, 80), Vector2(-80 + 160.0 * remaining, 80), bar_color, 8.0)
+	if pose.elapsed >= 0 and pose.elapsed < 70 and not frozen and not reduced_effects:
+		pen.draw_set_transform_matrix(pose.crate_place())
+		Specks.block(pen, Rect2(-91, -84 - pose.lift, 182, 170 + pose.lift), Color(1, 1, 1, 0.45 * (1.0 - pose.elapsed / 70.0)))
+	pen.draw_set_transform(Vector2.ZERO)
 
 # Five dots on fixed points: both tips, the bottom, and one midway on each arm, so every V is whole.
 func draw_dotted_v(points: PackedVector2Array, ink: Color, radius: float) -> void:
@@ -715,19 +840,19 @@ func draw_dotted_v(points: PackedVector2Array, ink: Color, radius: float) -> voi
 		for step in range(3):
 			if arm == 1 and step == 0:
 				continue
-			Specks.disc(self, points[arm].lerp(points[arm + 1], step / 2.0), radius, ink)
+			Specks.disc(pen, points[arm].lerp(points[arm + 1], step / 2.0), radius, ink)
 
 func draw_bow(at: Vector2, ribbon: Color, hits: int) -> void:
 	var wiggle := 0.0 if reduced_effects else sin(now * 0.006 + hits) * 0.08
 	for side in [-1.0, 1.0]:
 		var loop := bow_loop(at, side, wiggle)
-		draw_colored_polygon(loop, ribbon)
+		pen.draw_colored_polygon(loop, ribbon)
 		loop.append(loop[0])
-		draw_polyline(loop, ribbon.darkened(0.35), 2.0, true)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(4 * side, 6), at + Vector2(22 * side, 30),
+		pen.draw_polyline(loop, ribbon.darkened(0.35), 2.0, true)
+		pen.draw_colored_polygon(PackedVector2Array([at + Vector2(4 * side, 6), at + Vector2(22 * side, 30),
 			at + Vector2(12 * side, 32), at + Vector2(0, 8)]), ribbon.darkened(0.12))
-	Specks.disc(self, at, 9.0, ribbon.darkened(0.15))
-	Specks.disc(self, at + Vector2(-2, -3), 3.0, Color(1, 1, 1, 0.5))
+	Specks.disc(pen, at, 9.0, ribbon.darkened(0.15))
+	Specks.disc(pen, at + Vector2(-2, -3), 3.0, Color(1, 1, 1, 0.5))
 
 func ellipse(center: Vector2, radius: Vector2) -> PackedVector2Array:
 	var key := Vector4(center.x, center.y, radius.x, radius.y)
@@ -739,6 +864,12 @@ func ellipse(center: Vector2, radius: Vector2) -> PackedVector2Array:
 	ellipses[key] = points
 	return points
 
+func draw_ring(where: Vector2, radius: float, tint: Color, width: float) -> void:
+	if Quality.low:
+		Specks.ring(pen, where, radius, tint, width)
+	else:
+		pen.draw_arc(where, radius, 0.0, TAU, 32, tint, width, true)
+
 func draw_impact(hit: Dictionary) -> void:
 	# Opening hits hold their peak for a short hit-stop before releasing.
 	var hold: int = HITSTOP_MS if hit.opened and not reduced_effects else 0
@@ -748,22 +879,22 @@ func draw_impact(hit: Dictionary) -> void:
 	var point: Vector2 = hit.point
 	var opened: bool = hit.opened
 	if reduced_effects:
-		draw_arc(point, 14.0 + 15.0 * travel, 0.0, TAU, 16, Color(GOLD, fade * 0.65), 2.0, true)
+		draw_ring(point, 14.0 + 15.0 * travel, Color(GOLD, fade * 0.65), 2.0)
 		return
 	var tint: Color = (TIME_BLUE if hit.rest else GOLD) if opened else hit.ribbon
 	var radius := (17.0 + 96.0 * travel) if opened else (9.0 + 42.0 * travel)
 	if opened and now - hit.start < hold:
-		Specks.disc(self, point, 60.0, Color(1, 1, 1, 0.55))
-	draw_arc(point, radius, 0.0, TAU, 32, Color(tint, fade * 0.92), 1.5 + 5.5 * fade, true)
+		Specks.disc(pen, point, 60.0, Color(1, 1, 1, 0.55))
+	draw_ring(point, radius, Color(tint, fade * 0.92), 1.5 + 5.5 * fade)
 	if opened:
-		draw_arc(point, radius * 0.73, 0.0, TAU, 24, Color(CREAM, fade * fade * 0.77), 3.5, true)
+		draw_ring(point, radius * 0.73, Color(CREAM, fade * fade * 0.77), 3.5)
 	var rays := 12 if opened else 6
 	for i in range(rays):
 		var ray := Vector2.from_angle(hit.rotation + TAU * i / rays)
 		var reach := radius * (0.86 + (i % 3) * 0.17)
 		var start := point + ray * reach
 		var tail := (11.0 + 15.0 * fade) if opened else (6.0 + 7.0 * fade)
-		Specks.line(self, start, start + ray * tail, Color(tint, fade * 0.92), 2.0 + fade * 2.5)
+		Specks.line(pen, start, start + ray * tail, Color(tint, fade * 0.92), 2.0 + fade * 2.5)
 
 func draw_flight(flight: Dictionary) -> void:
 	var box: Round.Gift = flight.gift
@@ -772,11 +903,14 @@ func draw_flight(flight: Dictionary) -> void:
 	var progress := clampf(since / float(flight.duration), 0.0, 1.0)
 	if progress < 0.38:
 		var lift := progress / 0.38
-		draw_set_transform(from + Vector2(42.0 * lift, -70.0 - 90.0 * sin(lift * PI * 0.5)), 0.9 * lift,
+		pen.draw_set_transform(from + Vector2(42.0 * lift, -70.0 - 90.0 * sin(lift * PI * 0.5)), 0.9 * lift,
 			Vector2.ONE * (1.0 - 0.56 * lift))
-		gradient_rect(Rect2(-90, -16, 180, 32), COLORS[box.required_hits - 1].lightened(0.3), COLORS[box.required_hits - 1])
-		draw_bow(Vector2(0, -18), RIBBONS[box.required_hits - 1], 0)
-		draw_set_transform(Vector2.ZERO)
+		if Quality.low:
+			flying_lid(box.required_hits - 1).draw(pen.get_canvas_item())
+		else:
+			gradient_rect(Rect2(-90, -16, 180, 32), COLORS[box.required_hits - 1].lightened(0.3), COLORS[box.required_hits - 1])
+			draw_bow(Vector2(0, -18), RIBBONS[box.required_hits - 1], 0)
+		pen.draw_set_transform(Vector2.ZERO)
 	for i in range(box.required_hits):
 		if since < i * 38.0:
 			continue
@@ -788,10 +922,29 @@ func draw_flight(flight: Dictionary) -> void:
 		var scale_at := 0.72 + 0.83 * sin(phase * PI)
 		if not reduced_effects and phase > 0.08:
 			var streak := point.direction_to(from) * (11.0 + 37.0 * sin(phase * PI))
-			Specks.line(self, point, point + streak, Color(GOLD, 0.64 * sin(phase * PI)), 9.0 * scale_at)
-		draw_set_transform(point, sin(phase * PI) * 0.31, Vector2.ONE * scale_at)
-		parcel_cut(box.required_hits - 1).draw(get_canvas_item())
-		draw_set_transform(Vector2.ZERO)
+			Specks.line(pen, point, point + streak, Color(GOLD, 0.64 * sin(phase * PI)), 9.0 * scale_at)
+		pen.draw_set_transform(point, sin(phase * PI) * 0.31, Vector2.ONE * scale_at)
+		if Quality.low:
+			draw_plain_parcel(COLORS[box.required_hits - 1], RIBBONS[box.required_hits - 1])
+		else:
+			parcel_cut(box.required_hits - 1).draw(pen.get_canvas_item())
+		pen.draw_set_transform(Vector2.ZERO)
+
+## 저사양: a parcel from pieces of the shared sheet, so any number of them goes to the graphics chip in one trip.
+func draw_plain_parcel(wrap: Color, ribbon: Color) -> void:
+	Specks.block(pen, Rect2(-22, -15, 44, 36), ribbon)
+	Specks.block(pen, Rect2(-20, -13, 40, 32), wrap)
+	Specks.block(pen, Rect2(-24, -20, 48, 10), wrap.lightened(0.24))
+	Specks.block(pen, Rect2(-5, -20, 10, 40), ribbon)
+
+func flying_lid(index: int) -> Cutout:
+	var pieces: Dictionary = cutouts.get_or_add("flying lid", {})
+	if not pieces.has(index):
+		var cut := Cutout.new()
+		cut.rect(Rect2(-90, -16, 180, 32), COLORS[index].lightened(0.3), COLORS[index])
+		cut_bow(cut, Vector2(0, -18), RIBBONS[index])
+		pieces[index] = cut
+	return pieces[index]
 
 ## The same picture as draw_parcel at full size, for the many that fly at once.
 func parcel_cut(index: int) -> Cutout:
@@ -808,23 +961,23 @@ func parcel_cut(index: int) -> Cutout:
 func draw_parcel(center: Vector2, wrap: Color, ribbon: Color, factor := 1.0) -> void:
 	var body := Rect2(center + Vector2(-21, -14) * factor, Vector2(42, 34) * factor)
 	gradient_rect(body, wrap.lightened(0.15), wrap.darkened(0.2))
-	draw_rect(body, ribbon, false, 2.0 * factor)
-	draw_rect(Rect2(center + Vector2(-24, -20) * factor, Vector2(48, 10) * factor), wrap.lightened(0.24))
-	draw_rect(Rect2(center + Vector2(-5, -20) * factor, Vector2(10, 40) * factor), ribbon)
+	pen.draw_rect(body, ribbon, false, 2.0 * factor)
+	pen.draw_rect(Rect2(center + Vector2(-24, -20) * factor, Vector2(48, 10) * factor), wrap.lightened(0.24))
+	pen.draw_rect(Rect2(center + Vector2(-5, -20) * factor, Vector2(10, 40) * factor), ribbon)
 
 func draw_burst(center: Vector2, tint: Color, progress: float, radius: float) -> void:
 	for i in range(10):
 		var ray := Vector2.from_angle(TAU * i / 10.0)
 		var point := center + ray * (42.0 + 85.0 * progress) * radius
-		Specks.line(self, point, point + ray * (12.0 * (1.0 - progress) + 3.0),
+		Specks.line(pen, point, point + ray * (12.0 * (1.0 - progress) + 3.0),
 			Color(tint, (1.0 - progress) * 0.86), 3.0)
 
 func centered(value: String, center: Vector2, px: int, ink: Color, outline := Color.TRANSPARENT) -> void:
 	var width := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var at := center + Vector2(-width * 0.5, px * 0.34)
 	if outline.a > 0.0:
-		draw_string_outline(FONT, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(4, px / 8), outline)
-	draw_string(FONT, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
+		pen.draw_string_outline(FONT, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(4, px / 8), outline)
+	pen.draw_string(FONT, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
 
 func surface(fill: Color, edge: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

@@ -6,11 +6,12 @@ function memory(values = {}) {
   return { values, getItem: key => values[key] ?? null, setItem: (key, value) => { values[key] = value; }, removeItem: key => { delete values[key]; } };
 }
 
-test('기기를 보고 처음 모드를 정하고, 알 수 없으면 고사양으로 둔다', () => {
+test('기기를 보고 처음 모드를 정하고, 알 수 없으면 가벼운 저사양으로 둔다', () => {
   assert.equal(guessQuality({ deviceMemory: 4, hardwareConcurrency: 8 }), 'low');
   assert.equal(guessQuality({ deviceMemory: 8, hardwareConcurrency: 4 }), 'low');
   assert.equal(guessQuality({ deviceMemory: 8, hardwareConcurrency: 8 }), 'high');
-  assert.equal(guessQuality({ hardwareConcurrency: 4 }), 'high');
+  assert.equal(guessQuality({ hardwareConcurrency: 8 }), 'low');
+  assert.equal(guessQuality({}), 'low');
   assert.equal(guessQuality({ deviceMemory: 8, hardwareConcurrency: 8, connection: { saveData: true } }), 'low');
 });
 
