@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="robots" content="noindex, nofollow">
+  <script>
+    // The trial shares its address with the real game, so everything it saves goes under other names
+    // and nothing is sent to another server.
+    {
+      const own = name => 'trial-three:' + name;
+      for (const method of ['open', 'deleteDatabase']) {
+        const real = IDBFactory.prototype[method];
+        IDBFactory.prototype[method] = function (name, ...rest) { return real.call(this, own(name), ...rest); };
+      }
+      for (const method of ['getItem', 'setItem', 'removeItem']) {
+        const real = Storage.prototype[method];
+        Storage.prototype[method] = function (name, ...rest) { return real.call(this, own(name), ...rest); };
+      }
+      const send = window.fetch;
+      window.fetch = (what, options) => new URL(what.url ?? what, document.baseURI).origin === location.origin
+        ? send(what, options) : Promise.reject(new TypeError('The trial stays on its own site'));
+    }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=contain">
+  <meta name="theme-color" content="#10172e">
+  <meta name="description" content="리듬 산타에서 캐럴을 연주해 선물을 배달하고, 선물펀치에서 30초 동안 음표 상자를 두드려요.">
+  <title>리듬 산타</title>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://santa.knolquiz.com/">
+  <meta property="og:title" content="리듬 산타">
+  <meta property="og:description" content="캐럴을 연주하고 산타 썰매를 타고 온 세상에 선물을 배달해요.">
+  <meta property="og:image" content="https://santa.knolquiz.com/share-kakao-nolsanta.jpg?v=2">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="800">
+  <meta property="og:image:height" content="400">
+  <meta property="og:image:alt" content="세계지도 위를 나는 산타 썰매에서 알록달록한 선물이 떨어지는 모습">
+  <link rel="icon" href="index.icon.png">
+  <link rel="apple-touch-icon" href="index.apple-touch-icon.png">
+  <link rel="stylesheet" href="site-footer.css">
+  <link rel="stylesheet" href="web/profile-menu.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      --stage-width: 56.25vh;
+      /* Mirrors modes/shared/ui_kit.gd: the same palette and corner sizes as the games. */
+      --night: #0b1026; --glass: #141b38cc; --veil: #0b1026cc; --raised: #34466e; --line: #ffffff1f;
+      --ink: #fff1d2; --ink-soft: #ccd6ec; --gold: #ffd299; --gold-deep: #d6a34a; --berry: #c4435c;
+      --ice: #9fe8ff; --teal: #1f7487; --pine: #9be6c7; --warn: #ffb59e;
+      --r-small: 12px; --r-medium: 20px; --r-pill: 999px;
+    }
+    @supports (height: 100dvh) {
+      :root { --stage-width: 56.25dvh; }
+    }
+    html, body {
+      margin: 0;
+      overscroll-behavior: none;
+      background: #10172e;
+      color: var(--ink);
+    }
+    [hidden] { display: none !important; }
+    body.playing { overflow: hidden; }
+    body:not(.playing) {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      justify-items: center;
+      background: linear-gradient(#10172e33, #10172ecc 70%), url("menu-sky.webp") center top / cover fixed;
+    }
+    /* Type: Snowfield Sans (Pretendard subset) Medium for text and Bold for emphasis, Jua for titles and big numbers. */
+    @font-face { font-family: "Snowfield Sans"; font-weight: 400 500; src: url("ui-medium.otf") format("opentype"); font-display: swap; }
+    @font-face { font-family: "Snowfield Sans"; font-weight: 600 900; src: url("ui-bold.otf") format("opentype"); font-display: swap; }
+    @font-face { font-family: "Santa Display"; src: url("display-jua.woff2") format("woff2"); font-display: swap; }
+    .logo h1, .howto h1, .tile b, .hud strong, .big-start, .trip-head h1 { font-family: "Santa Display", "Snowfield Sans", system-ui, sans-serif; font-weight: 400; letter-spacing: 0; }
+    /* Title screen: a game lobby, not a page. HUD on top, the sleigh and logo in the middle, three play tiles below. */
+    .picker {
+      position: relative;
+      box-sizing: border-box;
+      width: min(480px, 100%);
+      min-height: 100%;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-family: "Snowfield Sans", system-ui, sans-serif;
+      text-align: center;
+    }
+    /* The three gift piles in the order gifts move: 모은 → 보낼 → 보낸. Each pill wears the color and
+       number of the game card that fills it, so the counter and the card read as one step. */
+    .hud { display: grid; grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr) 10px minmax(0, 1fr); gap: 3px; align-items: center; }
+    .hud div {
+      position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 8px 5px 5px;
+      border: 2px solid #b0384f; border-radius: var(--r-pill); background: var(--veil); box-shadow: inset 0 -3px 0 #00000055;
+    }
+    .hud div.ready { border-color: #8a5bd6; }
+    .hud div:last-of-type { border-color: var(--teal); }
+    .hud .by {
+      position: absolute; top: -7px; right: -3px; display: grid; place-items: center; width: 17px; height: 17px;
+      border-radius: 50%; background: #b0384f; color: #fff6e2; font: 700 11px/1 "Snowfield Sans", system-ui, sans-serif; font-style: normal;
+    }
+    .hud .ready .by { background: #8a5bd6; }
+    .hud div:last-of-type .by { background: var(--teal); }
+    .hud .flow { width: 0; height: 0; justify-self: center; border-block: 6px solid transparent; border-left: 8px solid var(--gold); }
+    .hud svg { flex: none; width: 28px; height: 28px; }
+    .hud span { display: grid; min-width: 0; text-align: left; line-height: 1.05; }
+    .hud small { font-size: 11px; color: #aeb9d6; word-break: keep-all; }
+    .hud strong { font-size: clamp(16px, 4.6vw, 20px); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .hud .ready { border-color: #9fe8ff88; }
+    .hud .ready strong { color: #c8f4ff; }
+    .hud .bump { animation: bump .45s ease-out; }
+    @keyframes bump { 40% { transform: scale(1.12); } }
+    .logo { position: relative; margin: 2px 0 0; }
+    .logo img { display: block; width: min(48vw, 200px); height: auto; margin: 0 auto -18px; filter: drop-shadow(0 10px 18px #00000088); animation: hover 3.2s ease-in-out infinite; }
+    @keyframes hover { 50% { transform: translateY(-7px) rotate(-1.5deg); } }
+    .logo h1 {
+      position: relative; margin: 0; font-size: clamp(44px, 13vw, 64px); line-height: 1; letter-spacing: -1px; color: #fff3d6;
+      text-shadow: 0 3px 0 #a12d45, 0 6px 0 #5b1428, 0 10px 22px #000000aa;
+    }
+    .logo p { margin: 8px 0 0; font-size: 15px; color: var(--gold); }
+    /* 화면 모드: 게임을 시작하기 전에 고른다. 첫 화면, 목적지 고르기, 펀치 안내에서 같은 부품을 쓴다. */
+    .quality { display: grid; gap: 6px; }
+    .quality-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--r-medium); background: var(--veil); box-shadow: inset 0 0 0 1px var(--line); }
+    .quality button {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 7px; min-height: 44px; padding: 6px 8px; align-content: center;
+      border: 0; border-radius: 16px; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .quality b { font-size: 16px; }
+    .quality small { font-size: 13px; word-break: keep-all; }
+    .quality button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 2px var(--gold); }
+    .quality button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .quality-tip { margin: 0; color: var(--gold); font-size: 14px; }
+    /* 저사양: 그림자 번짐과 쉬지 않는 움직임을 빼서 첫 화면도 가볍게. */
+    .is-low .logo img { animation: none; filter: none; }
+    .is-low .quest::before, .is-low .tile.hot, .is-low .big-start { animation: none; }
+    .is-low .snow { display: none; }
+    .is-low body:not(.playing) { background-attachment: scroll; }
+    /* 가로로 든 휴대폰: 그림을 줄여 로그인과 교사·학생 페이지까지 첫 화면에 둔다. */
+    @media (max-height: 480px) {
+      .logo img { width: 104px; height: auto; margin-bottom: -10px; }
+      .logo h1 { font-size: 40px; }
+    }
+    /* Mission card: the next move in big type, and how far the current trip and the world are. */
+    .mission {
+      display: grid; gap: 7px; padding: 10px 14px 12px; border: 2px solid #ffd29955; border-radius: var(--r-medium);
+      background: linear-gradient(180deg, #2a2450ee, #1a1b3aee); box-shadow: 0 4px 0 #0b0f24, 0 10px 18px #00000055; text-align: left;
+    }
+    .quest {
+      display: flex; align-items: center; gap: 8px; margin: 0; padding: 0;
+      color: #ffe7bd; font-size: 17px; font-weight: 700; line-height: 1.3; word-break: keep-all;
+    }
+    .progress { display: grid; gap: 4px; margin: 0; }
+    .progress[hidden] { display: none; }
+    .progress .row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+    .progress .row b { color: var(--ink); font-weight: 700; }
+    .progress .bar { height: 8px; border-radius: var(--r-pill); background: #00000055; overflow: hidden; box-shadow: inset 0 1px 2px #000; }
+    .progress .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--gold), #ff9fb0); transition: width .8s ease-out; }
+    .progress .bar.world i { background: linear-gradient(90deg, #6fd6e8, #b8f0a6); }
+    .quest::before { content: ""; flex: none; width: 0; height: 0; border-block: 7px solid transparent; border-left: 11px solid var(--gold); animation: nudge 1s ease-in-out infinite; }
+    @keyframes nudge { 50% { transform: translateX(4px); } }
+    .mission:has(.quest[data-target]) { cursor: pointer; }
+    .mission:has(.quest[data-target]):active { transform: translateY(3px); box-shadow: 0 1px 0 #0b0f24; }
+    .mission.error { border-color: #ffb59e88; background: #5a1f2c; }
+    .quest.error { color: #ffd8cf; }
+    .quest.error::before { display: none; }
+    .tiles { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .tile {
+      --face: #2b3c66; --edge: #16203d; --glow: #9fb5ff;
+      position: relative; display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 12px;
+      min-height: 78px; box-sizing: border-box; padding: 10px 14px 13px 10px;
+      border: 2px solid #ffffff2e; border-radius: var(--r-medium); background: linear-gradient(180deg, color-mix(in srgb, var(--face) 82%, white), var(--face));
+      box-shadow: 0 6px 0 var(--edge), 0 10px 18px #00000066; color: #fff6e2; text-decoration: none; text-align: left;
+      transition: transform .08s ease, box-shadow .08s ease, filter .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tile:hover { filter: brightness(1.08); }
+    .tile:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--edge), 0 4px 10px #00000066; }
+    .tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+    .tile .art { display: grid; place-items: center; width: 58px; height: 58px; border-radius: var(--r-small); background: #00000033; }
+    .tile .art svg { width: 44px; height: 44px; }
+    .tile b { display: block; font-size: 23px; line-height: 1.1; }
+    .tile small { display: block; margin-top: 3px; font-size: 14px; color: #ffffffcc; line-height: 1.25; word-break: keep-all; }
+    .tile .go {
+      position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+      background: #ffffff26; font-size: 0;
+    }
+    .tile .go::after { content: ""; position: absolute; top: 13px; left: 17px; border-block: 9px solid transparent; border-left: 14px solid #fff6e2; }
+    .tile .step {
+      position: absolute; top: -8px; left: -6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+      background: var(--gold); color: #2a1a10; font-size: 14px; font-weight: 700; box-shadow: 0 2px 0 #a0703c;
+    }
+    .tile.punch { --face: #b0384f; --edge: #5e1426; }
+    .tile.delivery { --face: #6a3fb0; --edge: #33195c; }
+    .tile.world { --face: var(--teal); --edge: #0b3742; }
+    .tile.class-tile { --face: #2f4a7c; --edge: #16254a; min-height: 68px; }
+    .tile.class-tile.is-open { border-color: var(--gold); }
+    .tile.class-tile .badge { background: var(--pine); color: #10321f; }
+    .tile.gym-tile { --face: #8a5a2e; --edge: #4a2c12; min-height: 64px; }
+    .tile .faces { position: relative; overflow: hidden; }
+    .tile .faces { overflow: visible; }
+    .tile .faces img { position: absolute; top: 50%; width: 38px; height: 38px; border-radius: 50%; background: #2a1a10; box-shadow: 0 0 0 2px #ffd29988; transform: translateY(-50%); }
+    .tile .faces img:first-child { left: -5px; }
+    .tile .faces img:last-child { right: -5px; }
+    .tile.hot { border-color: #ffe6a8; animation: hot 1.6s ease-in-out infinite; }
+    .tile.hot .go { background: var(--gold); }
+    .tile.hot .go::after { border-left-color: #3a1d0b; }
+    .tile .flag {
+      position: absolute; top: -10px; right: 14px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b;
+      font-size: 13px; font-weight: 700; box-shadow: 0 2px 0 #a0703c;
+    }
+    @keyframes hot { 50% { box-shadow: 0 6px 0 var(--edge), 0 0 0 4px #ffd29955, 0 10px 26px #ffd29955; } }
+    .choice.world .badge, .tile .badge { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: var(--r-pill); background: #c8f4ff; color: #0b3742; font-size: 13px; font-weight: 700; }
+    .lobby-links { display: flex; justify-content: center; gap: 4px; margin-top: auto; }
+    /* Loading and fallback buttons keep the plain style. */
+    .choice {
+      display: flex; flex-direction: column; justify-content: center; min-height: 54px; box-sizing: border-box; padding: 10px 13px;
+      border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); text-decoration: none; font-weight: 700;
+    }
+    .choice:focus-visible, #status-retry:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+    .snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .logo img, .quest::before, .tile.hot { animation: none; }
+    }
+    .backup-open { display: inline-block; margin-top: 14px; padding: 6px 10px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .backup-open:focus-visible, .backup button:focus-visible, .backup label:focus-within { outline: 3px solid var(--gold); outline-offset: 3px; }
+    .backup { box-sizing: border-box; width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 20px 18px 18px; border: 1px solid #798bad; border-radius: var(--r-medium); background: #141b35; color: var(--ink); }
+    .backup::backdrop { background: #070b19cc; }
+    .backup h2 { margin: 0 0 6px; font-size: 22px; }
+    .backup p { margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; line-height: 1.45; }
+    .backup .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .backup button, .backup label.pick { display: grid; place-items: center; min-height: 48px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #85a1c9; border-radius: var(--r-small); background: #263c58; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; text-align: center; }
+    .backup label.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .backup label.pick[hidden] { display: none; }
+    .backup .danger { background: #a12d45; border-color: #eda4a3; }
+    .backup .quiet { margin-top: 10px; width: 100%; background: none; border-color: #ffffff33; font-weight: 400; }
+    .backup table { width: 100%; margin: 4px 0 10px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .backup th, .backup td { padding: 6px 4px; border-bottom: 1px solid #ffffff1a; text-align: right; }
+    .backup th:first-child { text-align: left; color: var(--ink-soft); font-weight: 400; white-space: nowrap; }
+    .backup thead th { color: var(--gold); }
+    .backup .warn { padding: 10px 12px; border-radius: var(--r-small); background: #5a1f2c; color: #ffe0d8; font-size: 14px; }
+    .backup .msg { min-height: 1.4em; margin: 10px 0 0; font-size: 14px; color: #c8f4ff; }
+    .backup .msg.error { color: #ffc2b4; }
+    /* Trip picker: one screen, no scrolling. Four suggested countries or search results, then one big start. */
+    .trip { gap: 10px; }
+    .trip-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+    .trip-head a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--veil); color: var(--ink); font-size: 24px; text-decoration: none; }
+    .trip-head h1 { margin: 0; font-size: clamp(24px, 7vw, 30px); color: #fff3d6; text-shadow: 0 2px 0 #5b1428; }
+    .trip-search { box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border: 2px solid #ffffff2e; border-radius: var(--r-pill);
+      background: #0b1026e6; color: var(--ink); font: inherit; font-size: 17px; }
+    .trip-search:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .place {
+      position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; box-sizing: border-box;
+      padding: 10px 14px 12px; border: 2px solid #ffffff22; border-radius: var(--r-medium); background: #1b2750e6; color: #fff6e2;
+      font: inherit; text-align: left; box-shadow: 0 5px 0 #0d1530; cursor: pointer;
+    }
+    .place:active { transform: translateY(4px); box-shadow: 0 1px 0 #0d1530; }
+    .place[aria-pressed="true"] { border-color: #ffe6a8; background: var(--teal); box-shadow: 0 5px 0 #0b3742, 0 0 0 3px #ffd29955; }
+    .place b { font-size: 21px; }
+    .place .tag { justify-self: end; align-self: start; padding: 2px 9px; border-radius: var(--r-pill); background: var(--gold); color: #3a1d0b; font-size: 12px; font-weight: 700; }
+    .place small { grid-column: 1 / -1; color: var(--ink-soft); font-size: 13px; }
+    .place .bar { grid-column: 1 / -1; height: 8px; border-radius: var(--r-pill); background: #0b1026; overflow: hidden; }
+    .place .bar i { display: block; height: 100%; min-width: 4px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--gold), #ffe9a8); }
+    .places .empty { padding: 18px; color: var(--ink-soft); }
+    .trip-go { min-height: 64px; border: 2px solid #ffe6a8; font: inherit; cursor: pointer; }
+    .trip-go:disabled { filter: grayscale(.7); opacity: .6; animation: none; }
+    .trip-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .trip-more a { display: grid; place-items: center; min-height: 46px; border-radius: var(--r-small); background: var(--veil); color: #d8e2f7; font-size: 15px; text-decoration: none; }
+    .trip-note { margin: 0; color: var(--ink-soft); text-align: center; font-size: 13px; }
+    /* How to play: the boxes look like the ones in the game, with the punches as dots. */
+    .howto h1 { margin: 6px 0 0; font-size: clamp(40px, 12vw, 56px); color: #fff3d6; text-shadow: 0 3px 0 #a12d45, 0 6px 0 #5b1428; }
+    .howto { justify-content: center; }
+    .howto .lead { margin: 4px 0 2px; font-size: 17px; color: var(--gold); }
+    .purse { justify-self: center; align-self: center; margin: 0 auto; padding: 6px 14px; border: 2px solid #ffffff22; border-radius: var(--r-pill); background: var(--veil); font-size: 14px; color: var(--ink-soft); }
+    .purse b { color: var(--ink); font-size: 16px; }
+    /* Same ① as the lobby's 모은 선물 pill: this is the game that fills it. */
+    .purse .by { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: 50%;
+      background: #b0384f; color: #fff6e2; font: 700 11px/1 "Snowfield Sans", system-ui, sans-serif; vertical-align: 1px; }
+    .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .rules li { padding: 9px 4px; border-radius: var(--r-small); background: var(--veil); font-size: 14px; line-height: 1.25; word-break: keep-all; }
+    .rules b { display: block; font-size: 22px; color: var(--gold); }
+    .boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .boxes h2 { grid-column: 1 / -1; margin: 4px 0 -2px; font-size: 15px; color: var(--gold); text-align: left; }
+    .boxes.rests h2 { color: var(--ice); }
+    .box {
+      display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: var(--r-small);
+      background: linear-gradient(#c8495f, #8e2438); box-shadow: 0 4px 0 #4f1020; font-size: 13px;
+    }
+    .box:nth-child(3) { background: linear-gradient(#3e9c7d, #23664f); box-shadow: 0 4px 0 #0f3a2c; }
+    .box:nth-child(4) { background: linear-gradient(#3f78c9, #284f8c); box-shadow: 0 4px 0 #152a4d; }
+    .box:nth-child(5) { background: linear-gradient(#d9a640, #a87420); box-shadow: 0 4px 0 #5a3c0c; }
+    .rests .box { background: linear-gradient(#2c3a6e, #1b244a); box-shadow: 0 4px 0 #0b1028; outline: 1px solid #9fe8ff66; }
+    .box .note { width: 42px; height: 36px; }
+    .box i { font-style: normal; letter-spacing: 1px; color: var(--ink); }
+    .box em { font-style: normal; font-weight: 700; color: #ffe7bd; }
+    .rests .box em { color: #c8f4ff; }
+    .box i { display: flex; gap: 3px; justify-content: center; height: 14px; }
+    .box i::before { content: none; }
+    /* Snow only on the three rule cards, the same drift as the panels in the game (modes/shared/decor.gd).
+       The gift and time boxes stay clean: they are the game pieces, and snow on all of them is too much. */
+    .rules li { position: relative; }
+    .rules li::after {
+      content: ""; position: absolute; left: 3px; right: 3px; top: -6px; height: 13px; pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 18' preserveAspectRatio='none'%3E%3Cpath d='M0 9C3 4 7 3 11 6c3-4 9-5 13-1 4-4 10-4 14 0 3-3 9-4 13 0 4-4 10-3 13 1 4-3 9-3 12 0 4-4 10-3 13 1 3-2 7-1 11 3v4c-4 0-7 1-9 1-1 4-4 4-5 0-6 0-12 1-18 0-2 5-5 5-6 0-7 1-14 0-21 1-1 3-4 3-5 0-6-1-12 0-17-1z' fill='%23bcd0f0'/%3E%3Cpath d='M0 8C3 3 7 2 11 5c3-4 9-5 13-1 4-4 10-4 14 0 3-3 9-4 13 0 4-4 10-3 13 1 4-3 9-3 12 0 4-4 10-3 13 1 3-2 7-1 11 3v3c-4 0-7 1-9 1-1 4-4 4-5 0-6 0-12 1-18 0-2 5-5 5-6 0-7 1-14 0-21 1-1 3-4 3-5 0-6-1-12 0-17-1z' fill='%23f4f8ff'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
+    .v { display: inline-block; width: 12px; height: 12px; }
+    .v path { fill: none; stroke: var(--gold); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    /* Rests count their taps with dotted Vs, notes with solid ones. The dots sit on fixed points
+       (both tips, the bottom, one midway on each arm), as in the game, so every V is drawn whole. */
+    .v.dots circle { fill: var(--ice); }
+    /* Half, dotted half and whole rests are drawn like the game's (modes/gift_punch/notes.gd):
+       a short staff line with the block sitting on it (half) or hanging from it (whole). */
+    .note .rest { width: 36px; height: 27px; fill: currentColor; }
+    .big-start {
+      display: grid; place-items: center; min-height: 64px; border-radius: var(--r-medium); border: 2px solid #ffe6a8;
+      background: linear-gradient(#e05a6f, #a12d45); box-shadow: 0 6px 0 #5e1426, 0 10px 20px #00000077;
+      color: #fff6e2; font-size: 26px; font-weight: 700; text-decoration: none; animation: hot 1.6s ease-in-out infinite;
+    }
+    .big-start:active { transform: translateY(5px); box-shadow: 0 1px 0 #5e1426; }
+    .back { align-self: center; padding: 10px 16px; color: var(--ink-soft); font-size: 15px; }
+    @font-face { font-family: "Santa Music"; src: url("music.ttf") format("truetype"); }
+    .note {
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 38px;
+      border-radius: 8px;
+      color: #201b30;
+      background: var(--ink);
+      font: 24px "Santa Music", serif;
+    }
+    #canvas {
+      display: block;
+      border: 0;
+      touch-action: none;
+      outline: none;
+    }
+    .surround::before, .surround::after {
+      content: "";
+      position: fixed;
+      inset-inline: 0;
+      height: max(0px, calc(50% - 88.8889vw));
+      pointer-events: none;
+      background: linear-gradient(115deg, #10172e, #1e1a39);
+    }
+    .surround::before { top: 0; }
+    .surround::after { bottom: 0; }
+    @media (min-aspect-ratio: 9/16) {
+      .surround::before, .surround::after {
+        inset-block: 0;
+        height: auto;
+        width: max(0px, calc((100% - var(--stage-width)) / 2));
+        background: radial-gradient(ellipse at 50% 54%, #21243d, #11182f 78%);
+      }
+      .surround::before { right: auto; }
+      .surround::after { left: auto; }
+    }
+    body.playing .site-footer { display: none; }
+    .site-footer { align-self: end; --footer-ink: #aeb9d6; --footer-muted: #7f8bab; font-size: 12px; padding-top: 4px; }
+    .site-footer__copyright { opacity: .75; }
+    #side-pads { display: none; }
+    @media (orientation: landscape) and (any-pointer: coarse) and (min-width: 680px) {
+      #side-pads:not([hidden]) { display: block; }
+    }
+    .side-pad {
+      position: fixed;
+      z-index: 1;
+      bottom: 4%;
+      width: min(220px, calc((100vw - var(--stage-width)) / 2 - 28px));
+      height: clamp(110px, 37vh, 280px);
+      padding: 12px;
+      border: 2px solid #bc8aac;
+      border-radius: var(--r-medium);
+      background: linear-gradient(160deg, #503358, #2e203f);
+      color: var(--ink);
+      font: 700 clamp(18px, 2.4vw, 26px)/1.2 system-ui, sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .side-pad[data-side="0"] { left: 14px; }
+    .side-pad[data-side="1"] {
+      right: 14px;
+      border-color: #80b4ce;
+      background: linear-gradient(160deg, #30516a, #1e304c);
+    }
+    .side-pad.is-down {
+      border-color: #fff0a6;
+      background: var(--gold);
+      color: #151534;
+    }
+    #status {
+      position: fixed;
+      z-index: 2;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 42%, #2f2850, #10172e 68%);
+    }
+    #status h1 { margin: 0; font-size: clamp(32px, 6vw, 56px); }
+    #status img { justify-self: center; }
+    #status p { margin: 0; color: var(--ink-soft); }
+    #status-progress { width: min(290px, 76vw); margin: auto; accent-color: var(--gold); }
+    #status-retry {
+      height: 48px;
+      border: 0;
+      border-radius: var(--r-small);
+      background: #a12d45;
+      color: var(--ink);
+      font: inherit;
+    }
+  </style>
+</head>
+<body>
+  <main class="picker" id="game-picker">
+    <header class="hud" aria-label="선물이 가는 길: 모은 선물, 보낼 선물, 보낸 선물">
+      <div><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="13" width="22" height="15" rx="2" fill="#e8546b"/><rect x="3" y="9" width="26" height="6" rx="2" fill="#ff7b8f"/><rect x="14" y="9" width="4" height="19" fill="#ffd299"/><path d="M16 9c-3-6-9-5-8-1 1 2 5 1 8 1zm0 0c3-6 9-5 8-1-1 2-5 1-8 1z" fill="#ffd299"/></svg><span><small>모은 선물</small><strong id="wallet-owned">…</strong></span><em class="by" aria-hidden="true">1</em></div>
+      <i class="flow" aria-hidden="true"></i>
+      <div class="ready"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l3.6 9.4L29 15l-9.4 3.6L16 28l-3.6-9.4L3 15l9.4-3.6z" fill="#9fe8ff"/><circle cx="26" cy="6" r="2.4" fill="#c8f4ff"/></svg><span><small>보낼 선물</small><strong id="wallet-ready">…</strong></span><em class="by" aria-hidden="true">2</em></div>
+      <i class="flow" aria-hidden="true"></i>
+      <div><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#2f8fa3"/><path d="M9 9c4 1 5 4 3 6s1 5 4 4 3 4 1 7M20 5c-1 3 1 5 4 5s3 4 2 6" fill="none" stroke="#9be39a" stroke-width="3" stroke-linecap="round"/></svg><span><small>보낸 선물</small><strong id="wallet-sent">…</strong></span><em class="by" aria-hidden="true">3</em></div>
+    </header>
+    <div class="logo">
+      <img src="menu-sleigh.webp" width="260" height="190" alt="">
+      <h1>리듬 산타</h1>
+      <p>모으고 · 연주하고 · 온 세상에 보내요</p>
+    </div>
+    <div class="account-bar" id="account-bar" role="group" aria-label="계정" hidden></div>
+    <nav class="role-links" id="role-links" aria-label="학급" hidden><a href="?class=teacher">교사 페이지</a><a href="?class=student">학생 페이지</a></nav>
+    <div id="class-item" hidden><a class="tile class-tile" href="?class" id="tile-class"><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#6f8fd0"/><path d="M6.5 28h35A18 18 0 0 1 24 42 18 18 0 0 1 6.5 28z" fill="#ffcf6b"/><path d="M6.5 28c5-3 9 3 17.5 0s12-3 17.5 0" fill="none" stroke="#fff0b8" stroke-width="3"/></svg></span><span><b id="class-title">우리 반 함께 모으기</b><small id="class-news">반 친구들과 지도를 금빛으로 채워요</small><span class="badge" id="class-open" hidden>지금 열려 있어요</span></span><span class="go">들어가기</span></a></div>
+    <div class="quality" data-quality hidden></div>
+    <section class="mission" id="mission" aria-label="다음 할 일">
+      <p class="quest" id="wallet-note" aria-live="polite">처음 오면 선물 500만 개를 드려요.</p>
+      <div class="progress" id="trip-progress" hidden><span class="row"><span id="trip-name"></span><b id="trip-pct"></b></span><span class="bar"><i id="trip-bar"></i></span></div>
+      <div class="progress" id="world-progress" hidden><span class="row"><span>세계 어린이 배달률</span><b id="world-pct"></b></span><span class="bar world"><i id="world-bar"></i></span></div>
+    </section>
+    <ol class="tiles" aria-label="게임 고르기">
+      <li><a class="tile punch" href="?guide=punch" id="tile-punch"><span class="step">1</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="20" width="34" height="23" rx="3" fill="#ffd8de"/><rect x="4" y="14" width="40" height="9" rx="3" fill="#fff1f3"/><rect x="21" y="14" width="6" height="29" fill="#ffd299"/><path d="M24 14c-4-9-13-7-12-2 1 3 7 2 12 2zm0 0c4-9 13-7 12-2-1 3-7 2-12 2z" fill="#ffd299"/><path d="M36 4l2 5 5 1-5 2-2 5-2-5-5-2 5-1z" fill="#fff"/></svg></span><span><b>선물펀치</b><small>상자를 두드려 선물을 모아요</small></span><span class="go">시작</span></a></li>
+      <li><a class="tile delivery" href="?go=delivery" id="tile-delivery"><span class="step">2</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 34V10l22-5v24" fill="none" stroke="#fff1d2" stroke-width="4" stroke-linejoin="round"/><ellipse cx="13" cy="35" rx="7" ry="5.5" fill="#ffd299"/><ellipse cx="35" cy="30" rx="7" ry="5.5" fill="#ffd299"/></svg></span><span><b>선물배달</b><small>모은 선물을 싣고 연주해 배달해요</small></span><span class="go">시작</span></a></li>
+      <li><a class="tile world" href="world/map/" id="world-choice"><span class="step">3</span><span class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="18" fill="#3fb0c6"/><path d="M13 14c6 2 7 6 4 9s1 7 6 6 4 6 1 10M30 9c-2 4 1 8 6 7s4 6 3 9" fill="none" stroke="#b8f0a6" stroke-width="4" stroke-linecap="round"/><path d="M36 3l1.6 4 4 1.6-4 1.6L36 14l-1.6-3.8-4-1.6 4-1.6z" fill="#fff"/></svg></span><span><b>세계지도</b><small>보낼 선물을 지도에서 보내요</small><span class="badge" id="world-badge" hidden></span></span><span class="go">열기</span></a></li>
+      <li><a class="tile gym-tile" href="?gym" id="tile-gym"><span class="art faces" aria-hidden="true"><img id="gym-face-santa" src="web/gym/santa-t1-face.webp" alt=""><img id="gym-face-reindeer" src="web/gym/reindeer-t1-face.webp" alt=""></span><span><b>산타 체육관</b><small id="gym-levels">산타와 순록의 힘을 봐요</small><span class="badge" id="gym-news" hidden></span></span><span class="go">보기</span></a></li>
+    </ol>
+    <div class="lobby-links"><button class="backup-open" type="button" id="backup-open" hidden>선물 기록 저장·복원</button></div>
+  </main>
+  <dialog class="backup account" id="account" aria-labelledby="account-title"></dialog>
+  <dialog class="backup" id="backup" aria-labelledby="backup-title">
+    <h2 id="backup-title">선물 기록 저장·복원</h2>
+    <p>선물 수량과 지도 배달 내역을 파일로 저장해요. 다른 브라우저에서 이 파일로 복원할 수 있어요. 곡과 펀치의 최고기록은 파일에 포함되지 않아요.</p>
+    <div class="row">
+      <button type="button" id="backup-save">선물 기록 파일로 저장</button>
+      <label class="pick" id="backup-pick">가져올 파일 고르기<input type="file" id="backup-file" accept=".json,application/json"></label>
+    </div>
+    <section id="backup-compare" hidden aria-live="polite">
+      <table>
+        <thead><tr><th></th><th>현재 선물 기록</th><th>파일 속 선물 기록</th></tr></thead>
+        <tbody id="backup-rows"></tbody>
+      </table>
+      <p class="warn">바꾸면 지금 기록은 사라지고 백업 내용으로 바뀌어요. 두 기록을 합치지는 않아요. 진행 중인 판은 끝나지 않은 것으로 처리돼요.</p>
+      <div class="row">
+        <button type="button" id="backup-save-current">지금 기록 먼저 저장</button>
+        <button type="button" class="danger" id="backup-apply">현재 선물 기록 바꾸기</button>
+      </div>
+    </section>
+    <p class="msg" id="backup-msg" role="status"></p>
+    <button type="button" class="quiet" id="backup-close">닫기</button>
+  </dialog>
+  <main class="class" id="class" hidden aria-label="우리 반 함께 모으기"><p class="class-note">우리 반 지도를 여는 중…</p></main>
+  <main class="gym" id="gym" hidden aria-label="산타 체육관"><p class="gym-state">체육관 문을 여는 중…</p></main>
+  <main class="picker howto" id="punch-guide" hidden>
+    <h1>선물펀치</h1>
+    <p class="lead">상자를 열수록 모은 선물이 늘어요!</p>
+    <p class="purse" id="punch-purse" hidden><em class="by" aria-hidden="true">1</em>모은 선물 <b id="punch-owned"></b></p>
+    <ul class="rules">
+      <li><b>30초</b>시간 상자로 늘려요</li>
+      <li><b>∨ 2개면</b>같은 상자를 2번 톡톡!</li>
+      <li><b>10콤보</b>보너스 선물!<br>빈 곳은 얼어요</li>
+    </ul>
+    <div class="boxes">
+      <h2>선물 상자</h2>
+      <div class="box"><span class="note" aria-hidden="true">𝅘𝅥</span><i aria-label="1번"><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg></i><em>선물 1만</em></div>
+      <div class="box"><span class="note" aria-hidden="true">𝅗𝅥</span><i aria-label="2번"><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg></i><em>선물 2만</em></div>
+      <div class="box"><span class="note" aria-hidden="true">𝅗𝅥·</span><i aria-label="3번"><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg></i><em>선물 3만</em></div>
+      <div class="box"><span class="note" aria-hidden="true">𝅝</span><i aria-label="4번"><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg><svg class="v" viewBox="0 0 12 12"><path d="M2 3l4 6 4-6"/></svg></i><em>선물 4만</em></div>
+    </div>
+    <div class="boxes rests">
+      <h2>시간 상자 · 열면 남은 시간이 늘어요</h2>
+      <div class="box"><span class="note" aria-hidden="true">𝄽</span><i aria-label="1번"><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg></i><em>+2초</em></div>
+      <div class="box"><span class="note" aria-hidden="true"><svg class="rest" viewBox="0 0 40 30"><path d="M7 19h26" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="13" y="12" width="14" height="7"/></svg></span><i aria-label="2번"><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg></i><em>+4초</em></div>
+      <div class="box"><span class="note" aria-hidden="true"><svg class="rest" viewBox="0 0 40 30"><path d="M4 19h26" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="10" y="12" width="14" height="7"/><circle cx="29.5" cy="15.5" r="2.5"/></svg></span><i aria-label="3번"><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg></i><em>+8초</em></div>
+      <div class="box"><span class="note" aria-hidden="true"><svg class="rest" viewBox="0 0 40 30"><path d="M7 11h26" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="13" y="11" width="14" height="7"/></svg></span><i aria-label="4번"><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg><svg class="v dots" viewBox="0 0 12 12"><circle cx="2" cy="3" r="1.35"/><circle cx="4" cy="6" r="1.35"/><circle cx="6" cy="9" r="1.35"/><circle cx="8" cy="6" r="1.35"/><circle cx="10" cy="3" r="1.35"/></svg></i><em>+16초</em></div>
+    </div>
+    <p class="lead">도둑을 잡으면 선물이 듬뿍, 놓치면 빼앗겨요!</p>
+    <div class="quality" data-quality hidden></div>
+    <a class="big-start" href="?game=punch">펀치 시작!</a>
+    <a class="back" href="./">‹ 게임 고르기</a>
+  </main>
+  <main class="picker trip" id="trip" hidden>
+    <div class="trip-head"><a href="./" aria-label="게임 고르기">‹</a><h1>어디로 배달 갈까요?</h1><span></span></div>
+    <input class="trip-search" id="trip-search" type="search" placeholder="나라·지역 이름 찾기" autocomplete="off" aria-label="나라·지역 이름 찾기">
+    <ul class="places" id="places" aria-live="polite"></ul>
+    <div class="quality" data-quality hidden></div>
+    <button class="big-start trip-go" id="trip-go" type="button" disabled>나라·지역을 골라요</button>
+    <div class="trip-more"><a href="world/map/">세계지도에서 고르기</a><a href="?game=delivery" id="trip-free" aria-describedby="trip-note">목적지 없이 연주</a></div>
+    <p class="trip-note" id="trip-note">목적지 없이 연주하면 배달한 만큼 보낼 선물이 돼요. 지도에서 원하는 곳에 보내요.</p>
+  </main>
+  <footer class="site-footer" data-site-footer data-info="info.html"></footer>
+  <script src="site-footer.js"></script>
+  <canvas id="canvas" aria-label="리듬 산타" hidden>
+    이 브라우저에서는 게임 화면을 표시할 수 없어요.
+  </canvas>
+  <div class="surround" aria-hidden="true" hidden></div>
+  <div id="side-pads" hidden>
+    <button class="side-pad" data-side="0" type="button" tabindex="-1">왼쪽</button>
+    <button class="side-pad" data-side="1" type="button" tabindex="-1">오른쪽</button>
+  </div>
+  <div id="status" role="status" hidden>
+    <img src="index.icon.png" width="72" height="72" alt="">
+    <h1 id="status-title">리듬 산타</h1>
+    <p id="status-message">게임을 준비하고 있어요.</p>
+    <progress id="status-progress" aria-label="게임 불러오는 중"></progress>
+    <button id="status-retry" type="button" hidden>다시 실행</button>
+    <a id="status-back" class="choice" href="three/" hidden>첫 화면으로 돌아가기</a>
+  </div>
+  <noscript>게임을 열려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+  <script>
+    const sidePads = document.getElementById('side-pads');
+    const wideTouch = matchMedia('(orientation: landscape) and (any-pointer: coarse) and (min-width: 680px)');
+    const pads = [...sidePads.querySelectorAll('button')];
+    const heldPointers = new Map();
+    document.getElementById('canvas').addEventListener('contextmenu', event => event.preventDefault());
+
+    function releasePad(pad, action) {
+      if (!heldPointers.has(pad)) return;
+      heldPointers.delete(pad);
+      pad.classList.remove('is-down');
+      window.xmasSideTouch(Number(pad.dataset.side), action);
+    }
+
+    function cancelSidePads() {
+      pads.forEach(pad => releasePad(pad, 'cancel'));
+    }
+
+    window.xmasSetSidePads = visible => {
+      if (!visible) cancelSidePads();
+      sidePads.hidden = !visible;
+    };
+
+    wideTouch.addEventListener('change', cancelSidePads);
+    window.addEventListener('blur', cancelSidePads);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelSidePads();
+    });
+    for (const pad of pads) {
+      pad.addEventListener('pointerdown', event => {
+        if (sidePads.hidden || !wideTouch.matches || heldPointers.has(pad) || event.button !== 0) return;
+        event.preventDefault();
+        pad.setPointerCapture(event.pointerId);
+        heldPointers.set(pad, event.pointerId);
+        pad.classList.add('is-down');
+        window.xmasSideTouch(Number(pad.dataset.side), 'press');
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        pad.addEventListener(type, event => {
+          if (heldPointers.get(pad) === event.pointerId) {
+            releasePad(pad, type === 'pointerup' ? 'release' : 'cancel');
+          }
+        });
+      }
+      pad.addEventListener('contextmenu', event => event.preventDefault());
+    }
+  </script>
+  <script>
+    const loadingPanel = document.getElementById('status');
+    const progress = document.getElementById('status-progress');
+    const retry = document.getElementById('status-retry');
+    const message = document.getElementById('status-message');
+    // The way back appears only after a failure; while loading it reads as the next step and undoes the start.
+    const statusBack = document.getElementById('status-back');
+    retry.addEventListener('click', () => location.reload());
+
+    function showLoadError(error) {
+      console.error(error);
+      message.textContent = '브라우저에서 게임을 시작하지 못했어요.';
+      progress.hidden = true;
+      retry.hidden = false;
+      statusBack.hidden = false;
+    }
+
+    const params = new URLSearchParams(location.search);
+    // `?qa`: the games publish their clock, notes and boxes so tools/qa-play.js can play with real key and mouse events.
+    window.xmasQa = params.has('qa');
+    const selected = 'delivery';
+    const title = selected === 'delivery' ? '선물배달' : selected === 'punch' ? '선물펀치' : null;
+    window.xmasBackToSelection = () => location.assign('./');
+    window.xmasOpenWorld = runId => location.assign('world/map/' + (runId ? '?run=' + encodeURIComponent(runId) : ''));
+    window.xmasOpenGame = mode => location.assign(mode === 'punch' ? '?guide=punch' : mode === 'delivery' ? '?go=delivery' : '?game=' + encodeURIComponent(mode));
+    window.xmasChooseDestination = () => location.assign('?go=delivery');
+    window.xmasOpenGym = () => location.assign('?gym');
+    window.xmasBackToSelection = window.xmasOpenWorld = window.xmasOpenGame = window.xmasChooseDestination = window.xmasOpenGym
+      = () => location.assign('three/');
+    // 학급 모드: the same games, but every way out leads back to the class map.
+    const inClass = false;
+    let classGame = null;
+    if (inClass) {
+      window.xmasBackToSelection = window.xmasOpenWorld = window.xmasChooseDestination = () => location.assign('?class');
+      window.xmasOpenGame = mode => location.assign('?game=' + encodeURIComponent(mode) + '&class=1');
+    }
+
+    // The game calls this only after its destination receipt has committed.
+    let arrivalOpen = false;
+    window.xmasShowDeliveryArrival = async (json, onClosed) => {
+      if (selected !== 'delivery' || arrivalOpen) {
+        onClosed();
+        return;
+      }
+      const canvas = document.getElementById('canvas');
+      arrivalOpen = true;
+      canvas.inert = true;
+      try {
+        const details = JSON.parse(json);
+        if (inClass) {
+          const [{ showClassArrival }, { growth }, wallet] = await Promise.all([import('./web/class-page.mjs'), import('./web/santa-gym-core.mjs'), walletReady]);
+          await showClassArrival({ ...details, reducedMotion: details.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches },
+            { targets: classGame.view.targets, tier: growth('reindeer', (await wallet.summary()).reindeerExp).tier });
+          return;
+        }
+        const { showDeliveryArrival } = await import('./world/map/delivery-arrival.mjs');
+        await showDeliveryArrival({ ...details,
+          reducedMotion: details.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches });
+      } catch (error) {
+        console.error('배달 도착 장면을 열지 못했어요.', error);
+      } finally {
+        arrivalOpen = false;
+        canvas.inert = false;
+        canvas.focus({ preventScroll: true });
+        onClosed();
+      }
+    };
+
+    // 저사양·고사양: read before the engine starts, because it fixes the canvas size and what the games build.
+    const qualityReady = Promise.all([import('./web/quality.mjs'), import('./web/graphics-answers.mjs')]).then(([quality, graphics]) => {
+      const root = document.documentElement;
+      if (title) {
+        window.xmasQuality = quality.readQuality().mode;
+        quality.limitCanvas(window.xmasQuality);
+        graphics.rememberAnswers();
+        window.xmasFrameReport = choppy => quality.noteRound(choppy, window.xmasQuality);
+      } else {
+        for (const box of document.querySelectorAll('[data-quality]')) {
+          quality.mountQuality(box, { onChange: mode => root.classList.toggle('is-low', mode === 'low') });
+        }
+      }
+    }).catch(error => console.error('화면 모드를 읽지 못했어요.', error));
+
+    // Shared gift wallet. Godot sends JSON commands; the reply comes back only after IndexedDB commits.
+    const walletModule = import('./web/gift-wallet.mjs');
+    const walletReady = walletModule.then(module => {
+      // A practice purse that lives only in this page and never runs dry.
+      const kept = new Map();
+      const slot = (store, key) => store + '/' + key;
+      const read = (store, key) => {
+        const value = kept.get(slot(store, key));
+        if (store !== 'profile' || !value) return value;
+        // Bundles of 10,000, counted as earned so the purse still adds up.
+        const more = Math.max(0, Math.ceil((50_000_000 - value.owned) / 10_000));
+        return { ...value, owned: value.owned + more * 10_000, earnedBundles: value.earnedBundles + more };
+      };
+      const all = async store => [...kept.keys()].filter(key => key.startsWith(store + '/')).map(key => kept.get(key));
+      return module.createWallet({
+        async transact(step) {
+          return step.compute({ read, write: (store, key, value) => kept.set(slot(store, key), value), clear() {} });
+        },
+        get: async (store, key) => read(store, key),
+        all,
+      }, { channel: null });
+    });
+    window.xmasWallet = {
+      request(json, id, callback) {
+        walletReady
+          .then(wallet => (classGame?.game ?? wallet).command(JSON.parse(json)))
+          .then(result => callback(id, JSON.stringify(result)))
+          .catch(error => callback(id, JSON.stringify({ ok: false, code: error.code || 'SAVE_UNAVAILABLE' })));
+      },
+    };
+
+    // The lobby always points at one next move: send what is loaded, else play a song, else punch for more stock.
+    function nextMove(summary, songNeed) {
+      if (summary.ready > 0) return ['world-choice', '보낼 선물 ' + window.walletFormat.shortGifts(summary.ready) + '개를 지도에서 보내요'];
+      if (summary.owned >= songNeed) {
+        return ['tile-delivery', '모은 선물을 싣고 연주해 배달해요.'];
+      }
+      return ['tile-punch', '모은 선물이 부족해요. 선물펀치에서 모아요.'];
+    }
+
+    const shownWallet = {};
+    function setStat(id, text) {
+      const node = document.getElementById(id);
+      if (shownWallet[id] !== undefined && shownWallet[id] !== text) {
+        node.parentElement.parentElement.classList.remove('bump');
+        void node.offsetWidth;
+        node.parentElement.parentElement.classList.add('bump');
+      }
+      shownWallet[id] = text;
+      node.textContent = text;
+    }
+
+    async function showWallet() {
+      const note = document.getElementById('wallet-note');
+      try {
+        const [module, wallet] = await Promise.all([walletModule, walletReady]);
+        const { shortGifts, SONG_LIMITS } = module;
+        window.walletFormat = module;
+        const summary = await wallet.summary();
+        document.getElementById('backup-open').hidden = false;
+        setStat('wallet-owned', shortGifts(summary.owned));
+        setStat('wallet-ready', shortGifts(summary.ready));
+        setStat('wallet-sent', shortGifts(summary.dispatched));
+        wallet.history().then(history => showGymTile(summary, history)).catch(error => console.error(error));
+        const badge = document.getElementById('world-badge');
+        badge.hidden = summary.ready === 0;
+        badge.textContent = shortGifts(summary.ready) + '개 보낼 수 있어요';
+        const [hot, text] = nextMove(summary, Math.min(...Object.values(SONG_LIMITS)) * 10_000);
+        note.textContent = text;
+        note.classList.remove('error');
+        document.getElementById('mission').classList.remove('error');
+        note.dataset.target = hot;
+        showProgress().catch(error => console.error(error));
+        for (const tile of document.querySelectorAll('.tile')) {
+          tile.classList.toggle('hot', tile.id === hot);
+          tile.querySelector('.flag')?.remove();
+          if (tile.id === hot) tile.insertAdjacentHTML('beforeend', '<span class="flag">추천</span>');
+        }
+      } catch (error) {
+        console.error(error);
+        for (const id of ['wallet-owned', 'wallet-ready', 'wallet-sent']) document.getElementById(id).textContent = '–';
+        note.textContent = '이 브라우저에서는 선물 기록을 저장할 수 없어요. 게임은 할 수 있어요.';
+        note.classList.add('error');
+        document.getElementById('mission').classList.add('error');
+        delete note.dataset.target;
+      }
+    }
+    // The account line waits for the wallet, so it always describes the wallet on screen.
+    async function showAccount() {
+      const style = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'web/account-panel.css' });
+      document.head.append(style);
+      await Promise.all([walletReady, new Promise(resolve => { style.onload = style.onerror = resolve; })]);
+      const [panel, account] = await Promise.all([import('./web/account-panel.mjs'), import('./web/santa-account.mjs')]);
+      window.santaAccount = account.usingAccount;
+      await panel.mountAccount({ bar: document.getElementById('account-bar'), dialog: document.getElementById('account'), onPlayer: showClassTile, links: document.getElementById('role-links') });
+    }
+    // Only a class sees its tile. Whether the teacher has it open now is one small question to the server.
+    async function showClassTile(player) {
+      const item = document.getElementById('class-item');
+      item.hidden = !['student', 'teacher'].includes(player.role);
+      const { classView } = await import('./web/santa-account.mjs');
+      const view = await classView().catch(() => null);
+      // Whoever owns a class is its teacher, also when 놀스토리 keeps the account as an ordinary member (its administrators).
+      if (view?.teaches) item.hidden = false;
+      const open = Boolean(view?.round);
+      document.getElementById('class-open').hidden = !open;
+      document.getElementById('tile-class').classList.toggle('is-open', open);
+      const teaches = view?.teaches || player.role === 'teacher';
+      if (teaches) document.getElementById('role-links').hidden = true;
+      document.getElementById('class-title').textContent = teaches ? '교사 페이지' : '학생 페이지';
+      document.getElementById('class-news').textContent = teaches ? (open ? '우리 반 지도와 순위, 학생을 봐요' : '학급 시간을 열고 관리해요')
+        : open ? '우리 반 선물을 함께 모아 보내요' : '우리 반 함께 모으기 · 선생님이 열면 해요';
+    }
+    // How far the last destination is, and how much of the world's children have their gifts.
+    async function showProgress() {
+      const places = await loadPlaces();
+      const total = places.reduce((sum, place) => sum + place.target, 0);
+      const sent = places.reduce((sum, place) => sum + Math.min(place.sent, place.target), 0);
+      if (!sent) return;
+      const done = places.filter(place => place.sent >= place.target).length;
+      document.getElementById('world-pct').textContent = done + '/' + places.length + '곳 완료 · ' + (Math.floor(sent * 10000 / total) / 100) + '%';
+      document.getElementById('world-bar').style.width = Math.max(1.5, sent * 100 / total) + '%';
+      document.getElementById('world-progress').hidden = false;
+      const trip = places.find(place => place.id === localStorage.getItem('santa-destination'));
+      if (!trip) return;
+      document.getElementById('trip-name').textContent = '목적지 ' + trip.name;
+      document.getElementById('trip-pct').textContent = trip.sent >= trip.target ? '완료!' : pct(trip) + ' 채움';
+      document.getElementById('trip-bar').style.width = Math.max(1.5, Math.min(100, trip.sent * 100 / trip.target)) + '%';
+      document.getElementById('trip-progress').hidden = false;
+    }
+
+    // The hint looks like a call to action, so a tap on it opens the tile it points to (the tile stays the keyboard path).
+    document.getElementById('mission').addEventListener('click', () => {
+      const tile = document.getElementById(document.getElementById('wallet-note').dataset.target || '');
+      if (tile) location.assign(tile.getAttribute('href'));
+    });
+
+    // Light snowfall behind the lobby. Skipped for reduced motion and while a game runs.
+    function startSnow() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const canvas = Object.assign(document.createElement('canvas'), { className: 'snow' });
+      canvas.setAttribute('aria-hidden', 'true');
+      document.body.prepend(canvas);
+      const ctx = canvas.getContext('2d');
+      let flakes = [];
+      // Soft dots look the same at one pixel per CSS pixel and cost a ninth of the work on a phone.
+      const density = 1;
+      const resize = () => {
+        canvas.width = innerWidth * density;
+        canvas.height = innerHeight * density;
+        flakes = Array.from({ length: Math.round(innerWidth / 9) }, () => ({
+          x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+          r: (0.6 + Math.random() * 1.8) * density, v: 0.25 + Math.random() * 0.7, w: Math.random() * 6.28,
+        }));
+      };
+      resize();
+      addEventListener('resize', resize);
+      const tick = () => {
+        if (document.body.classList.contains('playing')) return;
+        if (document.documentElement.classList.contains('is-low')) {
+          setTimeout(() => requestAnimationFrame(tick), 500);
+          return;
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffffcc';
+        for (const f of flakes) {
+          f.y += f.v * density;
+          f.w += 0.01;
+          f.x += Math.sin(f.w) * 0.3 * density;
+          if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, 6.283);
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+
+    // Backup and restore (contract v1). Restoring replaces the whole wallet after the file is checked and compared.
+    const backupDialog = document.getElementById('backup');
+    const backupMsg = document.getElementById('backup-msg');
+    let pendingBackup = null;
+    const BACKUP_REASONS = {
+      format: '리듬 산타 선물 기록 파일이 아니에요.',
+      version: '이 버전에서 읽을 수 없는 기록 파일이에요. 새로고침한 뒤 다시 시도해 주세요.',
+      dataset: '다른 인구 자료로 만든 기록이라 불러올 수 없어요.',
+      balance: '선물 수가 서로 맞지 않는 파일이에요. 원래 파일인지 확인해 주세요.',
+      history: '보낸 기록과 잔액이 맞지 않는 파일이에요. 원래 파일인지 확인해 주세요.',
+      delivery: '나라·지역 기록이 올바르지 않은 파일이에요.',
+      locked: '아직 열리지 않은 연령대 기록이 들어 있는 파일이에요.',
+      profile: '기록 정보가 올바르지 않은 파일이에요.',
+      size: '파일이 너무 커요. 리듬 산타에서 저장한 파일인지 확인해 주세요.',
+    };
+    function say(text, error = false) {
+      backupMsg.textContent = text;
+      backupMsg.classList.toggle('error', error);
+    }
+    async function childTargets() {
+      try {
+        const { REGION_FIELDS, regions } = await import('./world/map/data/regions.mjs');
+        const id = REGION_FIELDS.indexOf('id');
+        const children = REGION_FIELDS.indexOf('children');
+        return Object.fromEntries(regions.map(row => [row[id], row[children]]));
+      } catch {
+        return undefined; // the map data is optional for the check; balances and history are always verified
+      }
+    }
+    async function saveBackup() {
+      const wallet = await walletReady;
+      const backup = await wallet.exportBackup();
+      const day = new Date(backup.exportedAt);
+      const stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+      const link = Object.assign(document.createElement('a'), { href: url, download: '리듬산타-선물기록-' + stamp + '.json' });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      say('백업 파일을 저장했어요. 다운로드 폴더를 확인해 주세요.');
+    }
+    function compareRows(now, file) {
+      const { formatGifts } = window.walletFormat;
+      const date = value => value ? new Date(value).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '지금';
+      const rows = [
+        ['저장 시각', '지금', date(file.exportedAt)],
+        ['모은 선물', formatGifts(now.owned), formatGifts(file.owned)],
+        ['보낼 선물', formatGifts(now.ready), formatGifts(file.ready)],
+        ['보낸 선물', formatGifts(now.dispatched), formatGifts(file.dispatched)],
+        ['완료한 지역', now.completedChild + '곳', file.completedChild + '곳'],
+      ];
+      const body = document.getElementById('backup-rows');
+      body.replaceChildren(...rows.map(cells => {
+        const tr = document.createElement('tr');
+        cells.forEach((text, index) => tr.append(Object.assign(document.createElement(index ? 'td' : 'th'), { textContent: text })));
+        return tr;
+      }));
+    }
+    async function readBackupFile(file) {
+      pendingBackup = null;
+      document.getElementById('backup-compare').hidden = true;
+      if (!file) return;
+      const module = await walletModule;
+      if (file.size > module.BACKUP_MAX_BYTES) return say(BACKUP_REASONS.size, true);
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch {
+        return say(BACKUP_REASONS.format, true);
+      }
+      const targets = await childTargets();
+      const checked = module.checkBackup(data, { targets });
+      if (!checked.ok) return say(BACKUP_REASONS[checked.reason] || BACKUP_REASONS.format, true);
+      const wallet = await walletReady;
+      compareRows(await wallet.summary(), checked.summary);
+      pendingBackup = { data, targets };
+      document.getElementById('backup-compare').hidden = false;
+      say('파일을 확인했어요. 두 기록을 비교한 뒤 바꿀지 정해 주세요.');
+    }
+    async function applyBackup() {
+      if (!pendingBackup) return;
+      const wallet = await walletReady;
+      const result = await wallet.restore(pendingBackup.data, { targets: pendingBackup.targets });
+      if (!result.ok) return say(BACKUP_REASONS[result.reason] || '기록을 바꾸지 못했어요. 다시 시도해 주세요.', true);
+      pendingBackup = null;
+      document.getElementById('backup-compare').hidden = true;
+      document.getElementById('backup-file').value = '';
+      say('백업 기록으로 바꿨어요.');
+      showWallet();
+    }
+    function guard(task) {
+      return (...args) => task(...args).catch(error => {
+        console.error(error);
+        say('이 브라우저에서는 선물 기록을 다룰 수 없어요.', true);
+      });
+    }
+    document.getElementById('backup-open').addEventListener('click', () => {
+      // An account's record is replaced only from the account window, where both records are compared.
+      const account = Boolean(window.santaAccount?.());
+      document.getElementById('backup-pick').hidden = account;
+      say(account ? '계정 기록은 파일로 저장만 할 수 있어요. 파일로 복원하려면 먼저 로그아웃해 주세요.' : '');
+      backupDialog.showModal();
+    });
+    document.getElementById('backup-close').addEventListener('click', () => backupDialog.close());
+    document.getElementById('backup-save').addEventListener('click', guard(saveBackup));
+    document.getElementById('backup-save-current').addEventListener('click', guard(saveBackup));
+    document.getElementById('backup-file').addEventListener('change', guard(event => readBackupFile(event.target.files[0])));
+    document.getElementById('backup-apply').addEventListener('click', guard(applyBackup));
+
+    // Destinations come from the world map data and this device's delivery records.
+    async function loadPlaces() {
+      const [{ REGION_FIELDS, regions }, wallet] = await Promise.all([import('./world/map/data/regions.mjs'), walletReady]);
+      const at = name => REGION_FIELDS.indexOf(name);
+      const sent = await wallet.deliveries();
+      return regions.map(row => ({ id: row[at('id')], name: row[at('name')], region: row[at('region')],
+        aliases: String(row[at('aliases')] || '').toLowerCase(), target: row[at('children')], sent: sent[row[at('id')]] || 0 }))
+        .filter(place => place.target > 0);
+    }
+    // 받침이 있으면 '으로', 없거나 ㄹ 받침이면 '로'.
+    function withRo(word) {
+      const code = word.charCodeAt(word.length - 1) - 0xac00;
+      const batchim = code >= 0 && code < 11172 ? code % 28 : 0;
+      return word + (batchim && batchim !== 8 ? '으로' : '로');
+    }
+    const pct = place => place.sent >= place.target ? '100%' : (Math.floor(place.sent * 10000 / place.target) / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+
+    // Keep progress-based picks and highlight Korea while it can still receive gifts.
+    // `luck` is drawn once per visit so the cards don't reshuffle when the player taps one.
+    function suggest(places, luck) {
+      const open = places.filter(place => place.sent < place.target);
+      const picks = [];
+      const add = (place, tag) => { if (place && !picks.some(item => item.place.id === place.id)) picks.push({ place, tag }); };
+      const started = open.filter(place => place.sent > 0);
+      add(started.sort((a, b) => b.sent / b.target - a.sent / a.target)[0], '배달 이어가기');
+      add([...open].sort((a, b) => (a.target - a.sent) - (b.target - b.sent))[0], '금방 완료');
+      add([...open].sort((a, b) => (b.target - b.sent) - (a.target - a.sent))[0], '기다리는 어린이 최다');
+      const available = open.filter(place => !picks.some(item => item.place.id === place.id));
+      const korea = available.find(place => place.id === '410');
+      const fresh = available.filter(place => place.sent === 0);
+      add(korea ?? fresh[Math.floor(luck * fresh.length)], korea ? '추천' : '첫 배달 추천');
+      for (const place of open) { if (picks.length >= 4) break; add(place, ''); }
+      return picks.slice(0, 4);
+    }
+
+    async function showTrip() {
+      document.getElementById('game-picker').hidden = true;
+      document.getElementById('trip').hidden = false;
+      startSnow();
+      const list = document.getElementById('places');
+      const go = document.getElementById('trip-go');
+      const search = document.getElementById('trip-search');
+      let places = [];
+      const luck = Math.random();
+      const lastTrip = localStorage.getItem('santa-destination') || '';
+      let chosen = lastTrip;
+      const fmt = window.walletFormat?.shortGifts ?? (await walletModule).shortGifts;
+      const render = items => {
+        list.replaceChildren(...items.map(({ place, tag }) => {
+          const li = document.createElement('li');
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'place';
+          card.setAttribute('aria-pressed', String(place.id === chosen));
+          const left = place.target - place.sent;
+          card.innerHTML = '<b></b><span class="tag"></span><small></small><span class="bar"><i></i></span>';
+          card.querySelector('b').textContent = place.name;
+          card.querySelector('.tag').textContent = tag;
+          card.querySelector('.tag').hidden = !tag;
+          card.querySelector('small').textContent = place.region + ' · ' + (left > 0 ? '아이 ' + fmt(left) + '명 남음' : '모두 받았어요') + ' · ' + pct(place);
+          card.querySelector('.bar i').style.width = Math.min(100, place.sent * 100 / place.target) + '%';
+          card.addEventListener('click', () => { chosen = place.id; refresh(); });
+          li.append(card);
+          return li;
+        }));
+        if (!items.length) list.innerHTML = '<li class="empty">찾는 나라·지역이 없어요. 다른 이름으로 찾아봐요.</li>';
+      };
+      const current = () => {
+        const query = search.value.trim().toLowerCase();
+        if (!query) {
+          const items = suggest(places, luck);
+          const kept = places.find(place => place.id === chosen);
+          // A destination picked from search stays on screen: it takes the last card, not a suggestion above it.
+          if (kept && !items.some(item => item.place.id === kept.id)) items.splice(Math.min(3, items.length), 1, { place: kept, tag: kept.id === lastTrip ? '지난 목적지' : '고른 나라' });
+          return items.slice(0, 4);
+        }
+        return places.filter(place => place.name.toLowerCase().includes(query) || place.aliases.includes(query))
+          .slice(0, 4).map(place => ({ place, tag: '' }));
+      };
+      const refresh = () => {
+        render(current());
+        const place = places.find(item => item.id === chosen);
+        go.disabled = !place;
+        go.textContent = place ? withRo(place.name) + ' 출발!' : '나라·지역을 골라요';
+      };
+      search.addEventListener('input', refresh);
+      go.addEventListener('click', () => {
+        if (!chosen) return;
+        localStorage.setItem('santa-destination', chosen);
+        location.assign('?game=delivery&area=' + encodeURIComponent(chosen));
+      });
+      try {
+        places = await loadPlaces();
+        if (!places.some(place => place.id === chosen)) chosen = '';
+        refresh();
+      } catch (error) {
+        console.error(error);
+        list.innerHTML = '<li class="empty">나라 목록을 불러오지 못했어요. 목적지 없이 연주할 수 있어요.</li>';
+      }
+    }
+
+    // Lobby tile: the two small figures at their current body and `산타 Lv 12 · 순록 Lv 7`.
+    async function showGymTile(summary, history = []) {
+      const { growth } = await import('./web/santa-gym-core.mjs');
+      const santa = growth('santa', summary.santaExp);
+      const reindeer = growth('reindeer', summary.reindeerExp);
+      document.getElementById('gym-face-santa').src = 'web/gym/santa-t' + santa.tier + '-face.webp';
+      document.getElementById('gym-face-reindeer').src = 'web/gym/reindeer-t' + reindeer.tier + '-face.webp';
+      const { gymView, readSeen } = await import('./web/gym-page.mjs');
+      const { fresh } = gymView({ summary, history, seen: readSeen() });
+      const news = document.getElementById('gym-news');
+      news.hidden = !fresh;
+      news.textContent = '새 소식 ' + fresh;
+      document.getElementById('gym-levels').textContent = '산타 Lv ' + santa.level + ' · 순록 Lv ' + reindeer.level;
+    }
+
+    // `?gym`: the gym page, before any engine. `?gym&santa=EXP&reindeer=EXP[&seen=L,L]` previews without the wallet.
+    async function showGym() {
+      const root = document.getElementById('gym');
+      document.getElementById('game-picker').hidden = true;
+      root.hidden = false;
+      document.title = '산타 체육관 · 리듬 산타';
+      const style = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'web/gym-page.css' });
+      document.head.append(style);
+      const loaded = new Promise(resolve => { style.onload = style.onerror = resolve; });
+      const count = name => { const value = Number(params.get(name)); return Number.isSafeInteger(value) && value >= 0 ? value : 0; };
+      const preview = params.has('santa') || params.has('reindeer');
+      try {
+        const [{ mountGym }, core] = await Promise.all([import('./web/gym-page.mjs'), import('./web/gift-wallet-core.mjs')]);
+        let summary;
+        let history = [];
+        let now = Date.now();
+        if (preview) {
+          summary = { santaExp: count('santa'), reindeerExp: count('reindeer'), completedChild: count('hearts'), vigorLeft: { santa: 300, reindeer: 700 } };
+          // &today=2026-12-24, &recent=punch|song|perfect, &away=DAYS: every situation without touching the wallet.
+          if (/^\d{4}-\d\d-\d\d$/.test(params.get('today') ?? '')) now = new Date(params.get('today') + 'T12:00:00').getTime();
+          const recent = params.get('recent');
+          const at = now - 60_000;
+          if (recent === 'punch') history.push({ kind: 'punch', bundles: 90, gifts: 900_000, revision: 2, at });
+          if (recent === 'song' || recent === 'perfect') history.push({ kind: 'delivery', songId: 'carol', bundles: 69, gifts: 1_070_000,
+            loadBundles: 69, grade: recent === 'perfect' ? 'perfect' : 'good', revision: 2, at });
+        } else {
+          const wallet = await walletReady;
+          [summary, history] = await Promise.all([wallet.summary(), wallet.history()]);
+        }
+        summary.areaCount = core.AREA_COUNT;
+        const seen = params.get('seen')?.split(',').map(Number);
+        await loaded;
+        mountGym(root, { summary, history, now, preview,
+          seen: seen?.length === 2 ? { santa: seen[0], reindeer: seen[1], visit: now - (count('away') || 1) * 86_400_000 } : preview ? null : undefined });
+      } catch (error) {
+        console.error(error);
+        root.innerHTML = '<p class="gym-state error">선물 기록을 읽지 못해 체육관을 열 수 없어요.</p><a class="choice" href="./">첫 화면으로</a>';
+      }
+      if (!preview) walletReady.then(wallet => wallet.subscribe(() => location.reload())).catch(() => {});
+    }
+
+    function classStyle() {
+      const style = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'web/class-page.css' });
+      document.head.append(style);
+      return new Promise(resolve => { style.onload = style.onerror = resolve; });
+    }
+    // `?admin`: counts for the operators, in the class page's look.
+    async function showAdmin() {
+      const root = document.getElementById('class');
+      document.getElementById('game-picker').hidden = true;
+      root.hidden = false;
+      root.setAttribute('aria-label', '운영 현황');
+      document.title = '운영 현황 · 리듬 산타';
+      const [{ mountAdmin }] = await Promise.all([import('./web/admin-page.mjs'), classStyle()]);
+      await mountAdmin(root);
+    }
+    // `?class`: the class map, for students and the teacher's screen.
+    async function showClass() {
+      const root = document.getElementById('class');
+      document.getElementById('game-picker').hidden = true;
+      root.hidden = false;
+      document.title = '우리 반 함께 모으기 · 리듬 산타';
+      try {
+        const [{ mountClass }, wallet] = await Promise.all([import('./web/class-page.mjs'), walletReady, classStyle()]);
+        await mountClass(root, { wallet });
+      } catch (error) {
+        console.error(error);
+        root.innerHTML = '<p class="class-note">우리 반 지도를 열지 못했어요.</p><a class="choice" href="./">첫 화면으로</a>';
+      }
+    }
+    // `?game=...&class=1`: the class must be open before the engine starts. Otherwise the class page tells why.
+    async function prepareClass() {
+      const [{ prepareClassGame }, wallet] = await Promise.all([import('./web/class-mode.mjs'), walletReady, classStyle()]);
+      classGame = await prepareClassGame(wallet, { closed: () => location.assign('?class') }).catch(error => { console.error(error); return null; });
+      if (!classGame) { location.replace('?class'); return new Promise(() => {}); }
+      if (selected === 'delivery') window.xmasDestination = classGame.destination;
+    }
+
+    // `?game=delivery&area=ID`: hand the destination to the game before the engine starts.
+    async function prepareDestination(areaId) {
+      try {
+        const places = await loadPlaces();
+        const place = places.find(item => item.id === areaId);
+        if (place) window.xmasDestination = { areaId: place.id, name: place.name, target: place.target, sent: place.sent };
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    if (title) {
+      document.getElementById('game-picker').hidden = true;
+      document.getElementById('status-title').textContent = title;
+      document.body.classList.add('playing');
+      document.getElementById('canvas').hidden = false;
+      document.querySelector('.surround').hidden = false;
+      loadingPanel.hidden = false;
+      const engineScript = document.createElement('script');
+      engineScript.src = 'index.js';
+      engineScript.onerror = showLoadError;
+      engineScript.onload = async () => {
+        try {
+          const missing = Engine.getMissingFeatures({ threads: false });
+          if (missing.length) throw new Error(missing.join(', '));
+          await new Engine({
+            executable: 'index',
+            mainPack: 'three/delivery.pck',
+            fileSizes: {"index.wasm":39514754,"three/delivery.pck":9397348},
+            onProgress(current, total) {
+              if (total <= 0) return;
+              progress.max = total;
+              progress.value = current;
+            },
+          }).startGame();
+          loadingPanel.remove();
+          // Godot titles the tab with its project name, which also names the save folder, so it
+          // stays "산타의 선물 박자" there; the shell shows the current game names instead.
+          document.title = title + ' · 리듬 산타';
+          if (selected === 'delivery' && window.xmasDestination && !inClass) {
+            import('./world/map/delivery-arrival.mjs')
+              .then(module => module.prepareDeliveryArrival())
+              .catch(error => console.warn('배달 장면 미리 읽기 실패', error));
+          }
+        } catch (error) {
+          showLoadError(error);
+        }
+      };
+      const area = selected === 'delivery' && !inClass ? params.get('area') : null;
+      (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => qualityReady).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
+    } else if (params.has('class')) {
+      showClass();
+    } else if (params.has('admin')) {
+      showAdmin();
+    } else if (params.has('gym')) {
+      showGym();
+    } else if (params.get('go') === 'delivery') {
+      showTrip();
+    } else if (params.get('guide') === 'punch') {
+      document.getElementById('game-picker').hidden = true;
+      document.getElementById('punch-guide').hidden = false;
+      startSnow();
+      Promise.all([walletModule, walletReady]).then(async ([module, wallet]) => {
+        document.getElementById('punch-owned').textContent = module.shortGifts((await wallet.summary()).owned) + '개';
+        document.getElementById('punch-purse').hidden = false;
+      }).catch(() => {});
+    } else {
+      showWallet();
+      startSnow();
+      showAccount().catch(error => console.error(error));
+      window.addEventListener('pageshow', event => { if (event.persisted) showWallet(); });
+      walletReady.then(wallet => wallet.subscribe(showWallet)).catch(() => {});
+    }
+  </script>
+</body>
+</html>
