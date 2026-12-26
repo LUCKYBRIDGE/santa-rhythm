@@ -43,6 +43,7 @@ func fixture() -> Chart:
 		"spans":[[8,60],[1,64],[1,67],[2,-1],[4,65]]})
 
 func run() -> void:
+	test_three_columns()
 	test_relief()
 	test_handover()
 	test_score_handover()
@@ -620,6 +621,39 @@ func test_two_hands() -> void:
 			chords += 1
 	check(chords >= 20 and holds >= 5, "The hardest song mixes chords with holds under the melody")
 
+## 세 칸 시안: the same notes in three columns, no column pressed twice in a row, and each pad heard on its own.
+func test_three_columns() -> void:
+	var two: Chart = Chart.load_song("res://assets/audio/bells.json", 3.0)
+	var three: Chart = Chart.load_song("res://assets/audio/bells.json", 3.0, 3)
+	check(three.lanes.size() == 3 and three.notes.size() == two.notes.size() and three.duration_seconds == two.duration_seconds,
+		"Three columns must keep the song's notes and length")
+	for column in three.lanes:
+		for i in range(1, column.size()):
+			check(column[i].tick - column[i - 1].tick - column[i - 1].ticks >= 1, "No column is pressed again without a rest between")
+	var track := Track.new()
+	track.size = Vector2(720, 1280)
+	track.chart = three
+	for x in range(0, 720, 3):
+		for y in [600.0, 1000.0, 1150.0, 1279.0]:
+			check(track.pad_at(Vector2(x, y)) == x / 240, "Every touch below the road belongs to exactly one of the three columns")
+	track.free()
+	# Every other pad, pressed right on a note, must leave that note alone.
+	for note in three.notes:
+		for pad in range(3):
+			var judge := Judge.new(three)
+			judge.advance(note.start)
+			judge.press(pad, 7, note.start)
+			check(judge.is_holding(note) == (pad == note.lane), "Only a note's own pad may play it")
+	# Another finger pressing and lifting next door must not cut a held note.
+	var hold: Chart.Entry = three.notes.filter(func(note): return note.ticks >= 4)[0]
+	var pressed := Judge.new(three)
+	pressed.advance(hold.start)
+	pressed.press(hold.lane, 1, hold.start)
+	for step in range(6):
+		pressed.press((hold.lane + 1 + step % 2) % 3, 10 + step, hold.start + 0.01 * step)
+		pressed.release(10 + step, hold.start + 0.01 * step + 0.005)
+	check(pressed.is_holding(hold), "Fingers in the other columns must not release a held note")
+
 func test_player_melody(game) -> void:
 	game.music.stop()
 	var first: Chart.Entry = game.chart.notes[0]
@@ -628,7 +662,7 @@ func test_player_melody(game) -> void:
 	var melody = game.melody
 	game.elapsed = first.start
 	game.press_pad(1, 21)
-	check(melody.held == [null, null], "A wrong-lane press must be silent")
+	check(melody.held == [null, null, null], "A wrong-lane press must be silent")
 	game.press_pad(0, 20)
 	check(melody.held[0] == first and melody.voices[0].playing, "A right-lane press should play the first note")
 	check(is_equal_approx(melody.voices[0].pitch_scale, pow(2.0, 4.0 / 12.0)), "The first note should sound at the chart's E pitch")
@@ -641,17 +675,17 @@ func test_player_melody(game) -> void:
 	game.press_pad(1, 22)
 	game.elapsed = third.start - 0.09
 	game.press_pad(0, 23)
-	check(melody.held == [third, second], "A new input should work while the previous lane is held")
+	check(melody.held == [third, second, null], "A new input should work while the previous lane is held")
 	check(melody.voices[0].volume_db < full_volume, "An early press should sound softer than a well-timed press")
 	melody.advance(second.finish)
-	check(melody.held == [third, null], "A prolonged hold must stop sounding at the note's boundary")
+	check(melody.held == [third, null, null], "A prolonged hold must stop sounding at the note's boundary")
 	game.judge.advance(second.release_deadline(second.finish) + 0.01)
 	game.elapsed = second.release_deadline(second.finish) + 0.02
 	game.end_contact(22)
 	check(melody.held[0] == third, "An expired contact must not silence an overlapping melody note")
 
 	game.pause_game()
-	check(melody.held == [null, null] and not melody.voices[0].playing and not melody.voices[1].playing, "Pausing must stop all melody voices")
+	check(melody.held == [null, null, null] and not melody.voices[0].playing and not melody.voices[1].playing, "Pausing must stop all melody voices")
 	game.start_round("jingle")
 	game.music.stop()
 	var rest: Chart.Entry = game.chart.rests[0]
@@ -661,7 +695,7 @@ func test_player_melody(game) -> void:
 	game.press_pad(1, 25)
 	game.press_at(Vector2(360.0, 1220.0), 26)
 	check(not game.pad_contacts.has(26), "The gap between the two controls has no action")
-	check(game.melody.held == [null, null], "Rests and missed notes should never trigger the melody")
+	check(game.melody.held == [null, null, null], "Rests and missed notes should never trigger the melody")
 	for name in ["carol", "practice"]:
 		game.start_round(name)
 		game.music.stop()

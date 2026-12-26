@@ -387,11 +387,13 @@ func make_house(note: Chart.Entry) -> Dictionary:
 		shapes[key] = house_shape(key)
 	var shape: Dictionary = shapes[key]
 	var home := Node3D.new()
-	home.position.x = -2.08 if note.lane == 0 else 2.08
+	# The middle of three columns takes turns between the two sides of the street.
+	var left := note.lane == 0 or (note.lane == 1 and chart.lanes.size() > 2 and note.id % 2 == 0)
+	home.position.x = -2.08 if left else 2.08
 	home.position.x += sin(note.id * 2.6) * 0.12
 	# Houses of one shape still stand a little taller or shorter than each other.
 	home.scale = Vector3(0.65, 0.65 * (1.0 + sin(note.id * 1.4) * 0.045), 0.65)
-	home.rotation.y = deg_to_rad(8.0 if note.lane == 0 else -8.0) + sin(note.id) * 0.08
+	home.rotation.y = deg_to_rad(8.0 if left else -8.0) + sin(note.id) * 0.08
 	add_child(home)
 
 	var window := material(Color("#c5a078"))

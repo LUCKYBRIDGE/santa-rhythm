@@ -16,7 +16,7 @@ const INK := Color("#e9e4fc")
 const GOLD := Color("#ffd385")
 const REST := Color("#a5ded0")
 # Note heads take the colour of the hand that plays them, matching the left and right pads.
-const HANDS := [Color("#ffb3e1"), Color("#9fe4ff")]
+const HANDS := [Color("#ffb3e1"), Color("#d3ee9c"), Color("#9fe4ff")]
 const ROW_HEIGHT := 168.0
 
 var chart: Chart
@@ -88,7 +88,7 @@ func draw_bar(bar: int, current_tick: float, current: bool) -> void:
 		var note_x := first_note_x + maxi(0, entry.tick - start_tick) * tick_width
 		var playing := time >= entry.start and time < entry.finish
 		var holding := judge != null and judge.is_holding(entry)
-		var color: Color = (REST if entry.pitch < 0 else GOLD) if playing or holding else (INK if entry.pitch < 0 else HANDS[entry.lane])
+		var color: Color = (REST if entry.pitch < 0 else GOLD) if playing or holding else (INK if entry.pitch < 0 else HANDS[entry.lane * 2 / (chart.lanes.size() - 1)])
 		if (playing or holding) and not entry.extra:
 			note_highlight.bg_color = Color(color, 0.19 if holding else 0.10)
 			draw_style_box(note_highlight, Rect2(note_x - 14.0, 38.0, visible_ticks * tick_width + 10.0, 95.0))

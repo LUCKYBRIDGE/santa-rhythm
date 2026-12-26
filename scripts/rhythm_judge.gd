@@ -13,14 +13,15 @@ var results: Dictionary = {}
 var contacts: Dictionary = {}
 var active: Dictionary = {}
 var interrupted: Dictionary = {}
-var candidates: Array[int] = [0, 0]
+var candidates: Array[int] = []
 var last_pressed: Chart.Entry
 
 func _init(song: Chart) -> void:
 	chart = song
+	candidates.resize(chart.lanes.size())
 
 func press(pad: int, contact: int, time: float, score_mode := false) -> bool:
-	if pad < 0 or pad > 1 or contacts.has(contact):
+	if pad < 0 or pad >= chart.lanes.size() or contacts.has(contact):
 		return false
 	# A touch beginning during a rest cannot be carried forward to the next note.
 	contacts[contact] = -1
@@ -59,7 +60,7 @@ func hold_on_pad(holds: Dictionary, pad: int) -> Chart.Entry:
 func press_candidate(pad: int, time: float, score_mode: bool, preview := false) -> Chart.Entry:
 	var chosen: Chart.Entry
 	var distance := INF
-	for lane in range(2):
+	for lane in range(chart.lanes.size()):
 		if (not score_mode and lane != pad) or active.has(lane) or interrupted.has(lane):
 			continue
 		var notes: Array = chart.lanes[lane]
@@ -206,7 +207,7 @@ func cancel(contact: int, time: float) -> void:
 		finish(note, "miss", "canceled", maxf(note.finish, time), 0.0, {}, active[note.lane]["pad"])
 
 func advance(time: float) -> void:
-	for lane in range(2):
+	for lane in range(chart.lanes.size()):
 		if interrupted.has(lane) and time > float(interrupted[lane]["resume_by"]) + EPSILON:
 			resolve_interruption(lane)
 		if active.has(lane):
@@ -233,11 +234,11 @@ func rewind(time: float) -> void:
 	active.clear()
 	interrupted.clear()
 	last_pressed = null
-	candidates = [0, 0]
+	candidates.fill(0)
 	for note in chart.notes:
 		if note.start >= time - EPSILON:
 			results.erase(note.id)
-	for lane in range(2):
+	for lane in range(chart.lanes.size()):
 		var track: Array = chart.lanes[lane]
 		while candidates[lane] < track.size() and results.has(track[candidates[lane]].id):
 			candidates[lane] += 1

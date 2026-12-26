@@ -17,9 +17,9 @@ const PAD_TOP := 1096.0
 const PAD_GAP := 14.0
 const COUNT_CENTER := 977.0
 const SCORE_COUNT_CENTER := 809.0
-const PAD_NAMES := ["왼쪽", "오른쪽"]
-const PAD_COLORS := [Color("#391f44"), Color("#213a59")]
-const LANE_ACCENTS := [Color("#fac0e6"), Color("#afeaff")]
+const PAD_NAMES := ["왼쪽", "가운데", "오른쪽"]
+const PAD_COLORS := [Color("#391f44"), Color("#33432a"), Color("#213a59")]
+const LANE_ACCENTS := [Color("#fac0e6"), Color("#d3ee9c"), Color("#afeaff")]
 const HALF_WIDTH := 314.0
 const LOOK_AHEAD := 8.5
 const BOX_EXIT_SPEED := 550.0
@@ -29,7 +29,7 @@ const GOLD := Color("#ffd299")
 const LILAC := Color("#c8b6ed")
 const NIGHT := Color("#111632")
 const NOTE_INK := Color("#14121c")
-const NOTE_COLORS := [Color("#efb9d9"), Color("#b5ddf4")]
+const NOTE_COLORS := [Color("#efb9d9"), Color("#cde3a0"), Color("#b5ddf4")]
 const HELD_FILL := Color("#ffda87")
 const RECOVERY_INK := Color("#a0efdc")
 const NOTE_NAMES := {1: "8분", 2: "4분", 3: "점4분", 4: "2분", 6: "점2분", 8: "온"}
@@ -65,11 +65,11 @@ var departing_boxes: Dictionary = {}
 # Entries before this one are over, so a long song costs the same at its end as at its start.
 var first_entry := 0
 var entry_clock := -INF
-var notices: Array[Dictionary] = [{}, {}]
-var hit_timers: Array[float] = [0.0, 0.0]
-var accepted_hits: Array[bool] = [false, false]
-var release_timers: Array[float] = [0.0, 0.0]
-var pad_down: Array[int] = [0, 0]
+var notices: Array[Dictionary] = [{}, {}, {}]
+var hit_timers: Array[float] = [0.0, 0.0, 0.0]
+var accepted_hits: Array[bool] = [false, false, false]
+var release_timers: Array[float] = [0.0, 0.0, 0.0]
+var pad_down: Array[int] = [0, 0, 0]
 var snow: Array[Vector4] = []
 var departure := Vector2(360, 393)
 var launch_timer := 0.0
@@ -90,10 +90,10 @@ const VERDICT_Y := 972.0
 const WAVE_TIME := 0.55
 const FLINCH_TIME := 0.24
 var bursts: Array[Dictionary] = []
-var pad_push: Array[float] = [0.0, 0.0]
+var pad_push: Array[float] = [0.0, 0.0, 0.0]
 var wave_left := 0.0
 var wave_tint := GOLD
-var flinch: Array[float] = [0.0, 0.0]
+var flinch: Array[float] = [0.0, 0.0, 0.0]
 var callout := ""
 var callout_tint := GOLD
 var callout_left := 0.0
@@ -121,7 +121,7 @@ var moving := Node2D.new()
 var panel := Still.new()
 var progress_line := Still.new()
 var measure_box := Still.new()
-var pads: Array[Still] = [Still.new(), Still.new()]
+var pads: Array[Still] = [Still.new(), Still.new(), Still.new()]
 var rest_box := Still.new()
 var words := Node2D.new()
 
@@ -152,7 +152,7 @@ func _ready() -> void:
 	rest_style.set_border_width_all(2)
 	rest_style.set_corner_radius_all(21)
 
-	for layer: Node2D in [road, moving, panel, progress_line, measure_box, pads[0], pads[1], rest_box, words]:
+	for layer: Node2D in [road, moving, panel, progress_line, measure_box, pads[0], pads[1], pads[2], rest_box, words]:
 		layer.hide()
 		add_child(layer)
 	moving.draw.connect(paint_on.bind(moving, draw_moving))
@@ -176,7 +176,7 @@ func clear_effects() -> void:
 	count_visible = false
 	departing_boxes.clear()
 	entry_clock = INF
-	notices = [{}, {}]
+	notices = [{}, {}, {}]
 	hit_timers.fill(0.0)
 	accepted_hits.fill(false)
 	release_timers.fill(0.0)
@@ -197,7 +197,7 @@ func touch(pad: int, accepted: bool) -> void:
 
 func burst_press(lane: int, exact: bool) -> void:
 	add_burst({"lane": lane, "age": 0.0, "life": PRESS_BURST, "rank": 4 if exact else 1, "press": true,
-		"tint": IVORY if exact else LANE_ACCENTS[lane]})
+		"tint": IVORY if exact else LANE_ACCENTS[tone(lane)]})
 
 func add_burst(burst: Dictionary) -> void:
 	if bursts.size() >= MAX_BURSTS:
@@ -262,7 +262,7 @@ func update_effects(delta: float) -> void:
 			departing_boxes.erase(id)
 	for pad in range(PAD_NAMES.size()):
 		hit_timers[pad] = maxf(0.0, hit_timers[pad] - delta)
-	for lane in range(2):
+	for lane in range(columns()):
 		release_timers[lane] = maxf(0.0, release_timers[lane] - delta)
 
 func advance_gifts() -> Array[Dictionary]:
@@ -284,7 +284,7 @@ func _draw() -> void:
 	if result_rank >= 0 and not reduced_effects:
 		draw_result_fireworks()
 	var showing := gameplay and chart != null
-	for layer: Node2D in [road, moving, panel, progress_line, measure_box, pads[0], pads[1], rest_box, words]:
+	for layer: Node2D in [road, moving, panel, progress_line, measure_box, pads[0], pads[1], pads[2], rest_box, words]:
 		layer.visible = showing
 	if not showing:
 		return
@@ -444,10 +444,11 @@ func draw_road() -> void:
 	for side in [-1.0, 1.0]:
 		var top_edge := Vector2(middle + side * side_top, distant)
 		var bottom_edge := Vector2(middle + side * side_bottom, HIT)
-		var edge: Color = LANE_ACCENTS[0] if side < 0.0 else LANE_ACCENTS[1]
+		var edge: Color = LANE_ACCENTS[0] if side < 0.0 else LANE_ACCENTS[2]
 		Specks.line(pen, top_edge, bottom_edge, Color(edge, 0.16), 12.0)
 		Specks.line(pen, top_edge, bottom_edge, Color(edge, 0.54), 2.6)
-	Specks.line(pen, Vector2(middle, distant), Vector2(middle, HIT), Color(IVORY, 0.48), 2.2)
+	for lane in range(1, columns()):
+		Specks.line(pen, Vector2(middle + side_top * edge_of(lane), distant), Vector2(middle + side_bottom * edge_of(lane), HIT), Color(IVORY, 0.48), 2.2)
 
 func draw_track() -> void:
 	var distant := project_y(LOOK_AHEAD)
@@ -506,17 +507,18 @@ func draw_track() -> void:
 	Specks.line(pen, Vector2(middle-side_bottom,HIT), Vector2(middle+side_bottom,HIT),
 		Color(1.0,0.62,0.25,0.30+pulse*0.19), 16.0)
 	Specks.line(pen, Vector2(middle-side_bottom,HIT), Vector2(middle+side_bottom,HIT), GOLD.lerp(IVORY,pulse), 5.0)
-	for lane in range(2):
-		var x := middle + (-side_bottom if lane == 0 else 0.0)
+	var lane_span := side_bottom * 2.0 / columns()
+	for lane in range(columns()):
+		var x := middle + side_bottom * edge_of(lane)
 		var strike := hit_timers[lane] / 0.21 if accepted_hits[lane] else 0.0
 		if strike > 0.0:
-			Specks.line(pen, Vector2(x,HIT+4.0), Vector2(x+side_bottom,HIT+4.0), Color(LANE_ACCENTS[lane], strike), 8.0)
+			Specks.line(pen, Vector2(x,HIT+4.0), Vector2(x+lane_span,HIT+4.0), Color(LANE_ACCENTS[tone(lane)], strike), 8.0)
 		if release_timers[lane] > 0.0:
 			var bloom := 1.0 - release_timers[lane] / 0.24
-			var center := Vector2(x + side_bottom * 0.5, HIT + 10)
+			var center := Vector2(x + lane_span * 0.5, HIT + 10)
 			pen.draw_arc(center, 11.0 + bloom * 30.0, 0.12, PI - 0.12, 18, Color(GOLD, (1.0-bloom)*0.75), 2.6, true)
 	if not reduced_effects:
-		for lane in range(2):
+		for lane in range(columns()):
 			if judge.active.has(lane):
 				draw_hold_sparks(lane)
 		for burst in bursts:
@@ -557,7 +559,7 @@ func draw_verdict(pad: int) -> void:
 	var pop := 1.0 if reduced_effects else 1.0 + (0.22 + rank * 0.08) * pow(maxf(0.0, 1.0 - age / 0.13), 2.0)
 	var rise := 0.0 if reduced_effects else 18.0 * (1.0 - pow(1.0 - age / VERDICT_TIME, 3.0))
 	var where := Vector2(lane_center(pad), VERDICT_Y - rise)
-	var px := 38 + rank * 3
+	var px := (38 + rank * 3) * 2 / maxi(columns(), 2) + (4 if columns() > 2 else 0)
 	var word: String = feedback["label"]
 	var width := width_of(font, word, px)
 	pen.draw_set_transform(where, 0.0, Vector2.ONE * pop)
@@ -566,7 +568,7 @@ func draw_verdict(pad: int) -> void:
 	pen.draw_set_transform(Vector2.ZERO)
 	if rank >= 4 and not reduced_effects:
 		for side in [-1.0, 1.0]:
-			draw_sparkle(where + Vector2(side * (width * 0.5 + 24.0), -14.0), (12.0 + 8.0 * sin(age * 14.0)) * fade, Color(IVORY, fade))
+			draw_sparkle(where + Vector2(side * (width * 0.5 + (24.0 if columns() < 3 else 13.0)), -14.0), (12.0 + 8.0 * sin(age * 14.0)) * fade, Color(IVORY, fade))
 
 ## Going back in the song (practice, replaying a bar after a pause) starts the search over.
 func first_open_entry() -> int:
@@ -579,8 +581,20 @@ func first_open_entry() -> int:
 		first_entry += 1
 	return first_entry
 
+## How many columns this song is played in: two, or three in the trial.
+func columns() -> int:
+	return chart.lanes.size() if chart != null else 2
+
+## Two columns use the first and last of the three colours and names.
+func tone(lane: int) -> int:
+	return lane if columns() > 2 else lane * 2
+
+## Where a column begins across the road, from -1 at its left edge to 1 at its right.
+func edge_of(lane: int) -> float:
+	return -1.0 + 2.0 * lane / columns()
+
 func lane_center(lane: int) -> float:
-	return size.x * 0.5 + outer_at(HIT) * (-0.5 if lane == 0 else 0.5)
+	return size.x * 0.5 + outer_at(HIT) * (edge_of(lane) + 1.0 / columns())
 
 # Sparks grind off the lower edge of a held box into the dark below the line, clear of the notes.
 func draw_hold_sparks(lane: int) -> void:
@@ -588,7 +602,7 @@ func draw_hold_sparks(lane: int) -> void:
 	if note.start > time:
 		return
 	var center := lane_center(lane)
-	var half := outer_at(HIT) * 0.46
+	var half := outer_at(HIT) * 0.92 / columns()
 	var edge := maxf(HIT, span_bounds(note).y)
 	var sparks := 6 if Quality.low else 12
 	for i in range(sparks):
@@ -696,7 +710,7 @@ func draw_departing_box(box: Dictionary) -> void:
 	if bounds.y - bounds.x < 0.8:
 		return
 	var blend := smoothstep(0.0, 0.12, time - float(box["from"]))
-	var base: Color = NOTE_COLORS[note.lane] if box["missed"] else HELD_FILL
+	var base: Color = NOTE_COLORS[tone(note.lane)] if box["missed"] else HELD_FILL
 	var tint := base.lerp(Color("#aeb3d2"), blend * 0.72)
 	var points := box_points(note, bounds)
 	add_box(points, Color(tint, lerpf(0.86, 0.32, blend)))
@@ -718,8 +732,8 @@ func draw_span(note: Chart.Entry, emphasized: bool) -> void:
 		return
 	var holding := judge.is_holding(note)
 	var waiting := judge.can_resume(note, time)
-	var fill: Color = NOTE_COLORS[note.lane] if note.lane >= 0 else Color("#8ebcb7")
-	var outline := Color("#efd3e8") if note.lane == 0 else Color("#d7edfc")
+	var fill: Color = NOTE_COLORS[tone(note.lane)] if note.lane >= 0 else Color("#8ebcb7")
+	var outline := Color("#efd3e8") if note.lane == 0 else Color("#eaf8cf") if tone(note.lane) == 1 else Color("#d7edfc")
 	if note.lane < 0:
 		outline = Color("#d2f7e6")
 	if holding:
@@ -810,11 +824,12 @@ func draw_caption(note: Chart.Entry, emphasized: bool) -> void:
 		return
 	var y := (bounds.x + bounds.y) * 0.5
 	var depth := clampf((y-HORIZON) / (HIT-HORIZON), 0.0, 1.0)
-	var lane_width := outer_at(bounds.x)
+	var reach := outer_at(bounds.x)
+	var lane_width := reach * 2.0 / columns()
 	var center := size.x * 0.5
 	if note.lane >= 0:
-		center += lane_width * (-0.5 if note.lane == 0 else 0.5)
-	var width := lane_width * (2.0 if note.lane < 0 else 1.0) - 17.0
+		center += reach * (edge_of(note.lane) + 1.0 / columns())
+	var width := (reach * 2.0 if note.lane < 0 else lane_width) - 17.0
 	var limit := 62 if emphasized else roundi(lerpf(22.0, 52.0, depth))
 	var stacked := height >= 92.0
 	var text_size := minf(limit, minf(height * (0.52 if stacked else 0.64), width * 0.235))
@@ -911,17 +926,20 @@ static func note_symbol(ticks: int, rest: bool) -> int:
 		_: return 0x1D15D
 
 func pad_rect(pad: int) -> Rect2:
-	var width := (size.x - 3.0 * PAD_GAP) * 0.5
+	var width := (size.x - (columns() + 1.0) * PAD_GAP) / columns()
 	return Rect2(PAD_GAP + pad * (width + PAD_GAP), PAD_TOP, width, size.y - PAD_TOP - PAD_GAP)
 
 func pad_at(where: Vector2) -> int:
 	if where.x < 0.0 or where.x >= size.x or where.y < TOUCH_TOP or where.y >= size.y:
 		return -1
+	# Three narrower columns leave no dead strip between them: a touch in a gap goes to the nearest one.
+	if columns() > 2:
+		return int(where.x * columns() / size.x)
 	if where.y < PAD_TOP:
 		if absf(where.x - size.x * 0.5) < PAD_GAP * 0.5:
 			return -1
 		return 0 if where.x < size.x * 0.5 else 1
-	for pad in range(PAD_NAMES.size()):
+	for pad in range(columns()):
 		if pad_rect(pad).has_point(where):
 			return pad
 	return -1
@@ -958,12 +976,13 @@ func primary_pad(notes: Array[Chart.Entry]) -> int:
 
 func keep_pads() -> void:
 	rest_box.hide()
+	pads[2].visible = columns() > 2
 	var rest := chart.rest_entry_at(time) if not count_visible else null
-	var focus: Array[Chart.Entry] = [null, null]
-	if not count_visible:
-		focus = [judge.pad_focus(0, time, score_mode), judge.pad_focus(1, time, score_mode)]
+	var focus: Array[Chart.Entry] = []
+	for pad in range(columns()):
+		focus.append(null if count_visible else judge.pad_focus(pad, time, score_mode))
 	var primary := primary_pad(focus) if not count_visible and not score_mode and rest == null else -1
-	for pad in range(PAD_NAMES.size()):
+	for pad in range(columns()):
 		var note := focus[pad]
 		var action_now := PadAction.IDLE if count_visible else action_for_pad(note, rest != null, primary)
 		var notice := notices[pad]
@@ -983,7 +1002,7 @@ func keep_pads() -> void:
 
 func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 	var rect := pad_rect(pad)
-	var accent: Color = LANE_ACCENTS[pad]
+	var accent: Color = LANE_ACCENTS[tone(pad)]
 	var holding := action in [PadAction.HELD, PadAction.RELEASE]
 	var ready := action in [PadAction.READY, PadAction.REJOIN]
 	var active := holding or ready
@@ -991,7 +1010,7 @@ func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 	var flash := clampf(hit_timers[pad] / 0.21, 0.0, 1.0)
 	var down := pad_down[pad] > 0
 	var style := pad_styles[pad]
-	var base: Color = PAD_COLORS[pad]
+	var base: Color = PAD_COLORS[tone(pad)]
 	var notice: Dictionary = notices[pad]
 	var has_notice: bool = not notice.is_empty() and not count_visible and action in [PadAction.IDLE, PadAction.UPCOMING] \
 		and notice.get("until", 0.0) > time
@@ -1024,7 +1043,7 @@ func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 		return
 	var x := rect.get_center().x
 	if note != null:
-		var caption: String = PAD_PROMPTS.get(action, PAD_NAMES[pad] + " 다음 음")
+		var caption: String = PAD_PROMPTS.get(action, PAD_NAMES[tone(pad)] + " 다음 음")
 		centered(font, Vector2(x, plate.position.y + 35.0), caption, 28 if active else 21, ink if active else LILAC)
 		var y := plate.position.y + 80.0
 		draw_note_caption(note, Vector2(x, y), 58 if active else 47, IVORY)
@@ -1041,14 +1060,15 @@ func draw_pad(pad: int, note: Chart.Entry, action: PadAction) -> void:
 		else:
 			centered(font, Vector2(x, plate.end.y - 10.0), note_name(note.ticks, false), 17, Color(IVORY, 0.86))
 	elif has_notice:
-		centered(font, Vector2(x, rect.position.y + 49.0), PAD_NAMES[pad], 21, LILAC)
+		centered(font, Vector2(x, rect.position.y + 49.0), PAD_NAMES[tone(pad)], 21, LILAC)
 		draw_judgment(rect, notice)
 	else:
-		var side := -1.0 if pad == 0 else 1.0
+		# The arrow points to the pad's own side; the middle one points up at its column.
+		var aim := -PI * 0.5 if tone(pad) == 1 else PI if pad == 0 else 0.0
 		var center := Vector2(x, rect.get_center().y - 17.0)
-		pen.draw_polyline(PackedVector2Array([center + Vector2(-side * 4, -11), center + Vector2(side * 9, 0),
-			center + Vector2(-side * 4, 11)]), Color(accent, 0.76), 3.4, true)
-		centered(font, Vector2(x, rect.get_center().y + 38.0), PAD_NAMES[pad], 31, LILAC)
+		pen.draw_polyline(PackedVector2Array([center + Vector2(-4, -11).rotated(aim), center + Vector2(9, 0).rotated(aim),
+			center + Vector2(-4, 11).rotated(aim)]), Color(accent, 0.76), 3.4, true)
+		centered(font, Vector2(x, rect.get_center().y + 38.0), PAD_NAMES[tone(pad)], 31, LILAC)
 
 func draw_rest_prompt(rest: Chart.Entry) -> void:
 	var center := size.x * 0.5
@@ -1103,7 +1123,7 @@ func draw_falling_gift(gift: Dictionary, target: Vector2, fraction: float, feedb
 	if fever:
 		accent = Color("#fff1a6")
 		wrapping = Color("#dfa83f")
-	var drift := (1.0 if gift["lane"] == 1 else -1.0) * lerpf(81.0, 48.0, rank / 4.0)
+	var drift := (-1.0 if gift["lane"] == 0 else 1.0) * lerpf(81.0, 48.0, rank / 4.0)
 	if fraction < 0.27 and not reduced_effects:
 		var launch := fraction / 0.27
 		draw_ring(origin, 8.0 + launch * 18.0, Color(accent, (1.0 - launch) * 0.75), 2.4)
@@ -1250,8 +1270,8 @@ func beat_edge_y(at: float) -> float:
 func box_points(note: Chart.Entry, bounds: Vector2) -> PackedVector2Array:
 	# Draw inside the beat edges so the neighboring outlines remain distinct.
 	var inset := minf(3.0, (bounds.y - bounds.x) * 0.16)
-	var points := corners(bounds.x + inset, bounds.y - inset, -1 if note.lane <= 0 else 0,
-		1 if note.lane != 0 else 0)
+	var points := corners(bounds.x + inset, bounds.y - inset, -1.0 if note.lane < 0 else edge_of(note.lane),
+		1.0 if note.lane < 0 else edge_of(note.lane + 1))
 	points[0].x += 2.5
 	points[1].x -= 2.5
 	points[2].x -= 2.5
@@ -1264,7 +1284,7 @@ func project_y(depth: float) -> float:
 func outer_at(y: float) -> float:
 	return minf(size.x * 0.5 - 12.0, HALF_WIDTH * (y - HORIZON) / (HIT - HORIZON))
 
-func corners(top: float, bottom: float, left: int, right: int) -> PackedVector2Array:
+func corners(top: float, bottom: float, left: float, right: float) -> PackedVector2Array:
 	var center := size.x*0.5
 	return PackedVector2Array([Vector2(center+left*outer_at(top),top),Vector2(center+right*outer_at(top),top),
 		Vector2(center+right*outer_at(bottom),bottom),Vector2(center+left*outer_at(bottom),bottom)])

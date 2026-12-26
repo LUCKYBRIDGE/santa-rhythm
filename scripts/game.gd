@@ -68,6 +68,8 @@ enum Run { MENU, PLAYING, PAUSED, COUNT_IN, COMPLETE, BRIEFING }
 
 var state: Run = Run.MENU
 var chart: Chart
+# 세 칸 시안: `?lanes=3` plays 종소리 캐럴 in three columns. Every other song keeps its two.
+var trial_columns := false
 var judge: Judge
 var village: Village
 var world_window: SubViewportContainer
@@ -315,6 +317,7 @@ func _ready() -> void:
 				shell.xmasShowDeliveryArrival(JSON.stringify(details), arrival_closed_callback))
 		if str(JavaScriptBridge.eval("window.xmasQa === true ? 'on' : 'off'")) == "on":
 			qa_window = JavaScriptBridge.get_interface("window")
+		trial_columns = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('lanes') || ''")) == "3"
 		if str(JavaScriptBridge.eval("typeof navigator.vibrate")) == "function":
 			web_navigator = JavaScriptBridge.get_interface("navigator")
 		if str(JavaScriptBridge.eval("typeof window.xmasSetSidePads")) == "function":
@@ -817,7 +820,7 @@ func speed_for(which: String) -> int:
 	return speed_preference if GiftWallet.is_formal(which) else 100
 
 func load_chart(which: String) -> Chart:
-	return Chart.load_song("res://assets/audio/%s.json" % which, speed_for(which) / 100.0)
+	return Chart.load_song("res://assets/audio/%s.json" % which, speed_for(which) / 100.0, 3 if trial_columns and which == "bells" else 2)
 
 ## Each speed keeps its own best results. A song's own tempo keeps the plain name older records use.
 func record_key(which: String) -> String:
@@ -914,7 +917,7 @@ func start_round(which: String, section: Dictionary = {}) -> void:
 	soundtrack_offset = chart.backing_at
 	output_latency = backing_latency()
 	count_from = 0.0
-	title_label.text = chart.title
+	title_label.text = chart.title + (" · 세 칸" if chart.lanes.size() > 2 else "")
 	if qa_window != null:
 		qa_window.xmasQaNotes = JSON.stringify(chart.notes.map(func(note): return [note.start, note.finish, note.lane]))
 	update_tally()
@@ -1645,7 +1648,13 @@ func _input(event: InputEvent) -> void:
 			end_contact(1000)
 	elif event is InputEventKey and not event.echo:
 		var pad := -1
-		if event.physical_keycode in [KEY_A, KEY_LEFT, KEY_CTRL]:
+		if chart.lanes.size() > 2:
+			pad = [KEY_A, KEY_S, KEY_D].find(event.physical_keycode)
+			if pad < 0:
+				pad = [KEY_LEFT, KEY_DOWN, KEY_RIGHT].find(event.physical_keycode)
+			if event.physical_keycode == KEY_SPACE:
+				pad = 1
+		elif event.physical_keycode in [KEY_A, KEY_LEFT, KEY_CTRL]:
 			pad = 0
 		elif event.physical_keycode in [KEY_S, KEY_D, KEY_RIGHT, KEY_SPACE]:
 			pad = 1
@@ -1666,7 +1675,7 @@ func press_at(where: Vector2, contact: int) -> void:
 
 func show_side_pads(visible_pads: bool) -> void:
 	if web_window != null:
-		web_window.xmasSetSidePads(visible_pads)
+		web_window.xmasSetSidePads(visible_pads and chart.lanes.size() == 2)
 
 func side_touch(arguments: Array) -> void:
 	if state != Run.PLAYING or arguments.size() != 2:

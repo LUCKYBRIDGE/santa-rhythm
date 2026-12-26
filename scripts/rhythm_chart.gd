@@ -54,17 +54,20 @@ var longest_note := 0.0
 # True when two notes ever sound together (both hands at once or one hand holding under the other).
 var has_harmony := false
 
-static func load_song(path: String, at_speed := 1.0):
+static func load_song(path: String, at_speed := 1.0, columns := 2):
 	var source := FileAccess.get_file_as_string(path)
 	var data: Variant = JSON.parse_string(source)
 	assert(data is Dictionary, "Invalid song at " + path)
 	data["bpm"] = float(data["bpm"]) * at_speed
 	data["speed"] = at_speed
+	data["lanes"] = columns
 	return load_data(data)
 
 static func load_data(data: Dictionary):
 	var chart = new()
 	chart.title = data["title"]
+	for column in range(2, int(data.get("lanes", 2))):
+		chart.lanes.append([])
 	chart.song_audio = data["audio"]
 	chart.melody_sample = data.get("melody_sample", "")
 	chart.speed = float(data.get("speed", 1.0))
@@ -92,6 +95,8 @@ static func load_data(data: Dictionary):
 		entry.extra = true
 		assert(entry.tick + entry.ticks <= tick, "An extra note must end inside the song")
 		chart.has_harmony = true
+	if chart.lanes.size() > 2 and not data.get("placed", false):
+		chart.spread_columns()
 	chart.entries.sort_custom(func(a: Entry, b: Entry): return a.tick < b.tick or (a.tick == b.tick and a.lane < b.lane))
 	for entry in chart.entries:
 		entry.id = chart.notes.size() + chart.rests.size()
@@ -135,13 +140,26 @@ static func load_data(data: Dictionary):
 
 	return chart
 
+## 세 칸 시안: every note goes to the column that has been free the longest, so no column is pressed twice in a row.
+func spread_columns() -> void:
+	entries.sort_custom(func(a: Entry, b: Entry): return a.tick < b.tick or (a.tick == b.tick and a.lane < b.lane))
+	var free: Array[int] = []
+	free.resize(lanes.size())
+	free.fill(-1)
+	for entry in entries:
+		if entry.lane < 0:
+			continue
+		var column := free.find(free.min())
+		entry.lane = column
+		free[column] = entry.tick + entry.ticks
+
 func make_entry(at_tick: int, ticks: int, pitch: int, hand: int) -> Entry:
 	var entry := Entry.new()
 	entry.tick = at_tick
 	entry.ticks = ticks
 	entry.pitch = pitch
 	entry.lane = hand
-	assert(ticks > 0 and hand >= -1 and hand <= 1)
+	assert(ticks > 0 and hand >= -1 and hand < lanes.size())
 	entry.start = seconds_at_tick(at_tick)
 	entry.finish = seconds_at_tick(at_tick + ticks)
 	entry.delivery_window = minf(0.100, entry.duration() * 0.4)
@@ -184,7 +202,7 @@ func excerpt(from_bar: int, until_bar: int):
 			spans.append([end - start, entry.pitch, entry.lane])
 	var clip = load_data({"title": title, "audio": song_audio, "melody_sample": melody_sample,
 		"meter": [beats_per_measure, beat_unit], "bpm": 60.0 / beat_seconds, "speed": speed, "intro_beats": beats_per_measure,
-		"spans": spans, "extra": added})
+		"spans": spans, "extra": added, "lanes": lanes.size(), "placed": true})
 	clip.backing_at = backing_at + seconds_at_tick(from_tick)
 	clip.first_measure = first_measure + from_bar
 	return clip

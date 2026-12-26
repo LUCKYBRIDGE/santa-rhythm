@@ -8,12 +8,12 @@ var sample: AudioStream
 # A faster recording sounds higher by the same ratio, so the lead follows it to stay in tune.
 var speed := 1.0
 var voices: Array[AudioStreamPlayer] = []
-var held: Array[Chart.Entry] = [null, null]
-var release_times: Array[float] = [0.0, 0.0]
-var releases: Array[Tween] = [null, null]
+var held: Array[Chart.Entry] = [null, null, null]
+var release_times: Array[float] = [0.0, 0.0, 0.0]
+var releases: Array[Tween] = [null, null, null]
 
 func _ready() -> void:
-	for lane in range(2):
+	for lane in range(3):
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		voices.append(voice)
@@ -44,7 +44,7 @@ func release(lane: int, id: int) -> void:
 	fade.tween_callback(voice.stop)
 
 func advance(at: float) -> void:
-	for lane in range(2):
+	for lane in range(3):
 		var note := held[lane]
 		if note != null and at >= release_times[lane]:
 			release(lane, note.id)

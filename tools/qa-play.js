@@ -31,10 +31,11 @@
       await wait(20);
     }
     const notes = JSON.parse(window.xmasQaNotes).map(([start, finish, lane], i) => ({ start, finish, lane, i, skip: chance(i, miss) }));
+    const three = notes.some(note => note.lane === 2);
     const events = [];
     for (const note of notes) {
       if (note.skip) continue;
-      const code = note.lane === 0 ? 'KeyA' : 'KeyD';
+      const code = three ? ['KeyA', 'KeyS', 'KeyD'][note.lane] : note.lane === 0 ? 'KeyA' : 'KeyD';
       events.push({ at: note.start - leadMs / 1000, type: 'keydown', code, order: 1 });
       events.push({ at: note.finish - leadMs / 1000, type: 'keyup', code, order: 0 });
     }
@@ -54,6 +55,7 @@
       await wait(2);
     }
     key('keyup', 'KeyA');
+    key('keyup', 'KeyS');
     key('keyup', 'KeyD');
     while (clock() !== null && clock() < end && performance.now() - started < timeoutMs) await wait(50);
     return { notes: notes.length, pressed: played, skipped: notes.filter(note => note.skip).length };
