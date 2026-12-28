@@ -46,17 +46,18 @@ static func glyph(code: int) -> Array:
 		var y := 50 if n==8 else 30
 		raw = [[20,y,65,y,65,y+20,20,y+20,20,y]]
 	if n in [3,6]:
-		raw.append(ellipse(80,70 if code>0 else 43,5,5))
+		var y := 70 if code>0 else 43
+		raw.append([80,y,81,y])
 	return raw
 
 static func strokes(raw: Array) -> Array:
 	var paths := []
-	for stroke in raw: paths.append(line(stroke,3.6,Vector2(110,10)))
+	for stroke in raw: paths.append(line(stroke,4.8,Vector2(50,22)))
 	return paths
 
 static func zigzag(ticks: int) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	var dx := minf(132,490.0/ticks)
 	for i in range(ticks+1):
-		points.append(Vector2(290+(i-ticks*0.5)*dx,110 if i%2==0 else 270))
+		points.append(Vector2(290+(i-ticks*0.5)*dx,160 if i%2==0 else 364))
 	return points

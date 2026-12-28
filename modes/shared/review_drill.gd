@@ -58,9 +58,13 @@ var last := Vector2.ZERO
 var distance := 0.0
 var length := 0.0
 var radius := 30.0
+var offset := Vector2.ZERO
 
-func start(path: PackedVector2Array, pos: Vector2, slack: float) -> bool:
-	if path.size() < 2 or pos.distance_to(path[0]) > slack: return false
+func start(path: PackedVector2Array, pos: Vector2, slack: float, start_radius := 0.0) -> bool:
+	if path.size() < 2 or pos.distance_to(path[0]) > maxf(slack,start_radius): return false
+	# A finger can conceal the start dot. Anchor the whole stroke to that first contact.
+	offset = (pos-path[0]).limit_length(slack)
+	pos -= offset
 	route = path
 	cursor = 0
 	last = pos
@@ -71,6 +75,7 @@ func start(path: PackedVector2Array, pos: Vector2, slack: float) -> bool:
 	return true
 
 func move(pos: Vector2) -> bool:
+	pos -= offset
 	var travel := last.distance_to(pos)
 	distance += travel
 	if distance > length * 2.35 + radius or travel > radius*3.5: return false
@@ -87,4 +92,8 @@ func move(pos: Vector2) -> bool:
 	return true
 
 func complete() -> bool:
-	return cursor >= (route.size()-1)*0.86 and distance >= length*0.67 and last.distance_to(route[-1]) <= radius
+	# Short finger strokes often lift a few pixels before the endpoint.
+	var progress := float(cursor) / (route.size()-1)
+	if distance < length*0.60 or progress < 0.75: return false
+	# On a long stroke, a small missing tail can exceed a finger's radius.
+	return last.distance_to(route[-1]) <= radius or (progress >= 0.88 and distance >= length*0.78)

@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122901","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122901","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122901","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122901"}}</script>
+  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122902","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122902","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122902","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122902"}}</script>
   <script>
     // A dormant tab checks as soon as it comes back. Keep the same mode and destination.
     (() => {
-      const current = 2026122901;
+      const current = 2026122902;
       let checking = false;
       async function checkRelease() {
         if (checking || document.hidden || !navigator.onLine) return;
@@ -1205,8 +1205,8 @@
           if (missing.length) throw new Error(missing.join(', '));
           await new Engine({
             executable: 'index',
-            mainPack: selected + '.pck?v=2026122901',
-            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122901":9431832,"punch.pck?v=2026122901":1519172},
+            mainPack: selected + '.pck?v=2026122902',
+            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122902":9433768,"punch.pck?v=2026122902":1521108},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;

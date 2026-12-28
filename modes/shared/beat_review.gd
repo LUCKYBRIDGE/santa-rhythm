@@ -33,6 +33,7 @@ var edges: Array[int] = []
 var trace := Drill.new()
 var paths := []
 var stroke := 0
+var missed_starts := 0
 var letter := 0
 var v_error := 0
 var corner := 0
@@ -148,7 +149,7 @@ func _ready() -> void:
 	action.pressed.connect(submit)
 	demo = button("시범 듣기",Vector2(38,966),Vector2(580,88),Kit.RAISED)
 	demo.pressed.connect(start_performance.bind(true))
-	alternative = button("키보드로 이름 쓰기",Vector2(38,963),Vector2(580,88),Kit.RAISED)
+	alternative = button("글자 버튼으로 풀기",Vector2(38,939),Vector2(580,122),Kit.RAISED)
 	alternative.pressed.connect(use_typing)
 	pad = Panel.new()
 	pad.position = Vector2(38,804)
@@ -210,6 +211,11 @@ func next_question() -> void:
 	var index := answers.size()
 	target = int(questions[index])
 	kind = int(kinds[index])
+	missed_starts = 0
+	var drawing := kind in [Kind.WRITE,Kind.SYMBOL,Kind.V]
+	sheet.size.y = 524 if drawing else 380
+	message.position.y = 798 if drawing else 668
+	hint.position.y = 856 if drawing else 728
 	contact = -1
 	taps.clear()
 	stroke = 0
@@ -255,7 +261,9 @@ func next_question() -> void:
 		message.text = "시작점을 누르고 별과 함께 움직여요."
 		hint.text = "아래로 반 박, 위로 반 박   ·   손을 떼지 마세요."
 		action.visible = true
-		action.text = "키보드로 박자 연주"
+		action.position.y = 939
+		action.size.y = 122
+		action.text = "버튼으로 박자 연주"
 	else:
 		letter = clampi(letter,0,label_for(target).length()-1) if kind == Kind.WRITE else 0
 		build_paths()
@@ -444,6 +452,9 @@ func _process(delta: float) -> void:
 			clicks.play()
 		sheet.queue_redraw()
 
+func is_dot() -> bool:
+	return kind==Kind.SYMBOL and absi(target) in [3,6] and stroke==paths.size()-1
+
 func begin_stroke(pos: Vector2,id: int) -> void:
 	if phase!=Phase.READY or lock>0: return
 	var path: PackedVector2Array = paths[stroke]
@@ -454,8 +465,12 @@ func begin_stroke(pos: Vector2,id: int) -> void:
 		var raw := []
 		for pt in path: raw.append_array([pt.x,pt.y])
 		path = Paths.line(raw,1.0,Vector2.ZERO)
-	if not trace.start(path,pos,30+fails*6):
+	var slack := 38.0 + fails*4.0
+	if not trace.start(path,pos,slack,54.0+mini(missed_starts,2)*9.0):
+		missed_starts += 1
 		message.text = "금색 점에서 시작해요."
+		if missed_starts>=2: hint.text = "어려우면 아래 버튼을 사용해요."
+		sheet.queue_redraw()
 		return
 	contact = id
 	start_ms = Time.get_ticks_msec()
@@ -464,12 +479,28 @@ func begin_stroke(pos: Vector2,id: int) -> void:
 
 func draw_event(pos: Vector2,up: bool,at: int) -> void:
 	if phase!=Phase.DRAWING: return
-	if not trace.move(pos):
+	var previous := trace.last
+	if is_dot():
+		if pos.distance_to(trace.route[0])>60:
+			fail_task("점 위에 손을 올렸다 떼세요.")
+			return
+		if up:
+			stroke+=1
+			pass_task([paths.size()])
+		return
+	# A missed drag event is different from tapping the start and releasing at the end.
+	if (up and trace.cursor==0) or not trace.move(pos):
 		fail_task("선을 벗어났어요. 한 획씩 천천히 그려요.")
 		return
 	if kind==Kind.V and corner<target:
 		var expected := (corner+1)*Drill.beat(fails)/2
-		if pos.distance_to(paths[0][corner+1])<26:
+		var vertex: Vector2 = paths[0][corner+1]
+		var nearest := Geometry2D.get_closest_point_to_segment(vertex,previous,trace.last)
+		# Require all turns. On release allow the last quarter of the final arm to be short.
+		var end_slack := trace.radius
+		if up and corner+1==target:
+			end_slack = maxf(end_slack,vertex.distance_to(paths[0][corner])*0.25)
+		if nearest.distance_to(vertex) <= end_slack:
 			var error := absi(at-expected)
 			if error>Drill.tolerance(fails):
 				fail_task("별보다 너무 빨라요." if at<expected else "별보다 조금 늦어요.")
@@ -488,16 +519,27 @@ func draw_event(pos: Vector2,up: bool,at: int) -> void:
 	stroke+=1
 	if stroke<paths.size():
 		phase = Phase.READY
-		message.text = "좋아요! 다음 획을 그려요."
+		missed_starts = 0
+		message.text = "마지막 점을 톡 누르세요." if is_dot() else "좋아요! 다음 획을 그려요."
 		return
 	if kind==Kind.WRITE and letter+1<label_for(target).length():
 		letter+=1
 		next_question()
+		lock = 0
 	else:
 		pass_task([letter+1 if kind==Kind.WRITE else paths.size()])
 
+func cancel_stroke() -> void:
+	phase = Phase.READY
+	contact = -1
+	message.text = "손을 다시 올려 이 획부터 이어 가요."
+	sheet.queue_redraw()
+
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and phase in [Phase.DEMO,Phase.PLAYING,Phase.DRAWING]:
+	if what not in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]: return
+	if phase==Phase.DRAWING:
+		cancel_stroke()
+	elif phase in [Phase.DEMO,Phase.PLAYING]:
 		tone.stop()
 		next_question()
 
@@ -517,7 +559,10 @@ func _input(event: InputEvent) -> void:
 		pos = event.position
 		down = event.pressed
 		if event.canceled and id==contact:
-			fail_task("다시 시작해요.")
+			if phase==Phase.DRAWING:
+				cancel_stroke()
+			else:
+				fail_task("다시 시작해요.")
 			return
 	elif event is InputEventScreenDrag:
 		pos = event.position
@@ -538,8 +583,7 @@ func _input(event: InputEvent) -> void:
 	var at := pos-sheet.global_position
 	if down and sheet.get_global_rect().has_point(pos):
 		get_viewport().set_input_as_handled()
-		if contact!=-1: fail_task("한 손으로 그려요.")
-		else: begin_stroke(at,id)
+		if contact==-1: begin_stroke(at,id)
 	elif contact==id:
 		get_viewport().set_input_as_handled()
 		draw_event(at,not drag,Time.get_ticks_msec()-start_ms)
@@ -581,14 +625,17 @@ func draw_sheet() -> void:
 				if target in [-4,-6,-8]:
 					sheet.draw_colored_polygon(paths[0],Kit.INK_DARK)
 		if target in [-4,-6,-8]:
-			sheet.draw_line(Vector2(125,190),Vector2(455,190),Kit.INK_DARK,5)
+			sheet.draw_line(Vector2(87,262),Vector2(493,262),Kit.INK_DARK,5)
 		for i in range(paths.size()):
 			var path: PackedVector2Array = paths[i]
 			var color := Kit.TEAL if i<stroke or phase==Phase.PASS else Color(Kit.INK_DARK,0.42 if i==stroke else 0.15)
-			sheet.draw_polyline(path,color,16,true)
+			if kind==Kind.SYMBOL and absi(target) in [3,6] and i==paths.size()-1:
+				sheet.draw_circle(path[0],22,color)
+			else:
+				sheet.draw_polyline(path,color,20,true)
 			if i!=stroke or phase==Phase.PASS: continue
 			if phase==Phase.DRAWING and trace.cursor>0:
-				sheet.draw_polyline(trace.route.slice(0,trace.cursor+1),Kit.TEAL,17,true)
+				sheet.draw_polyline(trace.route.slice(0,trace.cursor+1),Kit.TEAL,21,true)
 			var dot := path[0]
 			if phase==Phase.DRAWING:
 				dot = trace.route[mini(trace.cursor+3,trace.route.size()-1)]
@@ -596,11 +643,13 @@ func draw_sheet() -> void:
 					var time := clampf(float(Time.get_ticks_msec()-start_ms)*2/Drill.beat(fails),0,target)
 					var k := mini(floori(time),target-1)
 					dot = path[k].lerp(path[k+1],time-k)
-			elif path.size()>5:
+			elif path.size()>5 and not is_dot():
 				var a := mini(5,path.size()-2)
 				var d := path[a].direction_to(path[a+1])
 				for angle in [-0.7,0.7]:
 					sheet.draw_line(path[a],path[a]-d.rotated(angle)*18,Kit.TEAL,5,true)
-			sheet.draw_circle(dot,19,Kit.INK_DARK)
-			sheet.draw_circle(dot,14,Kit.GOLD)
+			if phase==Phase.READY:
+				sheet.draw_circle(dot,44+mini(2,missed_starts)*7,Color(Kit.GOLD_DEEP,0.25))
+			sheet.draw_circle(dot,26,Kit.INK_DARK)
+			sheet.draw_circle(dot,20,Kit.GOLD)
 			if kind==Kind.V: sheet.draw_string(Fonts.BOLD,dot+Vector2(-22,9),"★",HORIZONTAL_ALIGNMENT_CENTER,44,Fonts.step(22),Kit.INK_DARK)

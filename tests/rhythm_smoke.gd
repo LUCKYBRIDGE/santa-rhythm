@@ -59,6 +59,7 @@ func run() -> void:
 	test_interrupted_hold()
 	test_judgment_grades()
 	test_precision_bonus()
+	preload("res://tests/review_touch.gd").exercise(root,check)
 	test_fever()
 	test_beat_marks_and_lighting()
 	test_push()
