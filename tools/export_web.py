@@ -80,6 +80,7 @@ WORLD_ASSETS = (
     "web/brand/rhythmsanta-mark.webp",
     "web/admin-page.mjs",
     "web/knol-login.mjs",
+    "web/release.json",
     "web/account-panel.css",
     "web/class-mode.mjs",
     "web/class-page.mjs",
@@ -138,6 +139,11 @@ def main():
         sizes = {engine.name: engine.stat().st_size}
         sizes.update(build_packs(executable, stage))
         shell = (ROOT / "web/shell.html").read_text(encoding="utf-8")
+        revision = json.loads((ROOT / "web/release.json").read_text())["revision"]
+        if type(revision) is not int or revision <= 0:
+            raise ValueError("Invalid game revision")
+        shell = shell.replace("$GAME_REVISION", str(revision))
+        sizes = {name + f"?v={revision}" if name.endswith(".pck") else name: size for name, size in sizes.items()}
         (stage / "index.html").write_text(
             shell.replace("$MODE_FILE_SIZES", json.dumps(sizes, separators=(",", ":"))),
             encoding="utf-8",

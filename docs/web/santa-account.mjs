@@ -58,7 +58,7 @@ async function call(path, { body, player, timeout = 15_000 } = {}) {
   try {
     response = await fetch(origin + "/api/v1/santa" + path, {
       method: body === undefined ? "GET" : "POST", credentials: "include", cache: "no-store", signal: AbortSignal.timeout(timeout),
-      headers: { ...(player ? { "X-Santa-Player": player } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { Accept: "application/json; santa=2", ...(player ? { "X-Santa-Player": player } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     answer = await response.json();

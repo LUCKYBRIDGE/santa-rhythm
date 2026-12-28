@@ -5,6 +5,7 @@ import { byRevision, emptyLedger, rebase, replayAll, sameWallet } from "./gift-l
 
 export const BATCH = 100;
 const PAGE = 200;
+const rewarded = op => op.receipt?.kind !== "delivery" || (op.receipt.speed ?? 100) === 100;
 // The sync mark lives next to the profile: { key, walletId, seq, revision } of the last operation the server confirmed.
 export const SYNC_KEY = "sync";
 const uuid = () => newId("").slice(1);
@@ -40,6 +41,11 @@ export function recordOf({ profile, operations, deliveries }) {
 
 // Fill a new account wallet and switch the account to it in one step. A broken connection leaves the account as it was.
 export async function uploadRecord(api, record, replaces) {
+  // Historical account receipts stay intact. A device import is a new grant on the server.
+  if (record.operations.some(op => !rewarded(op))) {
+    const clean = rebase(emptyLedger(record.profileId), record.operations.filter(rewarded));
+    record = { ...record, operations: clean.operations };
+  }
   const walletId = uuid();
   await api("/wallets", { walletId, profileId: record.profileId });
   for (let seq = 0; seq < record.operations.length; seq += BATCH) {
@@ -76,7 +82,8 @@ export function createSync({ store, api, onAdopted = () => {}, onLate = () => {}
       const stored = new Set([...known, ...fetched].map(op => op.operationId));
       // Without a mark nothing here was ever confirmed, so everything is unsent.
       const unsent = local.operations.filter(op => op.receipt.revision > (local.mark?.revision ?? 0) && !stored.has(op.operationId));
-      const settled = rebase({ profile: remote.profile, deliveries: remote.deliveries }, unsent);
+      const settled = rebase({ profile: remote.profile, deliveries: remote.deliveries }, unsent.filter(rewarded));
+      settled.dropped += unsent.filter(op => !rewarded(op)).length;
       const done = await transact(store, ({ read, write, clear }) => {
         const current = read("profile", PROFILE_KEY);
         if ((current?.revision ?? 0) !== (local.profile?.revision ?? 0)) return false; // a round ended meanwhile: look again
@@ -122,7 +129,7 @@ export function createSync({ store, api, onAdopted = () => {}, onLate = () => {}
         await push();
         return { dropped };
       } catch (error) {
-        if (!["SEQ_CONFLICT", "WALLET_CHANGED"].includes(error.code) || tries === 3) throw error;
+        if (!["SEQ_CONFLICT", "WALLET_CHANGED", "SPEED_NOT_REWARDED"].includes(error.code) || tries === 3) throw error;
         dropped += await adopt();
       }
     }

@@ -178,3 +178,26 @@ test("a page says why it was signed out only when a newer sign-in replaced it, a
     assert.deepEqual([signedOutElsewhere(now), signedOutElsewhere({ ...now, replacedAt: 6 })], [false, true]);
   } finally { if (before) Object.defineProperty(globalThis, "localStorage", before); else delete globalThis.localStorage; }
 });
+
+test("an old speed reward cannot block the next legitimate round or transfer on import", async () => {
+  const remote = server();
+  await uploadRecord(remote.api, { profileId: "p", operations: [] }, null);
+  const device = await browser(remote);
+  await device.sync.run();
+  const run = await device.wallet.startRun({ kind: "delivery", songId: "carol", speed: 300 });
+  await device.wallet.finishRun(run.receipt.runId, 60, "", "great");
+  await device.punch(20);
+  const guest = server();
+  await uploadRecord(guest.api, recordOf(await readStore(device.store)), null);
+  assert.equal(guest.active.operations.length, 1);
+  assert.equal(guest.active.ledger.profile.ready, 0);
+  const sync = createSync({ store: device.store, api: async (path, body) => {
+    if (body?.operations?.some(op => op.receipt.speed === 300)) throw refuse("SPEED_NOT_REWARDED");
+    return remote.api(path, body);
+  } });
+  assert.equal((await sync.run()).dropped, 1);
+  await agrees(remote, device);
+  assert.equal(remote.active.operations[0].receipt.kind, "punch");
+  assert.equal(remote.active.ledger.profile.reindeerExp, 0);
+  assert.equal(remote.active.ledger.profile.ready, 0);
+});

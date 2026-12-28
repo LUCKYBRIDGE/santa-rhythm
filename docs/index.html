@@ -2,6 +2,32 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <script type="importmap">{"imports":{"./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122801","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122801","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122801"}}</script>
+  <script>
+    // A dormant tab checks as soon as it comes back. Keep the same mode and destination.
+    (() => {
+      const current = 2026122801;
+      let checking = false;
+      async function checkRelease() {
+        if (checking || document.hidden || !navigator.onLine) return;
+        checking = true;
+        try {
+          const response = await fetch('./web/release.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+          if (!response.ok) return;
+          const { revision } = await response.json();
+          const url = new URL(location.href);
+          if (!Number.isSafeInteger(revision) || revision <= current || url.searchParams.get('update') === String(revision)) return;
+          url.searchParams.set('update', String(revision));
+          location.replace(url.href);
+        } catch { /* Keep local play available during outages. */ }
+        finally { checking = false; }
+      }
+      setInterval(checkRelease, 30000 + Math.random() * 5000);
+      document.addEventListener('visibilitychange', checkRelease);
+      window.addEventListener('online', checkRelease);
+      window.addEventListener('pageshow', checkRelease);
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=contain">
   <meta name="theme-color" content="#10172e">
   <meta name="description" content="리듬 산타에서 캐럴을 연주해 선물을 배달하고, 선물펀치에서 30초 동안 음표 상자를 두드려요.">
@@ -1132,8 +1158,8 @@
           if (missing.length) throw new Error(missing.join(', '));
           await new Engine({
             executable: 'index',
-            mainPack: selected + '.pck',
-            fileSizes: {"index.wasm":39514754,"delivery.pck":9396148,"punch.pck":1464040},
+            mainPack: selected + '.pck?v=2026122801',
+            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122801":9396148,"punch.pck?v=2026122801":1464040},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;
