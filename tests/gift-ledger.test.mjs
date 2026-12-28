@@ -165,3 +165,33 @@ test("a class receipt cannot be changed into own gifts or the other way round", 
   assert.equal(checkBackup(backup, { targets }).reason, "class");
   assert.equal((await wallet.startRun({ kind: "punch", classRound: "x" })).code, "INVALID_AMOUNT");
 });
+
+test("precision history survives backup, destination overflow and offline rebase, rejects inflated claims", async () => {
+  const wallet = createWallet(createMemoryStore(), { channel: null });
+  const areaId = "798";
+  const { receipt: run } = await wallet.startRun({ kind: "delivery", songId: "saint", areaId, target: targets[areaId] });
+  const noteAccuracy = Array(48).fill(950);
+  const cmd = { type:"finishRun", runId:run.runId, bundles:48, grade:"perfect", areaId, noteAccuracy };
+  for (const bad of [null, [], noteAccuracy.slice(1), [1001,...noteAccuracy.slice(1)], Array(48).fill(800)]) {
+    assert.equal((await wallet.command({ ...cmd, noteAccuracy:bad })).code, "INVALID_AMOUNT");
+  }
+  const { receipt } = await wallet.command(cmd);
+  assert.equal(receipt.gifts, 1860000);
+  assert.equal(receipt.arrival.amount, targets[areaId]);
+  assert.equal(receipt.balances.ready, receipt.gifts - targets[areaId]);
+  assert.equal(receipt.exp.after, 372);
+  assert.equal((await wallet.command({ ...cmd, noteAccuracy:Array(48).fill(1000) })).code, "RUN_CONFLICT");
+  const backup = await wallet.exportBackup();
+  assert.equal(checkBackup(backup, {targets}).ok, true);
+  const base = emptyLedger(backup.profile.profileId);
+  assert.equal(replay(base, backup.operations[0], {targets}).ok, true);
+  const rebased = rebase(base, backup.operations);
+  assert.deepEqual(rebased.operations[0].args.noteAccuracy, noteAccuracy);
+  assert.equal(rebased.ledger.profile.reindeerExp, 372);
+  for (const edit of [op => op.args.noteAccuracy[0]=0, op => op.receipt.precisionBundles++, op => op.receipt.precisionPct++, op => delete op.args.noteAccuracy]) {
+    const forged = structuredClone(backup);
+    edit(forged.operations[0]);
+    assert.equal(checkBackup(forged,{targets}).ok, false);
+    assert.equal(replay(base,forged.operations[0],{targets}).ok, false);
+  }
+});

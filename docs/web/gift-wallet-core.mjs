@@ -42,6 +42,45 @@ export function validDifficulty(receipt) {
   return percent === 100 || percent === levelPercent(receipt.songId, speed);
 }
 
+// Tenths of a percent, in chart order. Match SongProgress: only great/perfect hits
+// earn up to +200%, using the running accuracy including every miss. No combo or fever.
+export function precisionPercent(values, notes, hits, grade) {
+  if (values === undefined) return 0; // already saved songs
+  if (!Array.isArray(values) || values.length !== notes) return null;
+  let sum = 0, delivered = 0, bonus = 0;
+  for (let i = 0; i < notes; i++) {
+    const value = values[i];
+    if (!isCount(value) || value > 1000) return null;
+    sum += value;
+    if (value >= 600) delivered++;
+    if (value >= 900) bonus += Math.max(0, Math.min(200, sum / (i + 1) - 700));
+  }
+  const average = Math.floor(sum / notes);
+  const expected = average >= 950 ? "perfect" : average >= 900 ? "great" : average >= 800 ? "good" : average >= 600 ? "okay" : "bad";
+  if (delivered !== hits || grade !== expected) return null;
+  return hits ? Math.floor(bonus / hits + 1e-9) : 0;
+}
+
+// Additional gifts never draw stock. Growth is based on the final delivery exactly once.
+export function precisionSettlement(loaded, grade, percent, exp, precisionPct) {
+  const base = deliverySettle(loaded, grade, percent, exp);
+  const precisionBundles = Math.floor(base.delivered * precisionPct / 100);
+  const delivered = base.delivered + precisionBundles;
+  return { ...base, precisionBundles, delivered, bonusBundles: delivered - loaded, reindeerExpGain: delivered };
+}
+
+export function verifiedDelivery(args, receipt, notes, loaded, exp) {
+  const grade = args.grade ?? "okay";
+  const pct = precisionPercent(args.noteAccuracy, notes, args.bundles, grade);
+  if (pct === null || !Object.hasOwn(GRADE_BONUS, grade)) return null;
+  const settled = precisionSettlement(loaded, grade, receipt.levelPct ?? 100, exp, pct);
+  if (args.noteAccuracy !== undefined) {
+    if (receipt.strengthPct === undefined || receipt.grade !== grade || receipt.precisionPct !== pct
+      || receipt.precisionBundles !== settled.precisionBundles || receipt.gifts !== settled.delivered * BUNDLE) return null;
+  } else if (receipt.precisionPct !== undefined || receipt.precisionBundles !== undefined) return null;
+  return settled;
+}
+
 // Signed bundles a song adds to n delivered bundles: n × level% × (100 + grade%) − n.
 // Gains round down and losses round toward zero, so a small run never loses a whole bundle by rounding.
 export function songBonus(bundles, grade, percent = 100) {
@@ -167,15 +206,16 @@ function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBund
   return { ok: true, writes: { run: record }, receipt: { runId, status: "active", balances: balances(profile) } };
 }
 
-function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { profile, run, operation, delivery }, now) {
+function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAccuracy }, { profile, run, operation, delivery }, now) {
   // A client that sends no grade (a game page from before grades) settles at plain value.
   const grade = sentGrade || "okay";
   if (!run) return fail(CODES.UNKNOWN_RUN);
+  if (noteAccuracy !== undefined && (run.kind !== "delivery" || !sentGrade)) return fail(CODES.INVALID_AMOUNT);
   if (!isCount(bundles)) return fail(CODES.INVALID_AMOUNT);
   if ((run.areaId ?? "") !== areaId) return fail(CODES.RUN_CONFLICT);
   if (run.status === "canceled" || run.epoch !== profile.epoch) return fail(CODES.RUN_CANCELED);
   if (run.status === "settled") {
-    if (run.bundles !== bundles || !operation || (run.kind === "delivery" && (operation.args.grade ?? "okay") !== grade)) {
+    if (run.bundles !== bundles || !operation || JSON.stringify(operation.args.noteAccuracy) !== JSON.stringify(noteAccuracy) || (run.kind === "delivery" && (operation.args.grade ?? "okay") !== grade)) {
       return fail(CODES.RUN_CONFLICT);
     }
     return { ok: true, writes: {}, receipt: { ...operation.receipt, replayed: true } };
@@ -212,7 +252,9 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     if ((purse ?? profile).owned < loaded) return { ...fail(CODES.INSUFFICIENT_STOCK), balances: balances(profile) };
     // Difficulty and grade, then the reindeer multiplier: magic gifts added, or a few dropped off the sleigh.
     levelPct = sentGrade || run.speed ? levelPercent(run.songId) : 100;
-    const settled = deliverySettle(loadedBundles, grade, levelPct, exp.reindeerExp);
+    const precisionPct = precisionPercent(noteAccuracy, run.maxBundles, bundles, grade);
+    if (precisionPct === null) return fail(CODES.INVALID_AMOUNT);
+    const settled = precisionSettlement(loadedBundles, grade, levelPct, exp.reindeerExp, precisionPct);
     bonusBundles = settled.bonusBundles;
     gifts = settled.delivered * BUNDLE;
     const { vigorExp, vigor } = useVigor("reindeer", settled.reindeerExpGain, profile.vigor, day);
@@ -221,7 +263,8 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     next = bump(profile, { ...(purse ? { class: { owned: purse.owned - loaded, sent: purse.sent + gifts } }
       : { owned: profile.owned - loaded, ready: profile.ready + gifts,
         bonusBundles: (profile.bonusBundles ?? 0) + bonusBundles }), santaExp: exp.santaExp, reindeerExp, vigor });
-    growth = { day, vigorExp, loadBundles: load, loadedBundles, strengthPct: settled.strengthPct, strengthBundles: settled.strengthBundles,
+    growth = { day, vigorExp, loadBundles: load, loadedBundles,
+      ...(noteAccuracy !== undefined ? { precisionPct, precisionBundles: settled.precisionBundles } : {}), strengthPct: settled.strengthPct, strengthBundles: settled.strengthBundles,
       exp: { kind: "reindeer", before: exp.reindeerExp, after: reindeerExp }, level: levelChange("reindeer", exp.reindeerExp, reindeerExp) };
     if (run.areaId) {
       // Straight to the destination: as many as its children still wait for; the rest stays ready to send.
@@ -245,7 +288,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     ...(arrival ? { arrival } : {}),
     ...(purse ? { class: { before: purse, after: classPurse(next) } } : {}),
     before: balances(profile), balances: balances(next), revision: next.revision, at: now };
-  const args = { runId, bundles, ...(run.areaId ? { areaId: run.areaId } : {}), ...(run.kind === "delivery" ? { grade } : {}),
+  const args = { runId, bundles, ...(noteAccuracy !== undefined ? { noteAccuracy } : {}), ...(run.areaId ? { areaId: run.areaId } : {}), ...(run.kind === "delivery" ? { grade } : {}),
     ...(run.classRound ? { classRound: run.classRound } : {}) };
   return {
     ok: true,
@@ -470,16 +513,14 @@ export function checkBackup(data, { targets } = {}) {
     } else {
       const notes = SONG_LIMITS[receipt.songId];
       // Receipts before difficulty levels carry no levelPct and were worth 100%.
-      const percent = receipt.levelPct ?? 100;
       const speed = receipt.speed ?? 100;
       if (!notes || bundles > notes || !validDifficulty(receipt)) return bad("history");
       const load = receipt.loadBundles ?? notes;
       if (!isValidLoad(notes, load)) return bad("history");
       const loaded = creditedLoad(load, notes, bundles, receipt.timeScaled ? speed : 100);
       if ((receipt.loadedBundles ?? bundles) !== loaded) return bad("history");
-      const grade = op.args.grade ?? "okay";
-      if (!Object.hasOwn(GRADE_BONUS, grade)) return bad("history");
-      const settled = deliverySettle(loaded, grade, percent, legacy ? 0 : reindeerExp);
+      const settled = verifiedDelivery(op.args, receipt, notes, loaded, legacy ? 0 : reindeerExp);
+      if (!settled) return bad("history");
       if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return bad("history");
       if ((receipt.bonusBundles ?? 0) !== settled.bonusBundles) return bad("history");
       if (op.args.classRound) {

@@ -104,3 +104,28 @@ test("accelerated classroom play earns proportional gifts and growth at proporti
     assert.ok(receipt.gifts > 0 && receipt.gifts * speed <= 1080000 * 100);
   }
 });
+
+test("sustained precision reaches the class ranking and growth once, at the same cost", async () => {
+  const run = async (accuracy, grade, speed = 100) => {
+    const { game, wallet } = await open({ patience: 1 });
+    await game.command({ type: "startRun", runId: "fund", kind: "punch" });
+    await game.command({ type: "finishRun", runId: "fund", bundles: 100 });
+    await game.command({ type: "startRun", runId: "play", kind: "delivery", songId: "saint", speed });
+    const cmd = { type: "finishRun", runId: "play", grade, bundles: 48, noteAccuracy: Array(48).fill(accuracy) };
+    const { receipt } = await game.command(cmd);
+    const again = await game.command(cmd);
+    assert.equal(again.receipt.replayed, true);
+    assert.equal(game.total, 5000000 + receipt.gifts);
+    assert.equal((await wallet.summary()).class.sent, receipt.gifts);
+    assert.equal(receipt.arrival.amount, receipt.gifts);
+    assert.equal(receipt.exp.after, receipt.gifts / 10000 * 2);
+    return receipt;
+  };
+  const fair = await run(800, "good"), excellent = await run(900, "great"), fast = await run(900, "great", 300);
+  assert.equal(fair.gifts, 520000);
+  assert.equal(excellent.gifts, 1710000);
+  assert.equal(fast.gifts, 570000);
+  assert.equal(excellent.class.after.owned, fair.class.after.owned);
+  assert.equal(excellent.precisionBundles, 114);
+  assert.equal(sentRanking([fair, excellent].map((r,i) => ({number:i+1,sent:r.gifts})))[0].number, 2);
+});

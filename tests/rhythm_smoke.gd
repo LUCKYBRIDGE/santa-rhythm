@@ -431,6 +431,9 @@ func test_judgment_grades() -> void:
 				"The overall percentage counts unplayed notes as zero without a combo bonus")
 
 func test_precision_bonus() -> void:
+	check(GiftWallet.precision_percent([900, 900, 1000], 3) == 200, "All precise deliveries earn triple gifts")
+	check(GiftWallet.precision_percent([700, 900], 2) == 50, "Only the precise hit at 80 percent earns an extra share")
+	check(GiftWallet.precision_percent([0, 0], 0) == 0, "Misses cannot generate gifts")
 	var song := fixture()
 	var progress := Progress.new(song)
 	var results := {0: {"grade": "perfect", "accuracy": 100.0}, 1: {"grade": "great", "accuracy": 90.0}}

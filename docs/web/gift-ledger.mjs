@@ -1,7 +1,7 @@
 // Gift ledger: replays wallet operations one at a time (planning/world/account.md).
 // The game and the account server run this same file: tools/export_server_rules.mjs copies it. Pure: no storage, DOM or clock.
-import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, creditedLoad, validDifficulty, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
-import { deliverySettle, isValidLoad, punchSettle, useVigor } from "./santa-gym-core.mjs";
+import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, creditedLoad, validDifficulty, verifiedDelivery, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
+import { isValidLoad, punchSettle, useVigor } from "./santa-gym-core.mjs";
 
 const DAY_MS = 86_400_000;
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
@@ -69,7 +69,6 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
   }
   if (receipt.kind !== "delivery") return refuse("kind");
   const notes = Object.hasOwn(SONG_LIMITS, receipt.songId) ? SONG_LIMITS[receipt.songId] : 0;
-  const percent = receipt.levelPct ?? 100;
   const load = receipt.loadBundles ?? notes;
   // Receipts without a speed were played at the song's own tempo.
   const speed = receipt.speed ?? 100;
@@ -78,7 +77,8 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
     || !validDifficulty(receipt)) return refuse("amount");
   const loaded = creditedLoad(load, notes, bundles, receipt.timeScaled ? speed : 100);
   if ((receipt.loadedBundles ?? bundles) !== loaded || (inClass ? purse : profile).owned < loaded * BUNDLE) return refuse("amount");
-  const settled = deliverySettle(loaded, grade, percent, legacy ? 0 : exp.reindeerExp);
+  const settled = verifiedDelivery(args, receipt, notes, loaded, legacy ? 0 : exp.reindeerExp);
+  if (!settled) return refuse("amount");
   if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return refuse("amount");
   const gifts = settled.delivered * BUNDLE;
   if ((receipt.bonusBundles ?? 0) !== settled.bonusBundles || receipt.gifts !== gifts) return refuse("amount");
@@ -159,7 +159,7 @@ function again({ profile, deliveries }, { args, receipt }) {
     ...(areaId ? { areaId, target: receipt.arrival?.target } : {}), ...(classRound ? { classRound } : {}) };
   const started = plan(run, { profile }, receipt.at);
   if (!started.ok) return null;
-  const finished = plan({ type: "finishRun", runId, bundles, areaId, ...(args.grade ? { grade: args.grade } : {}) },
+  const finished = plan({ type: "finishRun", runId, bundles, areaId, noteAccuracy: args.noteAccuracy, ...(args.grade ? { grade: args.grade } : {}) },
     { profile, run: started.writes.run, delivery: areaId ? viewRow(deliveries, deliveryKey(areaId, "child")) : undefined }, receipt.at);
   return finished.ok ? finished : null;
 }

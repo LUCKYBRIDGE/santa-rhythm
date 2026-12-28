@@ -139,10 +139,10 @@ static func growth_preview(kind: String, exp_value: int, expected: int, vigor :=
 static func punch_expectation(best_bundles: int, santa_exp: int) -> int:
 	return best_bundles * growth_percent("santa", santa_exp) / 100
 
-## Exp a good song adds: the load × difficulty × 아주 좋아요(+20%) × 순록 힘 (deliverySettle, rounded down).
+## Preview a run with every note great: base delivery plus the full precision bonus.
 static func delivery_expectation(song_id: String, carried: int, reindeer_exp: int, speed := 100) -> int:
 	var level_pct := level_percent(song_id, speed)
-	return (carried * 100 / speed) * level_pct * (100 + int(GRADE_BONUS["great"])) * growth_percent("reindeer", reindeer_exp) / 1_000_000
+	return 3 * ((carried * 100 / speed) * level_pct * (100 + int(GRADE_BONUS["great"])) * growth_percent("reindeer", reindeer_exp) / 1_000_000)
 
 static func is_formal(song_id: String) -> bool:
 	return SONG_LIMITS.has(song_id)
@@ -197,12 +197,14 @@ func start_run(kind: String, song_id: String, done: Callable, destination := {},
 	send(command, done)
 
 ## Delivery runs pass the song grade: the web wallet adds a bonus (or drops a few gifts) by grade.
-func finish_run(run_id: String, bundles: int, done: Callable, area_id := "", grade := "") -> void:
+func finish_run(run_id: String, bundles: int, done: Callable, area_id := "", grade := "", note_accuracy: Array[int] = []) -> void:
 	var command := {"type": "finishRun", "runId": run_id, "bundles": bundles}
 	if web_wallet != null and not area_id.is_empty():
 		command["areaId"] = area_id
 	if web_wallet != null and not grade.is_empty():
 		command["grade"] = grade
+	if not note_accuracy.is_empty():
+		command["noteAccuracy"] = note_accuracy
 	send(command, done)
 
 ## The country the player chose before the song: {"areaId", "name", "target", "sent"}, or {} for none.
@@ -256,6 +258,16 @@ func on_web_reply(arguments: Array) -> void:
 	waiting.erase(id)
 	reply(done, result)
 
+# Same tenths and rounding as web/gift-wallet-core.mjs precisionPercent.
+static func precision_percent(values: Array, hits: int) -> int:
+	var total := 0
+	var extra := 0.0
+	for i in range(values.size()):
+		total += int(values[i])
+		if values[i] >= 900:
+			extra += clampf(float(total) / (i + 1) - 700.0, 0.0, 200.0)
+	return floori(extra / hits + 1e-9) if hits > 0 else 0
+
 # Local rules mirror web/gift-wallet-core.mjs for runs. The world map (dispatch) is web only.
 func apply_local(command: Dictionary) -> Dictionary:
 	var file := ConfigFile.new()
@@ -291,7 +303,9 @@ func apply_local(command: Dictionary) -> Dictionary:
 			if run["status"] == "canceled":
 				return {"ok": false, "code": "RUN_CANCELED"}
 			var speed := int(run.get("speed", 100))
-			var gifts := (bundles * 100 / speed) * BUNDLE
+			var used_bundles := bundles * 100 / speed
+			var gifts := used_bundles * BUNDLE
+			var extra := 0
 			if run["kind"] == "punch":
 				wallet["owned"] += gifts
 				wallet["earnedBundles"] += bundles
@@ -299,10 +313,12 @@ func apply_local(command: Dictionary) -> Dictionary:
 				if bundles < 0 or bundles > run["max"] or wallet["owned"] < gifts:
 					return {"ok": false, "code": "INVALID_AMOUNT"}
 				wallet["owned"] -= gifts
+				extra = used_bundles * precision_percent(command.get("noteAccuracy", []), bundles) / 100
+				gifts += extra * BUNDLE
 				wallet["ready"] += gifts
 			wallet["revision"] += 1
 			run["status"] = "settled"
-			run["receipt"] = {"kind": run["kind"], "bundles": bundles, "gifts": gifts, "loadedBundles": gifts / BUNDLE, "speed": speed,
+			run["receipt"] = {"kind": run["kind"], "bundles": bundles, "gifts": gifts, "loadedBundles": used_bundles, "precisionBundles": extra, "speed": speed,
 				"balances": {"owned": wallet["owned"], "ready": wallet["ready"], "dispatched": wallet["dispatched"]}}
 			runs[command["runId"]] = run
 			result["receipt"] = run["receipt"]

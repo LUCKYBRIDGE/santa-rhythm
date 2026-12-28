@@ -3,7 +3,8 @@
 import { newId, PROFILE_KEY } from "./gift-wallet-core.mjs";
 import { byRevision, emptyLedger, rebase, replayAll, sameWallet } from "./gift-ledger.mjs";
 
-export const BATCH = 100;
+// A 201-note delivery now includes its judgments. Keep even full 4 KB receipts below 256 KB.
+export const BATCH = 60;
 const PAGE = 200;
 const rewarded = op => op.receipt?.kind !== "delivery" || (op.receipt.speed ?? 100) === 100 || op.receipt.timeScaled === true;
 // The sync mark lives next to the profile: { key, walletId, seq, revision } of the last operation the server confirmed.

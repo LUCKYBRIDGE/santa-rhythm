@@ -2009,7 +2009,11 @@ func settle_round(is_excerpt: bool) -> void:
 		result_wallet.add_theme_color_override("font_color", MUTED)
 		return
 	var count := 0
-	for result in judge.results.values():
+	# Read the final chart in order, so a replayed measure contributes exactly once.
+	var note_accuracy: Array[int] = []
+	for note in chart.notes:
+		var result: Dictionary = judge.results[note.id]
+		note_accuracy.append(roundi(float(result["accuracy"]) * 10))
 		if Grades.delivered(result["grade"]):
 			count += 1
 	if run_id.is_empty():
@@ -2020,7 +2024,7 @@ func settle_round(is_excerpt: bool) -> void:
 	var settling := run_id
 	run_id = ""
 	wallet.finish_run(settling, count, on_round_settled.bind(count, run_token), str(destination.get("areaId", "")),
-		Grades.for_accuracy(judge.song_accuracy()))
+		Grades.for_accuracy(judge.song_accuracy()), note_accuracy)
 
 func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	if state != Run.COMPLETE or token != run_token:
@@ -2065,6 +2069,9 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	# Say where the change came from: difficulty multiplies, the grade adds or takes off a percentage.
 	# A ★5 run graded 별로예요 still gains overall, and must not read as a reward for 별로예요.
 	var causes: PackedStringArray = []
+	var precision := int(result["receipt"].get("precisionBundles", 0))
+	if precision > 0:
+		causes.append("정확도 +%s개" % GiftWallet.short(precision * GiftWallet.BUNDLE))
 	var speed := int(result["receipt"].get("speed", 100))
 	if speed != 100:
 		causes.append("빠르기 약 %d%%" % roundi(10000.0 / speed))
