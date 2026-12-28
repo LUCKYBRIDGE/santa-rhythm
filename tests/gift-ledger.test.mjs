@@ -195,3 +195,57 @@ test("precision history survives backup, destination overflow and offline rebase
     assert.equal(replay(base,forged.operations[0],{targets}).ok, false);
   }
 });
+
+test("mandatory review: unanswered, wrong and duplicate answers do not unlock a run", async () => {
+  const w = createWallet(createMemoryStore(), {channel:null});
+  const runId = "review1-punch-check";
+  await w.startRun({kind:"punch",runId});
+  const cmd = {type:"finishRun",runId,bundles:100};
+  const stats = {opened:8,missed:12,empty:5};
+  const a = [2,2,2,2,2], b = [-4,-4,4,-4,4], c = [6,6,6,6,6];
+  assert.equal((await w.command(cmd)).code, "REVIEW_REQUIRED");
+  for (const answers of [[],[a],[a,b,a],[a,b,[6,6,6,6,8]],[a,b,[0,0,0,0,0]]]) {
+    assert.equal((await w.command({...cmd,review:{...stats,answers}})).code,"REVIEW_REQUIRED");
+  }
+  assert.equal((await w.summary()).owned,5000000);
+  const review = {...stats,answers:[a,b,c]};
+  const paid = await w.command({...cmd,review});
+  assert.equal(paid.receipt.playPct,20);
+  assert.equal(paid.receipt.reviewPct,25);
+  assert.equal(paid.receipt.gifts,250000);
+  assert.equal((await w.command({...cmd,review})).receipt.replayed,true);
+  assert.equal((await w.summary()).owned,5250000);
+  const data=await w.exportBackup();
+  const base=emptyLedger(data.profile.profileId);
+  assert.ok(checkBackup(data).ok && replay(base,data.operations[0]).ok);
+  assert.equal(rebase(base,data.operations).ledger.profile.owned,5250000);
+  delete data.operations[0].args.review;
+  assert.equal(checkBackup(data).ok,false);
+  assert.equal(replay(base,data.operations[0]).ok,false);
+});
+
+test("delivery review scales with initial choices and cannot override missed beats", async () => {
+  const play = async (notes,grade,hits,answers) => {
+    const w = createWallet(createMemoryStore(), {channel:null});
+    const runId="review1-delivery-check";
+    await w.startRun({kind:"delivery",songId:"joy",runId});
+    const result=await w.command({type:"finishRun",runId,grade,bundles:hits,noteAccuracy:notes,review:{answers}});
+    const data=await w.exportBackup();
+    assert.ok(result.ok && checkBackup(data).ok);
+    const base=emptyLedger(data.profile.profileId);
+    assert.ok(replay(base,data.operations[0]).ok);
+    assert.equal(rebase(base,data.operations).ledger.profile.ready,result.receipt.gifts);
+    data.operations[0].receipt.reviewPct=77;
+    assert.equal(replay(base,data.operations[0]).ok,false);
+    return result.receipt;
+  };
+  const a=[2,2,2,2,2], b=[-4,-4,4,-4,4], c=[6,6,6,6,6];
+  const full=await play(Array(100).fill(900),"great",100,[a]);
+  const retry=await play(Array(100).fill(900),"great",100,[[2,4,4,2,2]]);
+  const low=await play([...Array(30).fill(800),...Array(70).fill(0)],"bad",30,[a,b,c]);
+  assert.deepEqual([full.reviewPct,retry.reviewPct,low.playPct],[25,5,20]);
+  assert.equal(full.gifts,5400000);
+  assert.equal(retry.gifts,4530000);
+  assert.ok(low.gifts > 0 && low.gifts < full.gifts/20);
+  assert.equal(full.exp.after,1080);
+});

@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122804","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122804","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122804","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122804"}}</script>
+  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122805","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122805","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122805","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122805"}}</script>
   <script>
     // A dormant tab checks as soon as it comes back. Keep the same mode and destination.
     (() => {
-      const current = 2026122804;
+      const current = 2026122805;
       let checking = false;
       async function checkRelease() {
         if (checking || document.hidden || !navigator.onLine) return;
@@ -664,12 +664,54 @@
     // Shared gift wallet. Godot sends JSON commands; the reply comes back only after IndexedDB commits.
     const walletModule = import('./web/gift-wallet.mjs');
     const walletReady = walletModule.then(module => module.openWallet());
+    // Scope unfinished reviews to the verified wallet. Never restore a different student's round.
+    let reviewKey;
+    const reviewReady = title && Promise.all([walletReady, import('./web/santa-account.mjs')]).then(([,account]) => {
+      reviewKey = 'santa-review-v1-' + (account.usingAccount()?.playerId ?? 'guest');
+    });
+    const reviewLengths = [1,2,3,4,6,8];
     window.xmasWallet = {
+      saveReview(json) {
+        try { localStorage.setItem(reviewKey, json); } catch { /* in-memory review remains active */ }
+      },
+      pendingReview() {
+        try {
+          const json = localStorage.getItem(reviewKey);
+          if (!json || json.length > 8192) return '';
+          const {key, questions, answers, stats, claim, first} = JSON.parse(json);
+          if (typeof key !== 'string' || !Array.isArray(questions) || !questions.length || questions.length > 3 ||
+              !questions.every(n => Number.isInteger(n) && reviewLengths.includes(Math.abs(n))) ||
+              !Array.isArray(answers) || answers.length >= questions.length || !Array.isArray(first) ||
+              !stats || typeof stats !== 'object' || Array.isArray(stats) || !claim || typeof claim.runId !== 'string' ||
+              (claim.runId && (claim.runId !== key || !key.startsWith('review1-')))) return '';
+          return json;
+        } catch { return ''; }
+      },
+      clearReview(key) {
+        try {
+          if (JSON.parse(localStorage.getItem(reviewKey))?.key === key) localStorage.removeItem(reviewKey);
+        } catch { /* storage unavailable */ }
+      },
+      reviewResult(json) {
+        const result = JSON.parse(json);
+        if (!result.ok) {
+          window.alert('선물 기록을 저장하지 못했어요.');
+          return;
+        }
+        const receipt = result.receipt;
+        const label = receipt.kind === 'punch' ? '모은 선물' : receipt.class ? '보낸 선물' : '배달량';
+        window.alert('복습 완료 · 복습 보너스 +' + receipt.reviewPct + '%\n' + label + ' ' + receipt.gifts.toLocaleString('ko-KR') + '개');
+      },
       request(json, id, callback) {
         walletReady
           .then(wallet => {
             const command = JSON.parse(json);
-            return (classGame?.game ?? wallet).command(command);
+            const gameWallet = command.recovered ? wallet : (classGame?.game ?? wallet);
+            return gameWallet.command(command).then(result => {
+              if (command.type === 'finishRun' && (result.ok || ['RUN_CANCELED','RUN_CONFLICT','UNKNOWN_RUN'].includes(result.code)))
+                window.xmasWallet.clearReview(command.runId);
+              return result;
+            });
           })
           .then(result => callback(id, JSON.stringify(result)))
           .catch(error => callback(id, JSON.stringify({ ok: false, code: error.code || 'SAVE_UNAVAILABLE' })));
@@ -1156,8 +1198,8 @@
           if (missing.length) throw new Error(missing.join(', '));
           await new Engine({
             executable: 'index',
-            mainPack: selected + '.pck?v=2026122804',
-            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122804":9397636,"punch.pck?v=2026122804":1464776},
+            mainPack: selected + '.pck?v=2026122805',
+            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122805":9412448,"punch.pck?v=2026122805":1479004},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;
@@ -1178,7 +1220,7 @@
         }
       };
       const area = selected === 'delivery' && !inClass ? params.get('area') : null;
-      (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => qualityReady).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
+      (inClass ? prepareClass() : area ? prepareDestination(area) : Promise.resolve()).then(() => Promise.all([qualityReady,reviewReady])).then(() => document.head.appendChild(engineScript)).catch(showLoadError);
     } else if (params.has('class')) {
       showClass();
     } else if (params.has('admin')) {

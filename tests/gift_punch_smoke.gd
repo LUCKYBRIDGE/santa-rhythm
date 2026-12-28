@@ -354,9 +354,14 @@ func test_game() -> void:
 	check(not game.panel.visible and game.board.displayed_gifts < total, "Wait for the last gift before results")
 	game.started_ms -= 650
 	game._process(0.0)
-	check(game.panel.visible, "Results open once the last gift lands")
+	check(game.state == game.State.REVIEW and not game.panel.visible, "Review blocks results after the last gift lands")
+	check(game.wallet.apply_local({"type":"summary"}).summary.owned == 5000000, "No wallet payment before review")
+	preload("res://tests/solve_review.gd").solve(game.quiz, check)
+	total = game.BeatReview.amount(total,game.play_quality,25)
+	check(game.panel.visible, "Results open once the review is solved")
 	await create_timer(1.3).timeout
 	check(game.summary.text == "선물 %s개" % game.gift_amount(total), "The total rolls up to every opened gift: " + game.summary.text)
+	check(game.panel.position.y >= 0 and game.panel.position.y + game.panel.size.y <= 1280, "Keep the result actions on screen")
 	check(game.stats_row.visible and game.stat_values[0].text == str(game.data.opened_boxes), "Results show opened boxes as a stat chip")
 	check(not game.vibration_controls.visible, "The result keeps the pause-only settings hidden")
 	check(Records.new(save_path).best_gifts == total, "The 30-second best score must reload locally")

@@ -1,4 +1,5 @@
 extends SceneTree
+const SolveReview = preload("res://tests/solve_review.gd")
 
 const Quality = preload("res://modes/shared/quality.gd")
 const Chart = preload("res://scripts/rhythm_chart.gd")
@@ -431,6 +432,10 @@ func test_judgment_grades() -> void:
 				"The overall percentage counts unplayed notes as zero without a combo bonus")
 
 func test_precision_bonus() -> void:
+	var review = preload("res://modes/shared/beat_review.gd")
+	check(review.question_count(100) == 1 and review.question_count(59) == 3, "Perfect runs still need a full question")
+	check(review.amount(100,39,25) == 25 and review.amount(100,90,25) == 125, "Review cannot erase poor play")
+	check(review.bonus([[2,-2,2,2,2]]) == 15 and review.bonus([[2,2,2,2,2]]) == 25, "Name and duration earn separate credit")
 	check(GiftWallet.precision_percent([900, 900, 1000], 3) == 200, "All precise deliveries earn triple gifts")
 	check(GiftWallet.precision_percent([700, 900], 2) == 50, "Only the precise hit at 80 percent earns an extra share")
 	check(GiftWallet.precision_percent([0, 0], 0) == 0, "Misses cannot generate gifts")
@@ -805,6 +810,8 @@ func test_last_delivery(game) -> void:
 	check(game.state == game.Run.PLAYING and game.delivered == 1 and game.track.gifts.size() == 1,
 		"The final gift must land, score, and remain visible after the backing track ends")
 	game._process(0.56)
+	check(game.state == game.Run.REVIEW and not game.intermission.visible, "Review blocks results")
+	SolveReview.solve(game.quiz, check, true)
 	check(game.state == game.Run.COMPLETE and game.result_art.visible and game.track.result_rank >= 0,
 		"Animated results should appear after the last landing is visible")
 
@@ -954,6 +961,7 @@ func test_excerpt_scene(game) -> void:
 	# Result numbers count up when effects are on; the check reads their final values.
 	preload("res://modes/shared/motion.gd").reduced = true
 	game.complete_round()
+	SolveReview.solve(game.quiz, check)
 	preload("res://tests/delivery_arrival.gd").run(game, check)
 	var best: Dictionary = game.records.best_for("carol").duplicate()
 	check(game.section_button.visible and game.section_button.text == "4~5마디 연습" and not best.is_empty(),
@@ -969,6 +977,7 @@ func test_excerpt_scene(game) -> void:
 	for note in game.chart.notes:
 		game.judge.results[note.id] = {"accuracy":100.0,"grade":"perfect","reason":"aligned","id":note.id}
 	game.complete_round()
+	SolveReview.solve(game.quiz, check)
 	check(game.intermission_record.text.contains("45.0% → 100.0%") and game.records.best_for("carol") == best,
 		"Section results compare with the original segment without changing the full-song records")
 	game.replay_button.pressed.emit()
@@ -990,6 +999,7 @@ func test_excerpt_scene(game) -> void:
 	for note in game.chart.notes:
 		game.judge.results[note.id] = {"accuracy":100.0,"grade":"perfect","reason":"aligned","id":note.id}
 	game.complete_round()
+	SolveReview.solve(game.quiz, check)
 	var saved: Dictionary = game.records.measure_bests("carol")
 	check(saved.has(7) and saved.has(8) and saved.has(9) and saved.has(10)
 		and game.records.best_for("carol") == best, "Range practice must update each original measure's record")
@@ -1005,6 +1015,7 @@ func test_excerpt_scene(game) -> void:
 	for note in game.chart.notes:
 		game.judge.results[note.id] = {"accuracy":100.0,"grade":"perfect","reason":"aligned","id":note.id}
 	game.complete_round()
+	SolveReview.solve(game.quiz, check)
 	check(game.result_map_button.visible and game.records.measure_bests("carol").has(7),
 		"A single-measure practice must return to the results with locally saved map progress")
 	game.result_map_button.pressed.emit()
@@ -1069,8 +1080,9 @@ func test_scene() -> void:
 	await test_speed_choice(game)
 	game.start_round("practice")
 	var deadline := Time.get_ticks_msec() + 10500
-	while game.state != game.Run.COMPLETE and Time.get_ticks_msec() < deadline:
+	while game.state != game.Run.REVIEW and Time.get_ticks_msec() < deadline:
 		await process_frame
+	SolveReview.solve(game.quiz,check)
 	check(game.state == game.Run.COMPLETE,"A complete song must reach the result screen using the audio clock")
 	check(game.judge.results.size() == 4 and game.delivered == 0,"Untouched practice should have four misses and zero deliveries")
 	game.queue_free()

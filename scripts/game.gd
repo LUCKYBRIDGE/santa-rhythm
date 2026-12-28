@@ -64,7 +64,10 @@ const RESULT_GROUPS := [["최고", ["perfect"]], ["훌륭", ["great"]], ["보통
 const EXACT_PRESS := 0.045
 const RECORD_LABELS := {"accuracy": "정확도", "score": "점수", "delivered": "성공 음표", "combo": "콤보"}
 
-enum Run { MENU, PLAYING, PAUSED, COUNT_IN, COMPLETE, BRIEFING }
+const BeatReview = preload("res://modes/shared/beat_review.gd")
+enum Run { MENU, PLAYING, PAUSED, COUNT_IN, COMPLETE, BRIEFING, REVIEW }
+var quiz: BeatReview
+var review_report := {}
 
 var state: Run = Run.MENU
 var chart: Chart
@@ -323,7 +326,15 @@ func _ready() -> void:
 			web_window.xmasSideTouch = web_touch_callback
 	build_interface()
 	load_round("practice")
-	show_menu()
+	if wallet.resume_review(self,show_menu):
+		state = Run.REVIEW
+		pause_button.hide()
+		score_button.hide()
+		vibration_button.hide()
+		title_label.hide()
+		delivery_tally.hide()
+	else:
+		show_menu()
 
 func build_interface() -> void:
 	title_label = label(GAME_TITLE, 30, CREAM)
@@ -1123,7 +1134,9 @@ func retry_song() -> void:
 	request_start(round_id, active_section if state == Run.PAUSED else {})
 
 func complete_round() -> void:
-	state = Run.COMPLETE
+	if state == Run.REVIEW or state == Run.COMPLETE:
+		return
+	state = Run.REVIEW
 	frame_watch.report()
 	clear_controls()
 	show_side_pads(false)
@@ -1137,6 +1150,31 @@ func complete_round() -> void:
 	delivery_tally.hide()
 	score.hide()
 	track.gameplay = false
+	var weak := []
+	var all := []
+	for note in chart.notes:
+		if BeatReview.NAMES.has(note.ticks):
+			all.append(note.ticks)
+			if float(judge.results[note.id]["accuracy"]) < 80.0:
+				weak.append(note.ticks)
+	var preferred: int = weak.pick_random() if not weak.is_empty() else (all.pick_random() if not all.is_empty() else 2)
+	if weak.is_empty() and randf() < 0.5:
+		preferred = -preferred
+	quiz = BeatReview.new()
+	add_child(quiz)
+	quiz.completed.connect(finish_review, CONNECT_ONE_SHOT)
+	var values := final_accuracy()
+	var claim := {"runId":run_id,"bundles":values.filter(func(v):return v >= 600).size(),"areaId":str(destination.get("areaId","")),
+		"grade":Grades.for_accuracy(judge.song_accuracy()),"noteAccuracy":values}
+	quiz.begin(floori(judge.song_accuracy()),preferred,{},claim)
+
+func finish_review(report: Dictionary) -> void:
+	if state != Run.REVIEW:
+		return
+	review_report = report
+	quiz = null
+	state = Run.COMPLETE
+	song_progress.score = BeatReview.amount(song_progress.score,floori(judge.song_accuracy()),BeatReview.bonus(report.answers))
 	overlay.color.a = 0.14
 	overlay.show()
 	reveal(intermission)
@@ -1176,8 +1214,7 @@ func complete_round() -> void:
 	else:
 		section_offer = Review.suggested_section(chart, judge.results)
 		intermission_record.text = record_full_round(accuracy, measure_scores)
-		if chart.speed != 1.0:
-			intermission_record.text = "%d점  ·  " % song_progress.score + intermission_record.text
+		intermission_record.text = "%d점  ·  " % song_progress.score + intermission_record.text
 	intermission_record.visible = not intermission_record.text.is_empty()
 	# Keep the result to what a player reads at a glance: grade, four grade counts, one goal, gifts.
 	result_map_button.visible = is_excerpt
@@ -1192,7 +1229,7 @@ func complete_round() -> void:
 		Motion.count(tile, func(value: float): tile.text = str(roundi(value)), counts[i], 0.6, 0.15 + i * 0.08)
 	result_metrics.show()
 	timing_review.hide()
-	practice_hint.text = next_goal_line(accuracy)
+	practice_hint.text = next_goal_line(accuracy) + "  ·  복습 +%d%%" % BeatReview.bonus(report.answers)
 	practice_hint.show()
 	result_art.show()
 	var tint := Color.WHITE.lerp(Color("#a3abc4"), maxf(0.0, (2.0 - track.result_rank) * 0.36))
@@ -1997,6 +2034,12 @@ func abandon_run() -> void:
 	run_error = ""
 	run_token += 1
 
+func final_accuracy() -> Array[int]:
+	var values: Array[int] = []
+	for note in chart.notes:
+		values.append(roundi(float(judge.results[note.id]["accuracy"]) * 10))
+	return values
+
 func settle_round(is_excerpt: bool) -> void:
 	result_run_id = ""
 	result_world_button.hide()
@@ -2008,14 +2051,8 @@ func settle_round(is_excerpt: bool) -> void:
 		result_wallet.text = "연습 연주는 선물을 쓰지 않아요."
 		result_wallet.add_theme_color_override("font_color", MUTED)
 		return
-	var count := 0
-	# Read the final chart in order, so a replayed measure contributes exactly once.
-	var note_accuracy: Array[int] = []
-	for note in chart.notes:
-		var result: Dictionary = judge.results[note.id]
-		note_accuracy.append(roundi(float(result["accuracy"]) * 10))
-		if Grades.delivered(result["grade"]):
-			count += 1
+	var note_accuracy := final_accuracy()
+	var count := note_accuracy.filter(func(value): return value >= 600).size()
 	if run_id.is_empty():
 		result_wallet.text = "모은 선물이 부족해 배달을 기록하지 못했어요." if run_error == "INSUFFICIENT_STOCK" else "선물 기록을 저장하지 못했어요."
 		result_wallet.add_theme_color_override("font_color", Kit.WARN)
@@ -2024,7 +2061,7 @@ func settle_round(is_excerpt: bool) -> void:
 	var settling := run_id
 	run_id = ""
 	wallet.finish_run(settling, count, on_round_settled.bind(count, run_token), str(destination.get("areaId", "")),
-		Grades.for_accuracy(judge.song_accuracy()), note_accuracy)
+		Grades.for_accuracy(judge.song_accuracy()), note_accuracy, review_report)
 
 func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	if state != Run.COMPLETE or token != run_token:
@@ -2069,6 +2106,9 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	# Say where the change came from: difficulty multiplies, the grade adds or takes off a percentage.
 	# A ★5 run graded 별로예요 still gains overall, and must not read as a reward for 별로예요.
 	var causes: PackedStringArray = []
+	var rate := int(result["receipt"].get("playPct", 100))
+	if rate < 100:
+		causes.append("연주 반영 %d%%" % rate)
 	var precision := int(result["receipt"].get("precisionBundles", 0))
 	if precision > 0:
 		causes.append("정확도 +%s개" % GiftWallet.short(precision * GiftWallet.BUNDLE))

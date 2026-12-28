@@ -30,7 +30,11 @@ const MedalBadge = preload("res://modes/shared/medal_badge.gd")
 const GrowthBar = preload("res://modes/shared/growth_bar.gd")
 const MEDALS := [["동메달", 20, Color("#e0a27a")], ["은메달", 45, Color("#dfe7f3")], ["금메달", 75, Color("#ffd76a")]]
 
-enum State { READY, PLAYING, PAUSED, CLEARING, RESULTS }
+const BeatReview = preload("res://modes/shared/beat_review.gd")
+enum State { READY, PLAYING, PAUSED, CLEARING, RESULTS, REVIEW }
+var quiz: BeatReview
+var review_report := {}
+var play_quality := 0
 
 @onready var board: Board = $Board
 var data: Round
@@ -128,7 +132,12 @@ func _ready() -> void:
 	board.gifts_landed.connect(on_gifts_landed)
 	records = Records.new()
 	build_ui()
-	start_round()
+	if wallet.resume_review(self,start_round):
+		board.hide()
+		state = State.REVIEW
+		pause_button.hide()
+	else:
+		start_round()
 
 func _exit_tree() -> void:
 	if web_document != null and web_visibility_callback != null:
@@ -141,6 +150,7 @@ func _exit_tree() -> void:
 		player.stream = null
 
 func start_round() -> void:
+	board.show()
 	if state in [State.READY, State.PLAYING, State.PAUSED] and not run_id.is_empty():
 		wallet.cancel_run(run_id)
 	run_id = ""
@@ -436,10 +446,28 @@ func pause_round() -> void:
 	show_panel("잠시 쉬어요", "", "남은 시간과 상자 상태 그대로 이어서 해요.", "", "이어서 하기")
 
 func show_results() -> void:
+	if state != State.CLEARING:
+		return
+	state = State.REVIEW
+	var opened := data.opened_boxes + data.rests_opened + data.thieves_caught
+	play_quality = 100 * opened / maxi(1,opened + data.missed_boxes + data.empty_taps)
+	var preferred := data.missed_length * 2
+	quiz = BeatReview.new()
+	add_child(quiz)
+	quiz.completed.connect(finish_review, CONNECT_ONE_SHOT)
+	quiz.begin(play_quality,preferred,{"opened":opened,"missed":data.missed_boxes,"empty":data.empty_taps},
+		{"runId":run_id,"bundles":data.gifts})
+
+func finish_review(report: Dictionary) -> void:
+	if state != State.REVIEW:
+		return
+	review_report = report
+	quiz = null
 	state = State.RESULTS
-	var improved := data.gifts > records.best_gifts and data.gifts > 0
+	var earned := BeatReview.amount(data.gifts,play_quality,BeatReview.bonus(report.answers))
+	var improved := earned > records.best_gifts and earned > 0
 	var previous_best := records.best_gifts
-	var saved := records.submit(data.gifts) == OK
+	var saved := records.submit(earned) == OK
 	var headline := "새 최고기록!" if improved and saved else "시간 종료!"
 	var best := "최고기록 선물 %s개" % gift_amount(records.best_gifts) if saved else "기록을 저장하지 못했어요."
 	show_panel(headline, "선물 0개", extras_text(data), best, "다시 도전")
@@ -447,7 +475,7 @@ func show_results() -> void:
 		["+%d초" % (data.bonus_ms / 1000), "늘린 시간"]])
 	# A new record already says so in the headline; the best line is only for runs below it.
 	hall_record.visible = saved and not improved
-	var medal := medal_for(data.gifts)
+	var medal := medal_for(earned)
 	medal_label.visible = medal >= 0
 	if medal >= 0:
 		medal_label.show_medal(medal, MEDALS[medal][0], board.reduced_effects)
@@ -455,9 +483,9 @@ func show_results() -> void:
 			medal_label.pivot_offset = MedalBadge.SIZE * 0.5
 			medal_label.scale = Vector2.ONE * 1.35
 			create_tween().tween_property(medal_label, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	goal_label.text = next_goal(data.gifts, previous_best, improved)
+	goal_label.text = next_goal(earned, previous_best, improved)
 	goal_box.visible = not goal_label.text.is_empty()
-	var target := goal_target(data.gifts, previous_best, improved)
+	var target := goal_target(earned, previous_best, improved)
 	goal_track.visible = target > 0
 	goal_fill.size.x = 0.0
 	wallet_label.text = "선물을 주머니에 담는 중…"
@@ -468,13 +496,13 @@ func show_results() -> void:
 	growth_bar.hide()
 	# The total rolls up like a slot counter, then the goal bar fills toward the next target.
 	var reveal := create_tween()
-	var roll_time := 0.0 if board.reduced_effects else clampf(data.gifts / 220.0, 0.35, 1.1)
+	var roll_time := 0.0 if board.reduced_effects else clampf(earned / 220.0, 0.35, 1.1)
 	summary.pivot_offset = Vector2(summary.size.x * 0.5, 44)
-	reveal.tween_method(func(value: float): summary.text = "선물 %s개" % gift_amount(roundi(value)), 0.0, float(data.gifts), roll_time)
+	reveal.tween_method(func(value: float): summary.text = "선물 %s개" % gift_amount(roundi(value)), 0.0, float(earned), roll_time)
 	reveal.tween_property(summary, "scale", Vector2.ONE * (1.0 if board.reduced_effects else 1.18), 0.08)
 	reveal.tween_property(summary, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if target > 0:
-		var width := goal_track.size.x * clampf(float(data.gifts) / target, 0.0, 1.0)
+		var width := goal_track.size.x * clampf(float(earned) / target, 0.0, 1.0)
 		reveal.tween_property(goal_fill, "size:x", width, 0.0 if board.reduced_effects else 0.5).set_ease(Tween.EASE_OUT)
 	if improved and saved:
 		play_sound(FANFARE_SOUND, -4.0, 1.0)
@@ -492,7 +520,7 @@ func settle() -> void:
 	if run_id.is_empty():
 		show_wallet_result({"ok": false, "code": "SAVE_UNAVAILABLE"})
 	else:
-		wallet.finish_run(run_id, data.gifts, show_wallet_result)
+		wallet.finish_run(run_id, data.gifts, show_wallet_result, "", "", [], review_report)
 
 func show_wallet_result(result: Dictionary) -> void:
 	if state != State.RESULTS:
@@ -507,6 +535,7 @@ func show_wallet_result(result: Dictionary) -> void:
 	var collected := int(result["receipt"].get("gifts", data.gifts * GiftWallet.BUNDLE))
 	if data.gifts > 0:
 		wallet_label.text = "모은 선물 +%s개 · 이제 %s개" % [GiftWallet.short(collected), GiftWallet.short(owned)]
+		wallet_label.text += "\n상자 성공 %d%% · 반영 %d%% · 복습 +%d%%" % [play_quality,BeatReview.rate(play_quality),BeatReview.bonus(review_report.answers)]
 		# 산타 힘's own share, in gifts, so the multiplier reads as gifts it added (santa-gym-fun 4절).
 		var strength := int(result["receipt"].get("strengthPct", 100))
 		var strength_bundles := int(result["receipt"].get("strengthBundles", 0))
@@ -753,6 +782,8 @@ func build_ui() -> void:
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(veil)
 	panel = PanelContainer.new()
+	# The wallet and growth rows arrive after the panel opens.
+	panel.resized.connect(func(): panel.position.y = maxf(12.0,(1280.0-panel.size.y)*0.5))
 	panel.position = Vector2(48, 395)
 	panel.size = Vector2(624, 410)
 	panel.custom_minimum_size.x = 624

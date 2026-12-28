@@ -3,6 +3,7 @@ extends RefCounted
 ## On the web every command goes to window.xmasWallet (IndexedDB) and the reply arrives after commit.
 ## Elsewhere a small local file keeps the same rules for start, finish, cancel and summary.
 
+const BeatReview = preload("res://modes/shared/beat_review.gd")
 const BUNDLE := 10_000
 const START_GIFTS := 5_000_000
 # Mirrors web/gift-wallet-core.mjs (a wallet test checks both tables against the charts).
@@ -185,7 +186,7 @@ func request_summary(done: Callable) -> void:
 ## A destination {"areaId", "target"} makes a delivery run land on that area when it settles (web only).
 ## `load_bundles` is how much the song carries: notes × 1, 1.5 or 2 (산타 체육관 10절). 0 loads one bundle a note.
 func start_run(kind: String, song_id: String, done: Callable, destination := {}, load_bundles := 0, speed := 100) -> void:
-	var command := {"type": "startRun", "runId": "%s-%d-%d" % [kind, Time.get_unix_time_from_system(), randi()],
+	var command := {"type": "startRun", "runId": "review1-%s-%d-%d" % [kind, Time.get_unix_time_from_system(), randi()],
 		"kind": kind, "songId": song_id}
 	if web_wallet != null and not destination.is_empty():
 		command["areaId"] = str(destination["areaId"])
@@ -197,12 +198,14 @@ func start_run(kind: String, song_id: String, done: Callable, destination := {},
 	send(command, done)
 
 ## Delivery runs pass the song grade: the web wallet adds a bonus (or drops a few gifts) by grade.
-func finish_run(run_id: String, bundles: int, done: Callable, area_id := "", grade := "", note_accuracy: Array[int] = []) -> void:
+func finish_run(run_id: String, bundles: int, done: Callable, area_id := "", grade := "", note_accuracy: Array[int] = [], review: Dictionary = {}) -> void:
 	var command := {"type": "finishRun", "runId": run_id, "bundles": bundles}
 	if web_wallet != null and not area_id.is_empty():
 		command["areaId"] = area_id
 	if web_wallet != null and not grade.is_empty():
 		command["grade"] = grade
+	if not review.is_empty():
+		command["review"] = review
 	if not note_accuracy.is_empty():
 		command["noteAccuracy"] = note_accuracy
 	send(command, done)
@@ -222,6 +225,34 @@ func can_choose_destination() -> bool:
 func choose_destination() -> void:
 	if web_window != null and str(JavaScriptBridge.eval("typeof window.xmasChooseDestination")) == "function":
 		web_window.xmasChooseDestination()
+
+# A pending quiz belongs to this wallet, even if the player opens the other game.
+func resume_review(owner: Control, ready: Callable) -> bool:
+	if web_wallet == null:
+		return false
+	var json := str(web_wallet.pendingReview())
+	if json.is_empty():
+		return false
+	var saved = JSON.parse_string(json)
+	if not saved is Dictionary:
+		return false
+	var quiz := BeatReview.new()
+	owner.add_child(quiz)
+	quiz.restore(saved)
+	quiz.completed.connect(func(report: Dictionary):
+		if str(saved.claim.get("runId","")).is_empty():
+			ready.call()
+			return
+		var payment := {"type":"finishRun","runId":saved.claim.runId,"bundles":saved.claim.bundles,
+			"review":report,"recovered":true}
+		for field in ["areaId","grade","noteAccuracy"]:
+			if saved.claim.has(field):
+				payment[field] = saved.claim[field]
+		send(payment,func(result: Dictionary):
+			web_wallet.reviewResult(JSON.stringify(result))
+			ready.call())
+	,CONNECT_ONE_SHOT)
+	return true
 
 func cancel_run(run_id: String) -> void:
 	if not run_id.is_empty():
@@ -306,19 +337,31 @@ func apply_local(command: Dictionary) -> Dictionary:
 			var used_bundles := bundles * 100 / speed
 			var gifts := used_bundles * BUNDLE
 			var extra := 0
+			var review: Dictionary = command.get("review",{})
+			if str(command["runId"]).begins_with("review1-") and review.is_empty():
+				return {"ok":false,"code":"REVIEW_REQUIRED"}
+			var quality := 100
+			var bonus := BeatReview.bonus(review.answers) if not review.is_empty() else 0
 			if run["kind"] == "punch":
+				if not review.is_empty():
+					quality = 100 * int(review.opened) / maxi(1,review.opened + review.missed + review.empty)
+					gifts = BeatReview.amount(bundles,quality,bonus) * BUNDLE
 				wallet["owned"] += gifts
-				wallet["earnedBundles"] += bundles
+				wallet["earnedBundles"] += gifts / BUNDLE
 			else:
 				if bundles < 0 or bundles > run["max"] or wallet["owned"] < gifts:
 					return {"ok": false, "code": "INVALID_AMOUNT"}
 				wallet["owned"] -= gifts
 				extra = used_bundles * precision_percent(command.get("noteAccuracy", []), bundles) / 100
-				gifts += extra * BUNDLE
+				if not review.is_empty():
+					var sum := 0
+					for value in command.noteAccuracy: sum += int(value)
+					quality = sum / (10 * command.noteAccuracy.size())
+				gifts = BeatReview.amount(used_bundles + extra, quality, bonus) * BUNDLE
 				wallet["ready"] += gifts
 			wallet["revision"] += 1
 			run["status"] = "settled"
-			run["receipt"] = {"kind": run["kind"], "bundles": bundles, "gifts": gifts, "loadedBundles": used_bundles, "precisionBundles": extra, "speed": speed,
+			run["receipt"] = {"kind": run["kind"], "bundles": bundles, "gifts": gifts, "loadedBundles": used_bundles, "precisionBundles": extra, "speed": speed, "playPct": BeatReview.rate(quality), "reviewPct":bonus,
 				"balances": {"owned": wallet["owned"], "ready": wallet["ready"], "dispatched": wallet["dispatched"]}}
 			runs[command["runId"]] = run
 			result["receipt"] = run["receipt"]

@@ -61,11 +61,54 @@ export function precisionPercent(values, notes, hits, grade) {
   return hits ? Math.floor(bonus / hits + 1e-9) : 0;
 }
 
+// Final answers must be correct. Initial name and duration choices determine the bonus.
+// Signed half beats distinguish notes (+) from rests (-), including dotted symbols.
+const lengths = [1, 2, 3, 4, 6, 8];
+export function reviewTerms({runId, review, noteAccuracy}, kind, receipt) {
+  if (review === undefined) {
+    if (typeof runId !== "string" || runId.startsWith("review1-") || receipt?.playPct !== undefined || receipt?.reviewPct !== undefined) return null;
+    return {playPct:100, reviewPct:0}; // prior receipts
+  }
+  if (!isObject(review) || !Array.isArray(review.answers)) return null;
+  let quality;
+  if (kind === "delivery") {
+    if (!Array.isArray(noteAccuracy) || !noteAccuracy.length || noteAccuracy.length > 201
+      || !noteAccuracy.every(x => isCount(x) && x <= 1000)) return null;
+    quality = Math.floor(noteAccuracy.reduce((a,b) => a+b,0) / (10*noteAccuracy.length));
+  } else {
+    const {opened, missed, empty} = review;
+    if (![opened,missed,empty].every(n => isCount(n) && n <= 3000)) return null;
+    quality = Math.floor(100*opened / Math.max(1,opened+missed+empty));
+  }
+  const playPct = quality < 40 ? 20 : quality < 60 ? 40 : quality < 70 ? 65 : quality < 80 ? 85 : 100;
+  const count = quality >= 85 ? 1 : quality >= 60 ? 2 : 3;
+  if (review.answers.length !== count) return null;
+  let right = 0;
+  const seen = new Set();
+  for (const row of review.answers) {
+    if (!Array.isArray(row) || row.length !== 5 || !row.every(Number.isInteger)) return null;
+    const [symbol, name, length, finalName, finalLength] = row;
+    if (seen.has(symbol) || !lengths.includes(Math.abs(symbol)) || !lengths.includes(Math.abs(name))
+      || !lengths.includes(length) || finalName !== symbol || finalLength !== Math.abs(symbol)) return null;
+    seen.add(symbol);
+    right += Number(name === symbol) + Number(length === finalLength);
+  }
+  const reviewPct = 5 + Math.floor(10 * right / count);
+  if (receipt && (receipt.playPct !== playPct || receipt.reviewPct !== reviewPct)) return null;
+  return {playPct, reviewPct};
+}
+
+export function reviewedAmount(base, terms) {
+  if (!base) return 0;
+  const kept = Math.max(1, Math.floor(base * terms.playPct / 100));
+  return kept + Math.floor(kept * terms.reviewPct / 100);
+}
+
 // Additional gifts never draw stock. Growth is based on the final delivery exactly once.
-export function precisionSettlement(loaded, grade, percent, exp, precisionPct) {
+export function precisionSettlement(loaded, grade, percent, exp, precisionPct, terms) {
   const base = deliverySettle(loaded, grade, percent, exp);
   const precisionBundles = Math.floor(base.delivered * precisionPct / 100);
-  const delivered = base.delivered + precisionBundles;
+  const delivered = reviewedAmount(base.delivered + precisionBundles, terms);
   return { ...base, precisionBundles, delivered, bonusBundles: delivered - loaded, reindeerExpGain: delivered };
 }
 
@@ -73,7 +116,9 @@ export function verifiedDelivery(args, receipt, notes, loaded, exp) {
   const grade = args.grade ?? "okay";
   const pct = precisionPercent(args.noteAccuracy, notes, args.bundles, grade);
   if (pct === null || !Object.hasOwn(GRADE_BONUS, grade)) return null;
-  const settled = precisionSettlement(loaded, grade, receipt.levelPct ?? 100, exp, pct);
+  const terms = reviewTerms(args,"delivery",receipt);
+  if (!terms) return null;
+  const settled = precisionSettlement(loaded, grade, receipt.levelPct ?? 100, exp, pct, terms);
   if (args.noteAccuracy !== undefined) {
     if (receipt.strengthPct === undefined || receipt.grade !== grade || receipt.precisionPct !== pct
       || receipt.precisionBundles !== settled.precisionBundles || receipt.gifts !== settled.delivered * BUNDLE) return null;
@@ -206,7 +251,7 @@ function planStart({ runId, kind, songId = "", areaId = "", target = 0, loadBund
   return { ok: true, writes: { run: record }, receipt: { runId, status: "active", balances: balances(profile) } };
 }
 
-function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAccuracy }, { profile, run, operation, delivery }, now) {
+function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAccuracy, review }, { profile, run, operation, delivery }, now) {
   // A client that sends no grade (a game page from before grades) settles at plain value.
   const grade = sentGrade || "okay";
   if (!run) return fail(CODES.UNKNOWN_RUN);
@@ -214,8 +259,10 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAc
   if (!isCount(bundles)) return fail(CODES.INVALID_AMOUNT);
   if ((run.areaId ?? "") !== areaId) return fail(CODES.RUN_CONFLICT);
   if (run.status === "canceled" || run.epoch !== profile.epoch) return fail(CODES.RUN_CANCELED);
+  const terms = reviewTerms({runId, review, noteAccuracy},run.kind);
+  if (!terms) return fail("REVIEW_REQUIRED");
   if (run.status === "settled") {
-    if (run.bundles !== bundles || !operation || JSON.stringify(operation.args.noteAccuracy) !== JSON.stringify(noteAccuracy) || (run.kind === "delivery" && (operation.args.grade ?? "okay") !== grade)) {
+    if (run.bundles !== bundles || !operation || JSON.stringify(operation.args.review) !== JSON.stringify(review) || JSON.stringify(operation.args.noteAccuracy) !== JSON.stringify(noteAccuracy) || (run.kind === "delivery" && (operation.args.grade ?? "okay") !== grade)) {
       return fail(CODES.RUN_CONFLICT);
     }
     return { ok: true, writes: {}, receipt: { ...operation.receipt, replayed: true } };
@@ -233,12 +280,13 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAc
   const day = dayKey(now);
   if (run.kind === "punch") {
     // `bundles` are the boxes opened; the santa multiplier collects more (the extra counts as bonus gifts).
-    const settled = punchSettle(bundles, exp.santaExp);
+    const earned = reviewedAmount(bundles, terms);
+    const settled = punchSettle(earned, exp.santaExp);
     gifts = settled.collected * BUNDLE;
     const { vigorExp, vigor } = useVigor("santa", settled.santaExpGain, profile.vigor, day);
     const santaExp = exp.santaExp + settled.santaExpGain + vigorExp;
     next = bump(profile, { ...(purse ? { class: { owned: purse.owned + gifts, sent: purse.sent } }
-      : { owned: profile.owned + gifts, earnedBundles: profile.earnedBundles + bundles,
+      : { owned: profile.owned + gifts, earnedBundles: profile.earnedBundles + earned,
         bonusBundles: (profile.bonusBundles ?? 0) + settled.strengthBundles }), santaExp, reindeerExp: exp.reindeerExp, vigor });
     growth = { day, vigorExp, strengthPct: settled.strengthPct, strengthBundles: settled.strengthBundles,
       exp: { kind: "santa", before: exp.santaExp, after: santaExp }, level: levelChange("santa", exp.santaExp, santaExp) };
@@ -254,7 +302,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAc
     levelPct = sentGrade || run.speed ? levelPercent(run.songId) : 100;
     const precisionPct = precisionPercent(noteAccuracy, run.maxBundles, bundles, grade);
     if (precisionPct === null) return fail(CODES.INVALID_AMOUNT);
-    const settled = precisionSettlement(loadedBundles, grade, levelPct, exp.reindeerExp, precisionPct);
+    const settled = precisionSettlement(loadedBundles, grade, levelPct, exp.reindeerExp, precisionPct, terms);
     bonusBundles = settled.bonusBundles;
     gifts = settled.delivered * BUNDLE;
     const { vigorExp, vigor } = useVigor("reindeer", settled.reindeerExpGain, profile.vigor, day);
@@ -284,11 +332,11 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "", noteAc
   const receipt = { operationId: "finish/" + runId, kind: run.kind, runId, songId: run.songId, bundles, gifts,
     ...(run.kind === "delivery" ? { grade, levelPct, bonusBundles } : {}),
     ...(run.speed ? { speed: run.speed, timeScaled: true } : {}),
-    ...growth,
+    ...(review ? terms : {}), ...growth,
     ...(arrival ? { arrival } : {}),
     ...(purse ? { class: { before: purse, after: classPurse(next) } } : {}),
     before: balances(profile), balances: balances(next), revision: next.revision, at: now };
-  const args = { runId, bundles, ...(noteAccuracy !== undefined ? { noteAccuracy } : {}), ...(run.areaId ? { areaId: run.areaId } : {}), ...(run.kind === "delivery" ? { grade } : {}),
+  const args = { runId, bundles, ...(review ? {review} : {}), ...(noteAccuracy !== undefined ? { noteAccuracy } : {}), ...(run.areaId ? { areaId: run.areaId } : {}), ...(run.kind === "delivery" ? { grade } : {}),
     ...(run.classRound ? { classRound: run.classRound } : {}) };
   return {
     ok: true,
@@ -499,12 +547,15 @@ export function checkBackup(data, { targets } = {}) {
     const bundles = op.args.bundles;
     const legacy = receipt.strengthPct === undefined;
     if (receipt.kind === "punch") {
-      const settled = punchSettle(bundles, legacy ? 0 : santaExp);
+      const terms = reviewTerms(op.args,"punch",receipt);
+      if (!terms) return bad("history");
+      const earned = reviewedAmount(bundles, terms);
+      const settled = punchSettle(earned, legacy ? 0 : santaExp);
       if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return bad("history");
       if (receipt.gifts !== settled.collected * BUNDLE) return bad("history");
       if (op.args.classRound) purse.owned += receipt.gifts;
       else {
-        punchBundles += bundles;
+        punchBundles += earned;
         bonusTotal += settled.strengthBundles;
       }
       const extra = vigorGain("santa", settled.santaExpGain, receipt);

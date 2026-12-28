@@ -75,6 +75,8 @@ var active: Array[Gift] = []
 var gifts := 0
 var opened_boxes := 0
 var missed_boxes := 0
+var empty_taps := 0
+var missed_length := 0
 var rests_opened := 0
 var thieves_caught := 0
 var stolen_gifts := 0
@@ -132,6 +134,7 @@ func advance(at_ms: int) -> void:
 				stolen_gifts += gift.stolen
 			elif not gift.rest:
 				missed_boxes += 1
+				missed_length = gift.required_hits
 			expired.emit(gift)
 	if time_ms > duration_ms:
 		finished = true
@@ -257,6 +260,7 @@ func extend(gift: Gift) -> void:
 func miss(at_ms: int) -> bool:
 	if finished or at_ms > duration_ms or is_frozen(at_ms):
 		return false
+	empty_taps += 1
 	freeze_count = freeze_count + 1 if freeze_count > 0 and at_ms - frozen_until_ms < FREEZE_AGAIN_MS else 1
 	frozen_from_ms = at_ms
 	frozen_until_ms = at_ms + FREEZE_MS[mini(freeze_count, FREEZE_MS.size()) - 1]

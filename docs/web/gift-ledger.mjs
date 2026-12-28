@@ -1,6 +1,6 @@
 // Gift ledger: replays wallet operations one at a time (planning/world/account.md).
 // The game and the account server run this same file: tools/export_server_rules.mjs copies it. Pure: no storage, DOM or clock.
-import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, creditedLoad, validDifficulty, verifiedDelivery, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
+import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, creditedLoad, reviewTerms, reviewedAmount, validDifficulty, verifiedDelivery, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
 import { isValidLoad, punchSettle, useVigor } from "./santa-gym-core.mjs";
 
 const DAY_MS = 86_400_000;
@@ -56,14 +56,17 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
   const exp = growthExp(profile);
   if (receipt.kind === "punch") {
     if (maxPunch !== undefined && bundles > maxPunch) return refuse("amount");
-    const settled = punchSettle(bundles, legacy ? 0 : exp.santaExp);
+    const terms = reviewTerms(args,"punch",receipt);
+    if (!terms) return refuse("review");
+    const earned = reviewedAmount(bundles, terms);
+    const settled = punchSettle(earned, legacy ? 0 : exp.santaExp);
     if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return refuse("amount");
     if (receipt.gifts !== settled.collected * BUNDLE) return refuse("amount");
     const gain = vigorGain("santa", settled.santaExpGain, receipt, profile);
     if (!gain) return refuse("vigor");
     return { ok: true, ledger: { deliveries, profile: withVigor({ ...profile, ...exp,
       ...(inClass ? { class: { owned: purse.owned + receipt.gifts, sent: purse.sent } }
-        : { owned: profile.owned + receipt.gifts, earnedBundles: profile.earnedBundles + bundles,
+        : { owned: profile.owned + receipt.gifts, earnedBundles: profile.earnedBundles + earned,
           bonusBundles: (profile.bonusBundles ?? 0) + settled.strengthBundles }),
       santaExp: exp.santaExp + settled.santaExpGain + gain.extra }, gain.vigor) } };
   }
@@ -159,7 +162,7 @@ function again({ profile, deliveries }, { args, receipt }) {
     ...(areaId ? { areaId, target: receipt.arrival?.target } : {}), ...(classRound ? { classRound } : {}) };
   const started = plan(run, { profile }, receipt.at);
   if (!started.ok) return null;
-  const finished = plan({ type: "finishRun", runId, bundles, areaId, noteAccuracy: args.noteAccuracy, ...(args.grade ? { grade: args.grade } : {}) },
+  const finished = plan({ type: "finishRun", runId, bundles, areaId, noteAccuracy: args.noteAccuracy, review: args.review, ...(args.grade ? { grade: args.grade } : {}) },
     { profile, run: started.writes.run, delivery: areaId ? viewRow(deliveries, deliveryKey(areaId, "child")) : undefined }, receipt.at);
   return finished.ok ? finished : null;
 }
