@@ -186,7 +186,7 @@ func request_summary(done: Callable) -> void:
 ## A destination {"areaId", "target"} makes a delivery run land on that area when it settles (web only).
 ## `load_bundles` is how much the song carries: notes × 1, 1.5 or 2 (산타 체육관 10절). 0 loads one bundle a note.
 func start_run(kind: String, song_id: String, done: Callable, destination := {}, load_bundles := 0, speed := 100) -> void:
-	var command := {"type": "startRun", "runId": "review1-%s-%d-%d" % [kind, Time.get_unix_time_from_system(), randi()],
+	var command := {"type": "startRun", "runId": "review2-%s-%d-%d" % [kind, Time.get_unix_time_from_system(), randi()],
 		"kind": kind, "songId": song_id}
 	if web_wallet != null and not destination.is_empty():
 		command["areaId"] = str(destination["areaId"])
@@ -338,7 +338,7 @@ func apply_local(command: Dictionary) -> Dictionary:
 			var gifts := used_bundles * BUNDLE
 			var extra := 0
 			var review: Dictionary = command.get("review",{})
-			if str(command["runId"]).begins_with("review1-") and review.is_empty():
+			if str(command["runId"]).begins_with("review2-") and review.is_empty():
 				return {"ok":false,"code":"REVIEW_REQUIRED"}
 			var quality := 100
 			var bonus := BeatReview.bonus(review.answers) if not review.is_empty() else 0

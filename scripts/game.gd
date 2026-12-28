@@ -1158,7 +1158,10 @@ func complete_round() -> void:
 			if float(judge.results[note.id]["accuracy"]) < 80.0:
 				weak.append(note.ticks)
 	var preferred: int = weak.pick_random() if not weak.is_empty() else (all.pick_random() if not all.is_empty() else 2)
-	if weak.is_empty() and randf() < 0.5:
+	var missed_rests := judge.pressed_rests.values().filter(func(v):return BeatReview.NAMES.has(v))
+	if not missed_rests.is_empty():
+		preferred = -int(missed_rests.pick_random())
+	elif weak.is_empty() and randf() < 0.5:
 		preferred = -preferred
 	quiz = BeatReview.new()
 	add_child(quiz)

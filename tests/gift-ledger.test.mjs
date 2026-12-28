@@ -249,3 +249,40 @@ test("delivery review scales with initial choices and cannot override missed bea
   assert.ok(low.gifts > 0 && low.gifts < full.gifts/20);
   assert.equal(full.exp.after,1080);
 });
+
+test("review2 requires two measured holds with silence, including on a perfect song",async()=>{
+  const wallet=createWallet(createMemoryStore(),{channel:null});
+  const runId="review2-delivery-solo";
+  await wallet.startRun({kind:"delivery",runId,songId:"saint"});
+  const cmd={type:"finishRun",runId,bundles:48,noteAccuracy:Array(48).fill(1000),grade:"perfect"};
+  const valid=[-4,0,0,0,750,2250,3000];
+  for(const review of [undefined,{answers:[[2,2,2,2,2]]},...[
+    [4,4,0,4],[-4,0,0],[-4,0,0,0,750,780,1530],[-4,0,0,0,20,2250,3000],
+    [-4,0,0,0,750,2250,3000,3110],[-4,0,0,0,750,2250,2500]
+  ].map(row=>({version:2,answers:[row]}))]){
+    assert.equal((await wallet.command({...cmd,review})).code,"REVIEW_REQUIRED");
+  }
+  const done={...cmd,review:{version:2,answers:[valid]}};
+  assert.equal((await wallet.command(done)).receipt.reviewPct,25);
+  assert.equal((await wallet.command(done)).receipt.replayed,true);
+  const backup=await wallet.exportBackup();
+  const base=emptyLedger(backup.profile.profileId);
+  assert.ok(checkBackup(backup).ok && replay(base,backup.operations[0]).ok);
+  assert.equal(rebase(base,backup.operations).ledger.profile.ready,backup.profile.ready);
+  backup.operations[0].args.review.answers[0][4]=20;
+  assert.equal(checkBackup(backup).ok,false);
+  assert.equal(replay(base,backup.operations[0]).ok,false);
+});
+
+test("all follow-up tasks require valid completion and retries lower rewards",async()=>{
+  const wallet=createWallet(createMemoryStore(),{channel:null});
+  const runId="review2-punch-follow";
+  await wallet.startRun({kind:"punch",runId});
+  const attempt=answers=>wallet.command({type:"finishRun",runId,bundles:60,review:{version:2,opened:30,missed:30,empty:1,answers}});
+  const hold=[4,0,1,0,1800,2700,3600];
+  for(const row of [[6,1,0,500,6],[4,1,0,10,4],[-2,2,0,0],[-8,3,0,2],[-3,4,0,1]]){
+    assert.equal((await attempt([hold,row,[8,2,0,1]])).code,"REVIEW_REQUIRED");
+  }
+  const paid=await attempt([hold,[-3,3,2,5],[6,1,0,90,6]]);
+  assert.equal(paid.receipt.reviewPct,16);
+});

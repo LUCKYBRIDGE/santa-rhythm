@@ -15,6 +15,7 @@ var active: Dictionary = {}
 var interrupted: Dictionary = {}
 var candidates: Array[int] = [0, 0]
 # Ignore one stray tap. Repeated empty presses suppress rewards until the player settles.
+var pressed_rests := {}
 var last_empty := -INF
 var mash_until := -INF
 
@@ -35,7 +36,10 @@ func press(pad: int, contact: int, time: float, score_mode := false) -> bool:
 		return false
 	# A touch beginning during a rest cannot be carried forward to the next note.
 	contacts[contact] = -1
-	if chart.rest_at(time) or hold_on_pad(active, pad) != null:
+	var rest := chart.rest_entry_at(time)
+	if rest != null:
+		pressed_rests[rest.id] = rest.ticks
+	if rest != null or hold_on_pad(active, pad) != null:
 		return empty_press(time)
 	var paused := hold_on_pad(interrupted, pad)
 	if paused != null:
@@ -250,6 +254,8 @@ func rewind(time: float) -> void:
 	active.clear()
 	interrupted.clear()
 	last_pressed = null
+	for rest in chart.rests:
+		if rest.start >= time - EPSILON: pressed_rests.erase(rest.id)
 	last_empty = -INF
 	mash_until = -INF
 	candidates = [0, 0]

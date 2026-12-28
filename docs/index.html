@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122805","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122805","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122805","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122805"}}</script>
+  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122901","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122901","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122901","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122901"}}</script>
   <script>
     // A dormant tab checks as soon as it comes back. Keep the same mode and destination.
     (() => {
-      const current = 2026122805;
+      const current = 2026122901;
       let checking = false;
       async function checkRelease() {
         if (checking || document.hidden || !navigator.onLine) return;
@@ -678,12 +678,19 @@
         try {
           const json = localStorage.getItem(reviewKey);
           if (!json || json.length > 8192) return '';
-          const {key, questions, answers, stats, claim, first} = JSON.parse(json);
+          const {key, questions, answers, stats, claim, first, version, kinds, fails, letter} = JSON.parse(json);
+          if (version === 2) {
+            if (!Array.isArray(kinds) || !Array.isArray(questions) || kinds.length !== questions.length || kinds[0] !== 0 ||
+                !kinds.every((v,i) => Number.isInteger(v) && v >= 0 && v <= 4 && (v !== 1 || questions[i] >= 1)) ||
+                !Number.isInteger(fails) || fails < 0 || fails > 3 || !Number.isInteger(letter) || letter < 0 || letter > 4 ||
+                !Array.isArray(answers) || !answers.every((row,i) => Array.isArray(row) && row.length >= 4 && row.length <= 7 &&
+                  row.every(Number.isSafeInteger) && row[0] === questions[i] && row[1] === kinds[i] && (row[1] !== 0 || row.length === 7))) return '';
+          } else if (!Array.isArray(first)) return '';
           if (typeof key !== 'string' || !Array.isArray(questions) || !questions.length || questions.length > 3 ||
               !questions.every(n => Number.isInteger(n) && reviewLengths.includes(Math.abs(n))) ||
-              !Array.isArray(answers) || answers.length >= questions.length || !Array.isArray(first) ||
+              !Array.isArray(answers) || answers.length >= questions.length ||
               !stats || typeof stats !== 'object' || Array.isArray(stats) || !claim || typeof claim.runId !== 'string' ||
-              (claim.runId && (claim.runId !== key || !key.startsWith('review1-')))) return '';
+              (claim.runId && (claim.runId !== key || !/^review[12]-/.test(key)))) return '';
           return json;
         } catch { return ''; }
       },
@@ -1198,8 +1205,8 @@
           if (missing.length) throw new Error(missing.join(', '));
           await new Engine({
             executable: 'index',
-            mainPack: selected + '.pck?v=2026122805',
-            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122805":9412448,"punch.pck?v=2026122805":1479004},
+            mainPack: selected + '.pck?v=2026122901',
+            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122901":9431832,"punch.pck?v=2026122901":1519172},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;

@@ -64,12 +64,45 @@ export function precisionPercent(values, notes, hits, grade) {
 // Final answers must be correct. Initial name and duration choices determine the bonus.
 // Signed half beats distinguish notes (+) from rests (-), including dotted symbols.
 const lengths = [1, 2, 3, 4, 6, 8];
+// Compact results only. Never transmit freehand coordinates, typing or the player's name.
+function performanceAward(row) {
+  if (!Array.isArray(row) || !row.every(Number.isSafeInteger)) return null;
+  const [code, kind, fails, value, ...more] = row;
+  const ticks = Math.abs(code);
+  if (!lengths.includes(ticks) || fails < 0 || fails > 3 || row.length < 4) return null;
+  const beat = [750,900,1000,1000][fails], limit = [190,235,295,355][fails];
+  let error = 0;
+  if (kind === 0) {
+    if (row.length !== 7) return null;
+    const held = ticks * beat / 2;
+    const times = [0, code > 0 ? held : beat, beat + held, 2 * beat + held];
+    for (let i = 0; i < 4; i++) {
+      const left = i ? times[i] - times[i-1] : beat;
+      const right = i < 3 ? times[i+1] - times[i] : beat;
+      const delta = Math.abs(row[i+3] - times[i]);
+      if (delta > Math.min(limit, left * 0.4, right * 0.4)) return null;
+      if (i && Math.abs(row[i+3] - row[i+2] - left) > Math.min(limit, left * 0.4)) return null;
+      error = Math.max(error,delta);
+    }
+  } else if (kind === 1) {
+    if (code < 1 || row.length !== 5 || more[0] !== ticks || value < 0 || value > limit) return null;
+    error = value;
+  } else if (kind === 2) {
+    const strokes = code < 0 ? (ticks === 3 || ticks === 6 ? 2 : 1) : (ticks === 8 ? 1 : ticks === 2 || ticks === 4 ? 2 : 3);
+    if (row.length !== 4 || value !== strokes) return null;
+  } else if (kind === 3 || kind === 4) {
+    const letters = ticks === 8 ? 3 : ticks === 3 || ticks === 6 ? 5 : 4;
+    if (row.length !== 4 || value !== letters) return null;
+  } else return null;
+  return fails ? Math.max(5, 20 - 5 * fails) : error > 115 ? 20 : 25;
+}
+
 export function reviewTerms({runId, review, noteAccuracy}, kind, receipt) {
   if (review === undefined) {
-    if (typeof runId !== "string" || runId.startsWith("review1-") || receipt?.playPct !== undefined || receipt?.reviewPct !== undefined) return null;
+    if (typeof runId !== "string" || /^review[12]-/.test(runId) || receipt?.playPct !== undefined || receipt?.reviewPct !== undefined) return null;
     return {playPct:100, reviewPct:0}; // prior receipts
   }
-  if (!isObject(review) || !Array.isArray(review.answers)) return null;
+  if (typeof runId !== "string" || !isObject(review) || !Array.isArray(review.answers)) return null;
   let quality;
   if (kind === "delivery") {
     if (!Array.isArray(noteAccuracy) || !noteAccuracy.length || noteAccuracy.length > 201
@@ -83,6 +116,21 @@ export function reviewTerms({runId, review, noteAccuracy}, kind, receipt) {
   const playPct = quality < 40 ? 20 : quality < 60 ? 40 : quality < 70 ? 65 : quality < 80 ? 85 : 100;
   const count = quality >= 85 ? 1 : quality >= 60 ? 2 : 3;
   if (review.answers.length !== count) return null;
+  if (review.version === 2 || runId.startsWith("review2-")) {
+    if (review.version !== 2 || review.answers[0]?.[1] !== 0) return null;
+    let total = 0;
+    const symbols = new Set();
+    for (const row of review.answers) {
+      const award = performanceAward(row);
+      if (award === null || symbols.has(row[0])) return null;
+      symbols.add(row[0]);
+      total += award;
+    }
+    const reviewPct = Math.floor(total / count);
+    if (receipt && (receipt.playPct !== playPct || receipt.reviewPct !== reviewPct)) return null;
+    return {playPct,reviewPct};
+  }
+  if (review.version !== undefined) return null;
   let right = 0;
   const seen = new Set();
   for (const row of review.answers) {
