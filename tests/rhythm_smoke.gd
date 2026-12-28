@@ -44,6 +44,13 @@ func fixture() -> Chart:
 
 func run() -> void:
 	test_relief()
+	var spam := Judge.new(fixture())
+	for i in range(5):
+		spam.press(0, i, 2.55 + i * 0.08)
+		spam.release(i, 2.59 + i * 0.08)
+	spam.press(0, 10, 3.0, true)
+	spam.release(10, 4.0)
+	check(spam.results[4]["grade"] == "bad", "Repeated empty taps cannot earn the next note")
 	test_handover()
 	test_score_handover()
 	test_windows()
@@ -561,9 +568,10 @@ func test_speed_choice(game) -> void:
 		"The second page shows the harder songs")
 	game.set_speed_preference(300)
 	check(game.shown_page() == 1 and game.speed_buttons[-1].button_pressed, "Choosing a speed keeps the page")
-	check(game.home_songs["rush"]["sub"].text.ends_with("×7.7"), "The card shows the gifts at the chosen speed")
+	check(game.home_songs["rush"]["sub"].text.ends_with("연습"), "No speed reward on the card")
 	check(game.record_key("rush") == "rush@300" and game.record_key("practice") == "practice", "Each speed keeps its own records")
 	game.request_start("rush")
+	check(game.run_id.is_empty(), "Speed practice never opens a paid run")
 	check(is_equal_approx(game.music.pitch_scale, 3.0) and is_equal_approx(game.chart.beat_seconds, 60.0 / 336.0), "The recording and chart speed up together")
 	await create_timer(0.5).timeout
 	var from: float = game.elapsed

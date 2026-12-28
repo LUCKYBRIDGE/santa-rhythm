@@ -79,10 +79,30 @@ const patientApi = player => async (path, body) => {
   }
 };
 
+// Match only a confirmed session. Never put account identifiers or class rosters in public files.
+const deliveryNotices = new Set([
+  "45dd741d6693908e2dc8db8ce7a536a9ded2dce19ff268c45291ed9249296bf7",
+  "d7b542e45efe21324ecd232db4b6d7621a67797d1f7f59c33308f61b5d9cea40",
+]);
+
+async function warnOnDelivery(now) {
+  if (!now?.signedIn || now.role !== "student" || !now.playerId) return;
+  const data = new TextEncoder().encode("delivery-fair-v1:" + now.playerId);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  const digest = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
+  const key = "santa-warning-" + digest;
+  if (!deliveryNotices.has(digest) || read(localStorage, key)) return;
+  window.alert("⚠️ 선물배달 경고\n빠른 배속으로 반복해서 연주한 기록이 확인되어 학급에서 보낸 선물과 산타·순록 레벨을 기존의 1/3로 조정했어요.\n앞으로는 보통 빠르기에서 음표에 맞춰 눌러 주세요. 배속은 연습용이에요.");
+  write(localStorage, key, "1");
+}
+
 let session;
 // { signedIn, playerId, role, name, studentNumber, wallet } or { signedIn: false, replacedAt? }. Rejects when the account server is off or unreachable.
 export function checkSession({ fresh = false, timeout = 4_000 } = {}) {
-  if (fresh || !session) session = call("/session", { timeout });
+  if (fresh || !session) {
+    session = call("/session", { timeout });
+    session.then(warnOnDelivery).catch(() => {});
+  }
   return session;
 }
 

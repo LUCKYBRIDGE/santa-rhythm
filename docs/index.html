@@ -641,7 +641,12 @@
     window.xmasWallet = {
       request(json, id, callback) {
         walletReady
-          .then(wallet => (classGame?.game ?? wallet).command(JSON.parse(json)))
+          .then(wallet => {
+            const command = JSON.parse(json);
+            if (command.type === "startRun" && command.speed !== undefined && command.speed !== 100)
+              return { ok: false, code: "PRACTICE_ONLY" };
+            return (classGame?.game ?? wallet).command(command);
+          })
           .then(result => callback(id, JSON.stringify(result)))
           .catch(error => callback(id, JSON.stringify({ ok: false, code: error.code || 'SAVE_UNAVAILABLE' })));
       },
@@ -1128,7 +1133,7 @@
           await new Engine({
             executable: 'index',
             mainPack: selected + '.pck',
-            fileSizes: {"index.wasm":39514754,"delivery.pck":9395476,"punch.pck":1464072},
+            fileSizes: {"index.wasm":39514754,"delivery.pck":9396148,"punch.pck":1464040},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;

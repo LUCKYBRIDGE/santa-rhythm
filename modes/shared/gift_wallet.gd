@@ -191,8 +191,9 @@ func start_run(kind: String, song_id: String, done: Callable, destination := {},
 		command["target"] = int(destination["target"])
 	if web_wallet != null and kind == "delivery" and load_bundles > 0:
 		command["loadBundles"] = load_bundles
-	if web_wallet != null and kind == "delivery" and speed != 100:
-		command["speed"] = speed
+	if kind == "delivery" and speed != 100:
+		done.call({"ok": false, "code": "PRACTICE_ONLY"})
+		return
 	send(command, done)
 
 ## Delivery runs pass the song grade: the web wallet adds a bonus (or drops a few gifts) by grade.

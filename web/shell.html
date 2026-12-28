@@ -641,7 +641,12 @@
     window.xmasWallet = {
       request(json, id, callback) {
         walletReady
-          .then(wallet => (classGame?.game ?? wallet).command(JSON.parse(json)))
+          .then(wallet => {
+            const command = JSON.parse(json);
+            if (command.type === "startRun" && command.speed !== undefined && command.speed !== 100)
+              return { ok: false, code: "PRACTICE_ONLY" };
+            return (classGame?.game ?? wallet).command(command);
+          })
           .then(result => callback(id, JSON.stringify(result)))
           .catch(error => callback(id, JSON.stringify({ ok: false, code: error.code || 'SAVE_UNAVAILABLE' })));
       },

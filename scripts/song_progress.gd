@@ -41,7 +41,8 @@ func update(results: Dictionary) -> void:
 			if charge == FEVER_CAPACITY:
 				start_fever(note.id, result.get("at", note.finish))
 		var multiplier := 2 if fever_note(note) else 1
-		score += roundi(float(POINTS.get(grade, 0)) * (1.0 + tier * 0.25)) * multiplier
+		if chart.speed == 1.0:
+			score += roundi(float(POINTS.get(grade, 0)) * (1.0 + tier * 0.25)) * multiplier
 		combo = combo + multiplier if streak > 0 else 0
 		best_combo = maxi(best_combo, combo)
 		sleigh_tier = maxi(sleigh_tier, combo_tier(combo))

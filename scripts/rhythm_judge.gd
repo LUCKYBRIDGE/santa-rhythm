@@ -14,6 +14,17 @@ var contacts: Dictionary = {}
 var active: Dictionary = {}
 var interrupted: Dictionary = {}
 var candidates: Array[int] = [0, 0]
+# Ignore one stray tap. Repeated empty presses suppress rewards until the player settles.
+var last_empty := -INF
+var mash_until := -INF
+
+func empty_press(time: float) -> bool:
+	if time >= 0.0:
+		if time - last_empty <= 0.55:
+			mash_until = time + 0.65
+		last_empty = time
+	return false
+
 var last_pressed: Chart.Entry
 
 func _init(song: Chart) -> void:
@@ -25,7 +36,7 @@ func press(pad: int, contact: int, time: float, score_mode := false) -> bool:
 	# A touch beginning during a rest cannot be carried forward to the next note.
 	contacts[contact] = -1
 	if chart.rest_at(time) or hold_on_pad(active, pad) != null:
-		return false
+		return empty_press(time)
 	var paused := hold_on_pad(interrupted, pad)
 	if paused != null:
 		var lane := paused.lane
@@ -41,10 +52,10 @@ func press(pad: int, contact: int, time: float, score_mode := false) -> bool:
 
 	var chosen := press_candidate(pad, time, score_mode)
 	if chosen == null:
-		return false
+		return empty_press(time)
 
 	contacts[contact] = chosen.id
-	active[chosen.lane] = {"id": chosen.id, "pad": pad, "pressed": time, "gap": 0.0, "resumed": false,
+	active[chosen.lane] = {"id": chosen.id, "pad": pad, "pressed": time, "mashing": time <= mash_until, "gap": 0.0, "resumed": false,
 		"release_at": minf(chosen.silence_at, maxf(chosen.finish, time + chosen.rescue_hold()))}
 	if last_pressed == null or last_pressed.id < chosen.id:
 		last_pressed = chosen
@@ -175,6 +186,8 @@ func finish_hold(note: Chart.Entry, hold: Dictionary, time: float) -> void:
 		accuracy = minf(accuracy, 59.0)
 	if hold["resumed"]:
 		accuracy = minf(94.9, minf(accuracy, timing_accuracy(note, gap)))
+	if hold["mashing"] or time <= mash_until or (start_error <= note.delivery_window and held_time + EPSILON < note.duration() * 0.45):
+		accuracy = minf(accuracy, 59.0)
 	var grade := Grades.for_accuracy(accuracy)
 
 	var reason := "aligned"
@@ -233,6 +246,8 @@ func rewind(time: float) -> void:
 	active.clear()
 	interrupted.clear()
 	last_pressed = null
+	last_empty = -INF
+	mash_until = -INF
 	candidates = [0, 0]
 	for note in chart.notes:
 		if note.start >= time - EPSILON:
