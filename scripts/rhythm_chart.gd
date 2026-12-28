@@ -13,6 +13,7 @@ class Entry:
 	var lane: int
 	var start: float
 	var finish: float
+	var speed := 1.0
 	var delivery_window: float
 	var press_window: float
 	var late_press_window: float
@@ -137,6 +138,7 @@ static func load_data(data: Dictionary):
 
 func make_entry(at_tick: int, ticks: int, pitch: int, hand: int) -> Entry:
 	var entry := Entry.new()
+	entry.speed = speed
 	entry.tick = at_tick
 	entry.ticks = ticks
 	entry.pitch = pitch

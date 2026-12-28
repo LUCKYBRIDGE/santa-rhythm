@@ -12,6 +12,7 @@ const EPSILON := 0.000001
 var chart: Chart
 var score := 0
 var raw_score := 0
+var accuracy_sum := 0.0
 var combo := 0
 var best_combo := 0
 var sleigh_tier := 0
@@ -42,7 +43,13 @@ func update(results: Dictionary) -> void:
 			if charge == FEVER_CAPACITY:
 				start_fever(note.id, result.get("at", note.finish))
 		var multiplier := 2 if fever_note(note) else 1
-		raw_score += roundi(float(POINTS.get(grade, 0)) * (1.0 + tier * 0.25)) * multiplier
+		# Reward sustained timing across all notes, including misses. A later mistake never takes back points.
+		accuracy_sum += float(result.get("accuracy", 0.0))
+		var precision := clampf((accuracy_sum / (next_note + 1) - 70.0) / 20.0, 0.0, 1.0)
+		var points := roundi(float(POINTS.get(grade, 0)) * (1.0 + tier * 0.25)) * multiplier
+		raw_score += points
+		if grade in ["great", "perfect"]:
+			raw_score += floori(points * 2.0 * precision)
 		if result.get("partial", false):
 			raw_score += 10
 		score = floori(raw_score / chart.speed)

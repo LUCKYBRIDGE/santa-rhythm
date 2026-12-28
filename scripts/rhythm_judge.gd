@@ -208,7 +208,10 @@ func finish_hold(note: Chart.Entry, hold: Dictionary, time: float) -> void:
 
 static func timing_accuracy(note: Chart.Entry, error: float) -> float:
 	var dead_zone := minf(0.037, note.delivery_window * 0.38)
-	var scale := clampf(note.duration() * 0.75, 0.27, 0.49)
+	# Keep a frame of input tolerance, then judge the error in the song's original tempo.
+	if note.speed > 1.0:
+		dead_zone = maxf(0.018, dead_zone / note.speed)
+	var scale := clampf(note.duration() * 0.75, 0.27 / note.speed, 0.49 / note.speed)
 	# Round down to tenths so the displayed score and the threshold always agree.
 	return floorf(clampf(100.0 - maxf(0.0, error - dead_zone) / scale * 100.0, 0.0, 100.0) * 10.0 + EPSILON) / 10.0
 

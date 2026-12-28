@@ -57,6 +57,7 @@ func run() -> void:
 	test_late_press_grace()
 	test_interrupted_hold()
 	test_judgment_grades()
+	test_precision_bonus()
 	test_fever()
 	test_beat_marks_and_lighting()
 	test_push()
@@ -428,6 +429,26 @@ func test_judgment_grades() -> void:
 			check(j.results[0]["accuracy"] < 100.0, "A slightly early release should still receive the highest grade")
 			check(j.song_accuracy() > 24.0 and j.song_accuracy() < 25.0,
 				"The overall percentage counts unplayed notes as zero without a combo bonus")
+
+func test_precision_bonus() -> void:
+	var song := fixture()
+	var progress := Progress.new(song)
+	var results := {0: {"grade": "perfect", "accuracy": 100.0}, 1: {"grade": "great", "accuracy": 90.0}}
+	progress.update(results)
+	check(progress.score == 570, "Sustained accuracy triples great and perfect points")
+	results[2] = {"grade": "miss", "accuracy": 0.0}
+	progress.update(results)
+	check(progress.score == 570, "A later miss cannot remove points already earned")
+	results[4] = {"grade": "perfect", "accuracy": 100.0}
+	progress.update(results)
+	check(progress.score == 695, "A lucky hit at 72.5 percent earns only a small bonus")
+	var rebuilt := Progress.new(song)
+	rebuilt.update(results)
+	check(rebuilt.score == progress.score, "Replaying judgments must preserve the precision bonus")
+	var fast: Chart = Chart.load_song("res://assets/audio/bells.json", 3.0)
+	var short_note := fast.notes[0]
+	check(Judge.timing_accuracy(short_note, 0.017) == 100.0, "Keep one frame of input tolerance")
+	check(Judge.timing_accuracy(short_note, 0.10) < 60.0, "100 ms at triple tempo must not score like an accurate tap")
 
 func test_fever() -> void:
 	var spans: Array = []
