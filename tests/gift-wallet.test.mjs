@@ -474,3 +474,22 @@ test("오늘의 기운: the first exp of each local day counts twice up to a cap
   assert.ok((await other.restore(good)).ok);
   assert.deepEqual((await other.summary()).vigorLeft, (await w.summary()).vigorLeft);
 });
+
+test("a server reduction survives restore and later play without granting extra strength", async () => {
+  const w = wallet();
+  const round = await w.startRun({ kind: "punch", classRound: "11111111-1111-4111-8111-111111111111" });
+  await w.finishRun(round.receipt.runId, 100);
+  const data = await w.exportBackup();
+  const operationId = "adjust/delivery-fair-v1";
+  const before = { santaExp: data.profile.santaExp, reindeerExp: 0, sent: 0 };
+  const after = { santaExp: 0, reindeerExp: 0, sent: 0 };
+  data.profile.santaExp = 0;
+  data.operations.push({ operationId, kind: "adjustment", args: { divisor: 3 },
+    receipt: { operationId, kind: "adjustment", before, after, revision: ++data.profile.revision } });
+  assert.ok((await w.restore(data)).ok);
+  const next = await w.startRun({ kind: "punch" });
+  assert.ok((await w.finishRun(next.receipt.runId, 5)).ok);
+  assert.ok(checkBackup(await w.exportBackup()).ok);
+  after.santaExp = data.profile.santaExp = 5000;
+  assert.equal(checkBackup(data).ok, false);
+});

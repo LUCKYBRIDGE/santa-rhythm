@@ -1,7 +1,7 @@
 // Shared gift wallet rules (contract v1). Pure functions: no storage, no DOM.
 // Every amount is a count of single gifts. Play results arrive as bundles (1 bundle = 10,000 gifts).
 // Growth (산타 체육관): web/santa-gym-core.mjs decides levels and multipliers; this file applies them when a run settles.
-import { dayKey, deliverySettle, isValidLoad, levelChange, loadedBundles as loadedFromHits, punchSettle, useVigor, vigorLeft } from "./santa-gym-core.mjs";
+import { LEVELS, levelOf, dayKey, deliverySettle, isValidLoad, levelChange, loadedBundles as loadedFromHits, punchSettle, useVigor, vigorLeft } from "./santa-gym-core.mjs";
 
 export const BUNDLE = 10_000;
 export const START_GIFTS = 5_000_000;
@@ -381,6 +381,12 @@ export function checkBackup(data, { targets } = {}) {
       if (!isCount(amount) || amount < 1) return bad("history");
       const key = deliveryKey(areaId, cohortId);
       opSent.set(key, (opSent.get(key) ?? 0) + amount);
+    } else if (op.kind === "adjustment") {
+      // Server-issued reductions are read-only history, never a playable command.
+      if (op.operationId !== "adjust/delivery-fair-v1" || op.args.divisor !== 3
+        || op.receipt?.operationId !== op.operationId || op.receipt.kind !== op.kind
+        || !isCount(op.receipt.revision)) return bad("history");
+      finishes.push(op);
     } else if (op.kind === "finish") {
       const bundles = op.args.bundles;
       if (op.args.classRound !== undefined && (!isRoundId(op.args.classRound) || op.receipt?.arrival)) return bad("history");
@@ -418,6 +424,20 @@ export function checkBackup(data, { targets } = {}) {
   };
   for (const op of finishes.sort((a, b) => a.receipt.revision - b.receipt.revision)) {
     const { receipt } = op;
+    if (op.kind === "adjustment") {
+      const { before, after } = receipt;
+      const reduced = (kind, exp) => LEVELS[kind][Math.max(1, Math.floor(levelOf(kind, exp) / 3)) - 1];
+      if (!isObject(before) || !isObject(after) || before.sent !== purse.sent
+        || before.santaExp !== santaExp || before.reindeerExp !== reindeerExp
+        || !isCount(after.sent) || after.sent < Math.floor(purse.sent / 3) || after.sent > purse.sent
+        || after.santaExp !== reduced("santa", santaExp) || after.reindeerExp !== reduced("reindeer", reindeerExp))
+        return bad("history");
+      // A round completed between the ranking correction and sync stays credited.
+      purse.sent = after.sent;
+      santaExp = after.santaExp;
+      reindeerExp = after.reindeerExp;
+      continue;
+    }
     const bundles = op.args.bundles;
     const legacy = receipt.strengthPct === undefined;
     if (receipt.kind === "punch") {
