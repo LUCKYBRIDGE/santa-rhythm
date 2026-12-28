@@ -24,8 +24,23 @@ export const PROFILE_KEY = "main";
 export const GRADE_BONUS = Object.freeze({ perfect: 30, great: 20, good: 10, okay: 0, bad: -10 });
 
 export const isSpeed = value => Number.isSafeInteger(value) && Object.hasOwn(SPEED_BONUS, value);
-// Difficulty × speed, rounded to a tenth so the ×1.4 on the song card is exactly what settles.
+// Legacy difficulty × speed for replaying already settled receipts only.
 export const levelPercent = (songId, speed = 100) => Math.floor(((LEVEL_PERCENT[SONG_LEVELS[songId]] ?? 100) * SPEED_BONUS[speed] + 500) / 1000) * 10;
+
+// Scale the stock once, before bonuses. Never charge full stock for a shorter round.
+export function creditedLoad(load, notes, hits, speed = 100) {
+  return Math.floor(loadedFromHits(load, notes, hits) * 100 / speed);
+}
+
+// Missing timeScaled identifies historical receipts. New accelerated receipts must use base difficulty.
+export function validDifficulty(receipt) {
+  const speed = receipt.speed ?? 100;
+  const percent = receipt.levelPct ?? 100;
+  if (!isSpeed(speed)) return false;
+  if (receipt.timeScaled !== undefined)
+    return receipt.timeScaled === true && speed > 100 && percent === levelPercent(receipt.songId);
+  return percent === 100 || percent === levelPercent(receipt.songId, speed);
+}
 
 // Signed bundles a song adds to n delivered bundles: n × level% × (100 + grade%) − n.
 // Gains round down and losses round toward zero, so a small run never loses a whole bundle by rounding.
@@ -192,11 +207,11 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
     if (bundles > run.maxBundles) return fail(CODES.INVALID_AMOUNT);
     if (!Object.hasOwn(GRADE_BONUS, grade)) return fail(CODES.INVALID_AMOUNT);
     const load = run.loadBundles ?? run.maxBundles;
-    const loadedBundles = loadedFromHits(load, run.maxBundles, bundles);
+    const loadedBundles = creditedLoad(load, run.maxBundles, bundles, run.speed);
     const loaded = loadedBundles * BUNDLE;
     if ((purse ?? profile).owned < loaded) return { ...fail(CODES.INSUFFICIENT_STOCK), balances: balances(profile) };
     // Difficulty and grade, then the reindeer multiplier: magic gifts added, or a few dropped off the sleigh.
-    levelPct = sentGrade ? levelPercent(run.songId, run.speed) : 100;
+    levelPct = sentGrade || run.speed ? levelPercent(run.songId) : 100;
     const settled = deliverySettle(loadedBundles, grade, levelPct, exp.reindeerExp);
     bonusBundles = settled.bonusBundles;
     gifts = settled.delivered * BUNDLE;
@@ -225,7 +240,7 @@ function planFinish({ runId, bundles, areaId = "", grade: sentGrade = "" }, { pr
   }
   const receipt = { operationId: "finish/" + runId, kind: run.kind, runId, songId: run.songId, bundles, gifts,
     ...(run.kind === "delivery" ? { grade, levelPct, bonusBundles } : {}),
-    ...(run.speed ? { speed: run.speed } : {}),
+    ...(run.speed ? { speed: run.speed, timeScaled: true } : {}),
     ...growth,
     ...(arrival ? { arrival } : {}),
     ...(purse ? { class: { before: purse, after: classPurse(next) } } : {}),
@@ -457,10 +472,10 @@ export function checkBackup(data, { targets } = {}) {
       // Receipts before difficulty levels carry no levelPct and were worth 100%.
       const percent = receipt.levelPct ?? 100;
       const speed = receipt.speed ?? 100;
-      if (!notes || bundles > notes || !isSpeed(speed) || (percent !== 100 && percent !== levelPercent(receipt.songId, speed))) return bad("history");
+      if (!notes || bundles > notes || !validDifficulty(receipt)) return bad("history");
       const load = receipt.loadBundles ?? notes;
       if (!isValidLoad(notes, load)) return bad("history");
-      const loaded = loadedFromHits(load, notes, bundles);
+      const loaded = creditedLoad(load, notes, bundles, receipt.timeScaled ? speed : 100);
       if ((receipt.loadedBundles ?? bundles) !== loaded) return bad("history");
       const grade = op.args.grade ?? "okay";
       if (!Object.hasOwn(GRADE_BONUS, grade)) return bad("history");

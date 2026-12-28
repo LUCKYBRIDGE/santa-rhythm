@@ -92,7 +92,7 @@ async function warnOnDelivery(now) {
   const digest = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
   const key = "santa-warning-" + digest;
   if (!deliveryNotices.has(digest) || read(localStorage, key)) return;
-  window.alert("⚠️ 선물배달 경고\n빠른 배속으로 반복해서 연주한 기록이 확인되어 학급에서 보낸 선물과 산타·순록 레벨을 기존의 1/3로 조정했어요.\n앞으로는 보통 빠르기에서 음표에 맞춰 눌러 주세요. 배속은 연습용이에요.");
+  window.alert("⚠️ 선물배달 경고\n빠른 배속으로 반복해서 연주한 기록이 확인되어 학급에서 보낸 선물과 산타·순록 레벨을 기존의 1/3로 조정했어요.\n앞으로는 음표에 맞춰 눌러 주세요. 배속 보상은 연주 시간에 맞춰 계산해요.");
   write(localStorage, key, "1");
 }
 

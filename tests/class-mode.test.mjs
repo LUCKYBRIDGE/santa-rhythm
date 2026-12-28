@@ -88,3 +88,19 @@ test("the ranking puts the most sent first, shares ties and lists who sent nothi
   assert.deepEqual(sentRanking(players).map(({ rank, number }) => [rank, number]), [[1, 2], [2, 1], [2, 4], [4, 5], [0, 3]]);
   assert.deepEqual(sentRanking([{ number: 1 }]), [{ number: 1, sent: 0, rank: 0 }]); // a server that does not send amounts yet
 });
+
+test("accelerated classroom play earns proportional gifts and growth at proportional cost", async () => {
+  for (const speed of [100, 125, 150, 175, 200, 250, 300]) {
+    const { game } = await open({ patience: 1 });
+    await game.command({ type: "startRun", runId: "fund", kind: "punch" });
+    await game.command({ type: "finishRun", runId: "fund", bundles: 100 });
+    await game.command({ type: "startRun", runId: "song", kind: "delivery", songId: "joy", speed });
+    const { receipt } = await game.command({ type: "finishRun", runId: "song", bundles: 90, grade: "okay" });
+    const cost = Math.floor(9000 / speed);
+    const delivered = Math.floor(cost * 1.2);
+    assert.equal(receipt.balances.owned, (100 - cost) * 10000);
+    assert.equal(receipt.arrival.amount, delivered * 10000);
+    assert.equal(receipt.exp.after, delivered * 2);
+    assert.ok(receipt.gifts > 0 && receipt.gifts * speed <= 1080000 * 100);
+  }
+});

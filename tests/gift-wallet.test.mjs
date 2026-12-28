@@ -306,7 +306,7 @@ test("song limits match the charts and the Godot wallet table", () => {
   assert.ok(godot.includes(`SPEED_BONUS := {${Object.entries(SPEED_BONUS).map(([speed, bonus]) => `${speed}: ${bonus}`).join(", ")}}`), "Godot SPEED_BONUS");
 });
 
-test("a faster song delivers more, keeps its speed on the receipt and survives a backup", async () => {
+test("historical multipliers remain readable and new accelerated deliveries use proportional stock", async () => {
   assert.deepEqual(["silent", "carol", "wish", "angels", "rush"].map(song => [100, 125, 150, 175, 200, 250, 300].map(speed => levelPercent(song, speed))),
     [[100, 120, 150, 180, 220, 280, 350], [120, 140, 180, 220, 260, 340, 420], [150, 180, 230, 270, 330, 420, 530],
       [180, 220, 270, 320, 400, 500, 630], [220, 260, 330, 400, 480, 620, 770]]);
@@ -314,7 +314,9 @@ test("a faster song delivers more, keeps its speed on the receipt and survives a
   const run = await w.startRun({ kind: "delivery", songId: "carol", speed: 150 });
   assert.equal((await w.startRun({ runId: run.receipt.runId, kind: "delivery", songId: "carol" })).code, "RUN_CONFLICT");
   const { receipt } = await w.finishRun(run.receipt.runId, 50, "", "okay");
-  assert.deepEqual([receipt.speed, receipt.levelPct, receipt.gifts], [150, 180, 90 * BUNDLE]);
+  assert.deepEqual([receipt.speed, receipt.levelPct, receipt.gifts], [150, 120, 39 * BUNDLE]);
+  assert.equal(receipt.loadedBundles, 33);
+  assert.equal(receipt.timeScaled, true);
   const plain = await w.startRun({ kind: "delivery", songId: "carol" });
   assert.equal("speed" in (await w.finishRun(plain.receipt.runId, 10, "", "okay")).receipt, false);
   const backup = await w.exportBackup();

@@ -5,7 +5,7 @@ import { byRevision, emptyLedger, rebase, replayAll, sameWallet } from "./gift-l
 
 export const BATCH = 100;
 const PAGE = 200;
-const rewarded = op => op.receipt?.kind !== "delivery" || (op.receipt.speed ?? 100) === 100;
+const rewarded = op => op.receipt?.kind !== "delivery" || (op.receipt.speed ?? 100) === 100 || op.receipt.timeScaled === true;
 // The sync mark lives next to the profile: { key, walletId, seq, revision } of the last operation the server confirmed.
 export const SYNC_KEY = "sync";
 const uuid = () => newId("").slice(1);

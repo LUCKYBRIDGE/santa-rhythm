@@ -186,6 +186,7 @@ func finish_hold(note: Chart.Entry, hold: Dictionary, time: float) -> void:
 		accuracy = minf(accuracy, 59.0)
 	if hold["resumed"]:
 		accuracy = minf(94.9, minf(accuracy, timing_accuracy(note, gap)))
+	var partial: bool = (hold["mashing"] or time <= mash_until) and accuracy >= 60.0 and held_time + EPSILON >= note.duration() * 0.45
 	if hold["mashing"] or time <= mash_until or (start_error <= note.delivery_window and held_time + EPSILON < note.duration() * 0.45):
 		accuracy = minf(accuracy, 59.0)
 	var grade := Grades.for_accuracy(accuracy)
@@ -203,7 +204,7 @@ func finish_hold(note: Chart.Entry, hold: Dictionary, time: float) -> void:
 
 	var effect_at := maxf(time, note.finish) if grade == "bad" else time
 	finish(note, grade, reason, effect_at, accuracy,
-		{"start": start_error, "end": end_error, "hold": held_error, "gap": gap}, hold["pad"])
+		{"start": start_error, "end": end_error, "hold": held_error, "gap": gap}, hold["pad"], partial)
 
 static func timing_accuracy(note: Chart.Entry, error: float) -> float:
 	var dead_zone := minf(0.037, note.delivery_window * 0.38)
@@ -273,12 +274,12 @@ func late(note: Chart.Entry, hold: Dictionary) -> void:
 	var accuracy := minf(59.0, timing_accuracy(note, error))
 	finish(note, "bad", "late_release", deadline, accuracy, {"start": start_error, "gap": hold["gap"]}, hold["pad"])
 
-func finish(note: Chart.Entry, grade: String, reason: String, at: float, accuracy := 0.0, errors: Dictionary = {}, pad := -1) -> void:
+func finish(note: Chart.Entry, grade: String, reason: String, at: float, accuracy := 0.0, errors: Dictionary = {}, pad := -1, partial := false) -> void:
 	if results.has(note.id):
 		return
 	if is_holding(note):
 		active.erase(note.lane)
 	var result := {"id": note.id, "lane": note.lane, "pad": note.lane if pad < 0 else pad, "grade": grade, "reason": reason,
-		"at": at, "accuracy": accuracy, "errors": errors}
+		"at": at, "accuracy": accuracy, "errors": errors, "partial": partial}
 	results[note.id] = result
 	resolved.emit(result)

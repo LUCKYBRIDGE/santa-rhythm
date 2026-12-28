@@ -676,7 +676,7 @@ const HOME_SONGS := ["silent", "saint", "carol", "noel", "joy", "wish", "jingle"
 # The list shows one page of songs at a time, so six cards still fit one screen.
 const SONGS_PER_PAGE := 6
 const PAGE_NAMES := ["쉬운 곡 ★1~3", "어려운 곡 ★3~5"]
-# 빠르기, as a percent of each song's own tempo. Faster songs deliver more (GiftWallet.SPEED_BONUS).
+# 빠르기, as a percent of each song's own tempo. Faster songs use proportionally less stock.
 const SPEED_NAMES := {100: "보통", 125: "1.25배", 150: "1.5배", 175: "1.75배", 200: "2배", 250: "2.5배", 300: "3배"}
 const HANDS_RED := Kit.WARN
 
@@ -760,7 +760,7 @@ func set_home_practice(practice: bool) -> Button:
 		if entry["compact"]:
 			continue
 		style_button(entry["card"], song == featured, 18.0)
-		entry["sub"].text = "%s  %s" % [level_stars(song), GiftWallet.multiplier_text(song) if speed_preference == 100 else "연습"]
+		entry["sub"].text = "%s  %s" % [level_stars(song), GiftWallet.multiplier_text(song, speed_preference)]
 		var detail: Label = entry["detail"]
 		var best := records.best_for(record_key(song))
 		var accuracy := float(best.get("accuracy", 0.0))
@@ -862,7 +862,7 @@ func show_briefing(which: String) -> void:
 	briefing_title.text = song.title
 	var best := records.best_for(record_key(which))
 	# One line under the title: how hard, how many gifts per note, and the best so far.
-	var level := "%s  %s" % [level_stars(which), GiftWallet.multiplier_text(which) if speed_for(which) == 100 else "연습"] if GiftWallet.is_formal(which) else "첫 배달 연습"
+	var level := "%s  %s" % [level_stars(which), GiftWallet.multiplier_text(which, speed_for(which))] if GiftWallet.is_formal(which) else "첫 배달 연습"
 	if speed_for(which) != 100:
 		level += "  ·  " + str(SPEED_NAMES[speed_for(which)])
 	briefing_record.text = level + "  ·  " + ("첫 도전!" if best.is_empty() else "최고기록 %d%%" % floori(float(best.get("accuracy", 0.0))))
@@ -1163,7 +1163,8 @@ func complete_round() -> void:
 	intermission_title.add_theme_color_override("font_color", CREAM)
 	intermission_title.visible = is_excerpt
 	if is_excerpt:
-		var reward := map_reward_line(records.record_measures(record_key(round_id), measure_scores)) if chart.speed == 1.0 else ""
+		var map_report := records.record_measures(record_key(round_id), measure_scores)
+		var reward := map_reward_line(map_report)
 		intermission_record.text = reward
 		if active_section.has("baseline"):
 			var baseline: float = active_section["baseline"]
@@ -1174,7 +1175,9 @@ func complete_round() -> void:
 		section_offer["baseline"] = accuracy
 	else:
 		section_offer = Review.suggested_section(chart, judge.results)
-		intermission_record.text = record_full_round(accuracy, measure_scores) if chart.speed == 1.0 else "연습"
+		intermission_record.text = record_full_round(accuracy, measure_scores)
+		if chart.speed != 1.0:
+			intermission_record.text = "%d점  ·  " % song_progress.score + intermission_record.text
 	intermission_record.visible = not intermission_record.text.is_empty()
 	# Keep the result to what a player reads at a glance: grade, four grade counts, one goal, gifts.
 	result_map_button.visible = is_excerpt
@@ -1841,7 +1844,7 @@ func update_destination_button() -> void:
 		if left > 0 else "목적지  %s  ·  모두 받았어요  (바꾸기)" % destination["name"]
 
 func missing_gifts(song: String) -> int:
-	if speed_for(song) != 100 or not GiftWallet.is_formal(song) or wallet == null or wallet.summary.is_empty():
+	if not GiftWallet.is_formal(song) or wallet == null or wallet.summary.is_empty():
 		return 0
 	return maxi(0, GiftWallet.need_for(song) - int(wallet.summary.get("owned", 0)))
 
@@ -1867,10 +1870,7 @@ func update_briefing_cost() -> void:
 		fit_briefing()
 	var missing := missing_gifts(briefing_song)
 	shortage_song = briefing_song if missing > 0 else ""
-	if speed_for(briefing_song) != 100:
-		briefing_cost.text = "빠르게 연습해요.\n점수와 선물은 보통 빠르기에서만 받아요."
-		start_button.text = "연습 시작"
-	elif not GiftWallet.is_formal(briefing_song):
+	if not GiftWallet.is_formal(briefing_song):
 		briefing_cost.text = "연습 연주는 선물이 들지 않아요."
 		start_button.text = "연주 시작"
 	elif missing > 0:
@@ -1891,6 +1891,9 @@ func update_briefing_cost() -> void:
 			else "배달한 선물은 보낼 선물로 모여요."
 		briefing_cost.text = "모은 선물 중 이번 곡에 싣기: %s개\n맞힌 음표마다 %s\n%s" % [
 			GiftWallet.short(carried * GiftWallet.BUNDLE), per_note, landing]
+		if speed_for(briefing_song) != 100:
+			briefing_cost.text = "보통 빠르기의 약 %d%%만큼 점수와 선물을 받아요.\n모은 선물도 약 %d%%만 사용해요.\n%s" % [
+				roundi(10000.0 / speed_for(briefing_song)), roundi(10000.0 / speed_for(briefing_song)), landing]
 		if briefing_harmony:
 			briefing_cost.text += "\n음표가 함께 오면 두 버튼을 동시에 눌러요."
 		start_button.text = "연주 시작"
@@ -1898,7 +1901,7 @@ func update_briefing_cost() -> void:
 ## The growth line under the load chips: hidden for practice, a short stock or a wallet without growth.
 func update_briefing_growth() -> void:
 	var reindeer_exp := GiftWallet.summary_exp(wallet.summary, "reindeer") if wallet != null else -1
-	var shown := speed_for(briefing_song) == 100 and GiftWallet.is_formal(briefing_song) and missing_gifts(briefing_song) == 0 and reindeer_exp >= 0
+	var shown := GiftWallet.is_formal(briefing_song) and missing_gifts(briefing_song) == 0 and reindeer_exp >= 0
 	var preview := {"text": "", "gold": false}
 	if shown:
 		var carried := current_load(briefing_song)
@@ -1923,7 +1926,7 @@ func on_growth_leveled(_level: int, tier_changed: bool) -> void:
 
 ## The load chips show only for formal songs the stock can enter, on the web wallet that settles them.
 func update_load_row() -> void:
-	var shown := speed_for(briefing_song) == 100 and wallet != null and wallet.supports_load() and GiftWallet.is_formal(briefing_song) \
+	var shown := wallet != null and wallet.supports_load() and GiftWallet.is_formal(briefing_song) \
 		and missing_gifts(briefing_song) == 0
 	load_row.visible = shown
 	if not shown:
@@ -1966,7 +1969,7 @@ func on_start_pressed() -> void:
 ## Formal songs open a wallet run. Practice and sections are free and never touch the wallet.
 func request_start(which: String, section: Dictionary = {}) -> void:
 	abandon_run()
-	if speed_for(which) != 100 or not section.is_empty() or not GiftWallet.is_formal(which):
+	if not section.is_empty() or not GiftWallet.is_formal(which):
 		start_round(which, section)
 		return
 	if missing_gifts(which) > 0:
@@ -2001,9 +2004,6 @@ func settle_round(is_excerpt: bool) -> void:
 	result_growth.hide()
 	result_wallet.show()
 	result_wallet.add_theme_color_override("font_color", GOLD)
-	if chart.speed != 1.0:
-		result_wallet.text = "점수와 선물은 보통 빠르기에서만 받아요."
-		return
 	if is_excerpt or not GiftWallet.is_formal(round_id):
 		result_wallet.text = "연습 연주는 선물을 쓰지 않아요."
 		result_wallet.add_theme_color_override("font_color", MUTED)
@@ -2065,8 +2065,11 @@ func on_round_settled(result: Dictionary, count: int, token: int) -> void:
 	# Say where the change came from: difficulty multiplies, the grade adds or takes off a percentage.
 	# A ★5 run graded 별로예요 still gains overall, and must not read as a reward for 별로예요.
 	var causes: PackedStringArray = []
+	var speed := int(result["receipt"].get("speed", 100))
+	if speed != 100:
+		causes.append("빠르기 약 %d%%" % roundi(10000.0 / speed))
 	if level_pct > 100:
-		causes.append(("난이도·빠르기" if int(result["receipt"].get("speed", 100)) != 100 else "난이도") + " ×%d.%d" % [level_pct / 100, level_pct % 100 / 10])
+		causes.append("난이도" + " ×%d.%d" % [level_pct / 100, level_pct % 100 / 10])
 	var grade_pct := int(GiftWallet.GRADE_BONUS.get(str(result["receipt"].get("grade", "")), 0))
 	if grade_pct != 0 and not grade_label.is_empty():
 		causes.append("%s %s%d%%" % [grade_label, "+" if grade_pct > 0 else "-", absi(grade_pct)])

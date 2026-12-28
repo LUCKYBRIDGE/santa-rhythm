@@ -11,6 +11,7 @@ const EPSILON := 0.000001
 
 var chart: Chart
 var score := 0
+var raw_score := 0
 var combo := 0
 var best_combo := 0
 var sleigh_tier := 0
@@ -41,8 +42,10 @@ func update(results: Dictionary) -> void:
 			if charge == FEVER_CAPACITY:
 				start_fever(note.id, result.get("at", note.finish))
 		var multiplier := 2 if fever_note(note) else 1
-		if chart.speed == 1.0:
-			score += roundi(float(POINTS.get(grade, 0)) * (1.0 + tier * 0.25)) * multiplier
+		raw_score += roundi(float(POINTS.get(grade, 0)) * (1.0 + tier * 0.25)) * multiplier
+		if result.get("partial", false):
+			raw_score += 10
+		score = floori(raw_score / chart.speed)
 		combo = combo + multiplier if streak > 0 else 0
 		best_combo = maxi(best_combo, combo)
 		sleigh_tier = maxi(sleigh_tier, combo_tier(combo))

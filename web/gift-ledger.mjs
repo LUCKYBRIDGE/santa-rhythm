@@ -1,7 +1,7 @@
 // Gift ledger: replays wallet operations one at a time (planning/world/account.md).
 // The game and the account server run this same file: tools/export_server_rules.mjs copies it. Pure: no storage, DOM or clock.
-import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, isSpeed, levelPercent, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
-import { deliverySettle, isValidLoad, loadedBundles, punchSettle, useVigor } from "./santa-gym-core.mjs";
+import { arrive, BUNDLE, classPurse, COHORTS, conserved, deliveryKey, GRADE_BONUS, growthExp, isRoundId, creditedLoad, validDifficulty, newProfile, plan, SONG_LIMITS } from "./gift-wallet-core.mjs";
+import { deliverySettle, isValidLoad, punchSettle, useVigor } from "./santa-gym-core.mjs";
 
 const DAY_MS = 86_400_000;
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
@@ -75,8 +75,8 @@ function replayFinish({ profile, deliveries }, op, { targets, maxPunch }) {
   const speed = receipt.speed ?? 100;
   const grade = args.grade ?? "okay";
   if (!notes || bundles > notes || !isValidLoad(notes, load) || !Object.hasOwn(GRADE_BONUS, grade)
-    || !isSpeed(speed) || (percent !== 100 && percent !== levelPercent(receipt.songId, speed))) return refuse("amount");
-  const loaded = loadedBundles(load, notes, bundles);
+    || !validDifficulty(receipt)) return refuse("amount");
+  const loaded = creditedLoad(load, notes, bundles, receipt.timeScaled ? speed : 100);
   if ((receipt.loadedBundles ?? bundles) !== loaded || (inClass ? purse : profile).owned < loaded * BUNDLE) return refuse("amount");
   const settled = deliverySettle(loaded, grade, percent, legacy ? 0 : exp.reindeerExp);
   if (!legacy && (receipt.strengthPct !== settled.strengthPct || receipt.strengthBundles !== settled.strengthBundles)) return refuse("amount");

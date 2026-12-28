@@ -186,9 +186,12 @@ test("an old speed reward cannot block the next legitimate round or transfer on 
   await device.sync.run();
   const run = await device.wallet.startRun({ kind: "delivery", songId: "carol", speed: 300 });
   await device.wallet.finishRun(run.receipt.runId, 60, "", "great");
+  // A pre-update tab created a receipt without the time-based settlement marker.
+  const old = [...device.store.tables.operations.values()].find(op => op.receipt.speed === 300);
+  delete old.receipt.timeScaled;
   await device.punch(20);
   const guest = server();
-  await uploadRecord(guest.api, recordOf(await readStore(device.store)), null);
+  await uploadRecord(guest.api, { profileId: "guest", operations: (await readStore(device.store)).operations }, null);
   assert.equal(guest.active.operations.length, 1);
   assert.equal(guest.active.ledger.profile.ready, 0);
   const sync = createSync({ store: device.store, api: async (path, body) => {

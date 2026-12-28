@@ -142,7 +142,7 @@ static func punch_expectation(best_bundles: int, santa_exp: int) -> int:
 ## Exp a good song adds: the load × difficulty × 아주 좋아요(+20%) × 순록 힘 (deliverySettle, rounded down).
 static func delivery_expectation(song_id: String, carried: int, reindeer_exp: int, speed := 100) -> int:
 	var level_pct := level_percent(song_id, speed)
-	return carried * level_pct * (100 + int(GRADE_BONUS["great"])) * growth_percent("reindeer", reindeer_exp) / 1_000_000
+	return (carried * 100 / speed) * level_pct * (100 + int(GRADE_BONUS["great"])) * growth_percent("reindeer", reindeer_exp) / 1_000_000
 
 static func is_formal(song_id: String) -> bool:
 	return SONG_LIMITS.has(song_id)
@@ -150,14 +150,15 @@ static func is_formal(song_id: String) -> bool:
 static func level_of(song_id: String) -> int:
 	return SONG_LEVELS.get(song_id, [1, 100])[0]
 
-## Percent a successful note delivers: difficulty × speed, rounded to a tenth (levelPercent in the web rules).
-static func level_percent(song_id: String, speed := 100) -> int:
-	return (int(SONG_LEVELS.get(song_id, [1, 100])[1]) * int(SPEED_BONUS[speed]) + 500) / 1000 * 10
+## Speed scales the stock, never the difficulty multiplier.
+static func level_percent(song_id: String, _speed := 100) -> int:
+	return int(SONG_LEVELS.get(song_id, [1, 100])[1])
 
 ## "×1.5" for a level-3 song at its own tempo.
 static func multiplier_text(song_id: String, speed := 100) -> String:
 	var percent := level_percent(song_id, speed)
-	return "×%d.%d" % [percent / 100, percent % 100 / 10]
+	var label := "×%d.%d" % [percent / 100, percent % 100 / 10]
+	return label if speed == 100 else label + " · 약 %d%%" % roundi(10000.0 / speed)
 
 static func need_for(song_id: String) -> int:
 	return SONG_LIMITS.get(song_id, 0) * BUNDLE
@@ -192,8 +193,7 @@ func start_run(kind: String, song_id: String, done: Callable, destination := {},
 	if web_wallet != null and kind == "delivery" and load_bundles > 0:
 		command["loadBundles"] = load_bundles
 	if kind == "delivery" and speed != 100:
-		done.call({"ok": false, "code": "PRACTICE_ONLY"})
-		return
+		command["speed"] = speed
 	send(command, done)
 
 ## Delivery runs pass the song grade: the web wallet adds a bonus (or drops a few gifts) by grade.
@@ -273,11 +273,13 @@ func apply_local(command: Dictionary) -> Dictionary:
 			var kind := str(command["kind"])
 			var song := str(command.get("songId", ""))
 			var need := need_for(song) if kind == "delivery" else 0
+			if not SPEED_BONUS.has(command.get("speed", 100)):
+				return {"ok": false, "code": "INVALID_AMOUNT"}
 			if kind == "delivery" and need == 0:
 				return {"ok": false, "code": "INVALID_AMOUNT"}
 			if wallet["owned"] < need:
 				return {"ok": false, "code": "INSUFFICIENT_STOCK", "need": need, "summary": wallet}
-			runs[command["runId"]] = {"kind": kind, "songId": song, "max": need / BUNDLE, "status": "active"}
+			runs[command["runId"]] = {"kind": kind, "songId": song, "max": need / BUNDLE, "speed": command.get("speed", 100), "status": "active"}
 			result["receipt"] = {"runId": command["runId"], "status": "active"}
 		"finishRun":
 			var run: Dictionary = runs.get(command["runId"], {})
@@ -288,7 +290,8 @@ func apply_local(command: Dictionary) -> Dictionary:
 				return {"ok": true, "receipt": run["receipt"].merged({"replayed": true}), "summary": wallet}
 			if run["status"] == "canceled":
 				return {"ok": false, "code": "RUN_CANCELED"}
-			var gifts := bundles * BUNDLE
+			var speed := int(run.get("speed", 100))
+			var gifts := (bundles * 100 / speed) * BUNDLE
 			if run["kind"] == "punch":
 				wallet["owned"] += gifts
 				wallet["earnedBundles"] += bundles
@@ -299,7 +302,7 @@ func apply_local(command: Dictionary) -> Dictionary:
 				wallet["ready"] += gifts
 			wallet["revision"] += 1
 			run["status"] = "settled"
-			run["receipt"] = {"kind": run["kind"], "bundles": bundles, "gifts": gifts,
+			run["receipt"] = {"kind": run["kind"], "bundles": bundles, "gifts": gifts, "loadedBundles": gifts / BUNDLE, "speed": speed,
 				"balances": {"owned": wallet["owned"], "ready": wallet["ready"], "dispatched": wallet["dispatched"]}}
 			runs[command["runId"]] = run
 			result["receipt"] = run["receipt"]

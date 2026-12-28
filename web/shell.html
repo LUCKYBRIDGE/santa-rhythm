@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <script type="importmap">{"imports":{"./web/santa-account.mjs":"./web/santa-account.mjs?v=$GAME_REVISION","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=$GAME_REVISION","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=$GAME_REVISION"}}</script>
+  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=$GAME_REVISION","./web/santa-account.mjs":"./web/santa-account.mjs?v=$GAME_REVISION","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=$GAME_REVISION","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=$GAME_REVISION"}}</script>
   <script>
     // A dormant tab checks as soon as it comes back. Keep the same mode and destination.
     (() => {
@@ -669,8 +669,6 @@
         walletReady
           .then(wallet => {
             const command = JSON.parse(json);
-            if (command.type === "startRun" && command.speed !== undefined && command.speed !== 100)
-              return { ok: false, code: "PRACTICE_ONLY" };
             return (classGame?.game ?? wallet).command(command);
           })
           .then(result => callback(id, JSON.stringify(result)))

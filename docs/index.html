@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <script type="importmap">{"imports":{"./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122801","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122801","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122801"}}</script>
+  <script type="importmap">{"imports":{"./web/gift-ledger.mjs":"./web/gift-ledger.mjs?v=2026122802","./web/santa-account.mjs":"./web/santa-account.mjs?v=2026122802","./web/santa-sync.mjs":"./web/santa-sync.mjs?v=2026122802","./web/gift-wallet-core.mjs":"./web/gift-wallet-core.mjs?v=2026122802"}}</script>
   <script>
     // A dormant tab checks as soon as it comes back. Keep the same mode and destination.
     (() => {
-      const current = 2026122801;
+      const current = 2026122802;
       let checking = false;
       async function checkRelease() {
         if (checking || document.hidden || !navigator.onLine) return;
@@ -669,8 +669,6 @@
         walletReady
           .then(wallet => {
             const command = JSON.parse(json);
-            if (command.type === "startRun" && command.speed !== undefined && command.speed !== 100)
-              return { ok: false, code: "PRACTICE_ONLY" };
             return (classGame?.game ?? wallet).command(command);
           })
           .then(result => callback(id, JSON.stringify(result)))
@@ -1158,8 +1156,8 @@
           if (missing.length) throw new Error(missing.join(', '));
           await new Engine({
             executable: 'index',
-            mainPack: selected + '.pck?v=2026122801',
-            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122801":9396148,"punch.pck?v=2026122801":1464040},
+            mainPack: selected + '.pck?v=2026122802',
+            fileSizes: {"index.wasm":39514754,"delivery.pck?v=2026122802":9396564,"punch.pck?v=2026122802":1464296},
             onProgress(current, total) {
               if (total <= 0) return;
               progress.max = total;

@@ -50,7 +50,7 @@ func run() -> void:
 		spam.release(i, 2.59 + i * 0.08)
 	spam.press(0, 10, 3.0, true)
 	spam.release(10, 4.0)
-	check(spam.results[4]["grade"] == "bad", "Repeated empty taps cannot earn the next note")
+	check(spam.results[4]["grade"] == "bad" and spam.results[4]["partial"], "Repeated empty taps cannot earn the next note")
 	test_handover()
 	test_score_handover()
 	test_windows()
@@ -555,6 +555,9 @@ func test_speed(name: String, speed: float, own: Chart, tone: AudioStream) -> vo
 	judge.advance(fast.duration_seconds + 1.0)
 	check(judge.results.size() == fast.notes.size() and judge.results.values().all(func(result): return result["grade"] == "perfect"),
 		"%s: playing on the beat is perfect" % what)
+	var progress := Progress.new(fast)
+	progress.update(judge.results)
+	check(progress.score > 0 and progress.score == floori(progress.raw_score / speed), "%s: earn time-scaled points" % what)
 	# A finger is seen up to a frame late. That must never turn into a missed note, whatever the speed.
 	for note in fast.notes:
 		if note.silence_at - note.finish > 0.001 or note.silence_at == INF:
@@ -568,10 +571,11 @@ func test_speed_choice(game) -> void:
 		"The second page shows the harder songs")
 	game.set_speed_preference(300)
 	check(game.shown_page() == 1 and game.speed_buttons[-1].button_pressed, "Choosing a speed keeps the page")
-	check(game.home_songs["rush"]["sub"].text.ends_with("연습"), "No speed reward on the card")
+	check(game.home_songs["rush"]["sub"].text.ends_with("33%"), "Speed card shows the time share")
 	check(game.record_key("rush") == "rush@300" and game.record_key("practice") == "practice", "Each speed keeps its own records")
 	game.request_start("rush")
-	check(game.run_id.is_empty(), "Speed practice never opens a paid run")
+	await process_frame
+	check(not game.run_id.is_empty(), "Speed play opens a scaled run")
 	check(is_equal_approx(game.music.pitch_scale, 3.0) and is_equal_approx(game.chart.beat_seconds, 60.0 / 336.0), "The recording and chart speed up together")
 	await create_timer(0.5).timeout
 	var from: float = game.elapsed
