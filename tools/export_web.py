@@ -65,6 +65,7 @@ WORLD_ASSETS = (
     *(f"assets/art/sleigh-r{tier}.webp" for tier in (1, 3, 4, 5, 6, 7, 8)),
     "assets/art/santa-delivery-result.webp",
     *(f"assets/audio/{name}.ogg" for name in ("good", "great", "perfect", "okay", "release")),
+    "web/activity-access.js",
     "web/quiz-invitations.js",
     "web/quality.mjs",
     "web/graphics-answers.mjs",
