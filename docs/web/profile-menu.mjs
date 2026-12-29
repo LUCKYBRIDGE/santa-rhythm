@@ -44,6 +44,8 @@ export function createProfile(player, { rows = () => [], status = () => "", note
     const account = el("a", { className: "profile-row", href: accountLink(), textContent: student ? "로그아웃" : "이름 고치기 · 로그아웃", onclick(event) { toggle(false); openAccount(event); } });
     panel.replaceChildren(el("div", { className: "profile-who" }, face, el("span", {}, el("b", { textContent: label }), said)),
       ...rows({ row, say, close: () => toggle(false) }), row(student ? "학생 페이지" : "교사 페이지", student ? "우리 반 모으기" : "학급 시간", "?class"),
+      el("a", { className: "profile-row", href: "https://story.knolquiz.com/class-desk?from=santa", target: "_blank", rel: "noopener noreferrer" },
+        student ? "내 학급 · 과제" : "학생 관리 · 접속 QR"),
       services, account, el("p", { className: "profile-note", textContent: "로그아웃은 세 서비스에 함께 적용돼요." + (note ? " " + note : "") }));
   }
   function toggle(open) {
