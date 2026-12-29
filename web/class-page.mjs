@@ -189,6 +189,7 @@ export async function mountClass(root, { wallet }) {
         ...(groups.missing.length ? [el("p", { className: "class-hint", textContent: "‘시작 전’ 학생은 리듬 산타 첫 화면에서 학급 코드로 로그인하고 저장하기를 누르면 돼요." })] : []),
       ] : [el("p", { className: "class-hint", textContent: "아직 학생이 없어요. 놀스토리에서 학생을 더해 주세요." })]),
       el("div", { className: "class-tools" },
+        el("a", { href: "https://story.knolquiz.com/class-desk?from=santa", target: "_blank", rel: "noopener noreferrer", textContent: "학생 접속 QR · 개인 QR 카드" }),
         el("a", { href: teacherLink("students"), target: "_blank", rel: "noopener", textContent: "학생 계정·비밀번호 관리" }),
         el("button", { type: "button", textContent: "지도 처음부터 다시 하기", disabled: open || empty, onclick: askReset }),
         ...(open && !empty ? [el("p", { className: "class-hint", textContent: "지도는 학급 시간을 닫은 뒤에 다시 시작할 수 있어요." })] : [])),
