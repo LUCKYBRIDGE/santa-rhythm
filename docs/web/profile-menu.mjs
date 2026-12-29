@@ -46,7 +46,8 @@ export function createProfile(player, { rows = () => [], status = () => "", note
       ...rows({ row, say, close: () => toggle(false) }), row(student ? "학생 페이지" : "교사 페이지", student ? "우리 반 모으기" : "학급 시간", "?class"),
       el("a", { className: "profile-row", href: "https://story.knolquiz.com/class-desk?from=santa", target: "_blank", rel: "noopener noreferrer" },
         student ? "내 학급 · 과제" : "학생 관리 · 접속 QR"),
-      services, account, el("p", { className: "profile-note", textContent: "로그아웃은 세 서비스에 함께 적용돼요." + (note ? " " + note : "") }));
+      el("a", {className:"profile-row", href:"https://profile.knolquiz.com/", target:"_blank", rel:"noopener noreferrer"}, "내 프로필 꾸미기 ↗"),
+      services, account, el("p", { className: "profile-note", textContent: "로그아웃은 연결된 서비스에 함께 적용돼요." + (note ? " " + note : "") }));
   }
   function toggle(open) {
     if (open) draw();
