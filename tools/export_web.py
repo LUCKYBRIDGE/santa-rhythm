@@ -97,6 +97,8 @@ WORLD_ASSETS = (
     "web/account-panel.css",
     "web/class-mode.mjs",
     "web/class-page.mjs",
+    "web/desk.html",
+    "web/desk.mjs",
     "web/class-page.css",
     "web/santa-gym-core.mjs",
     "web/santa-gym-fun.mjs",
