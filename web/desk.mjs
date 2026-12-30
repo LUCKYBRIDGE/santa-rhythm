@@ -66,6 +66,8 @@ function openDesk(event) {
   if (parent === window || parent !== top || event.source !== parent || event.origin !== story || event.data !== "knol-desk-open") return;
   removeEventListener("message", openDesk);
   parent.postMessage("knol-desk-ready",story);
+  // Nothing is typed here, so 놀클래스 may close without a warning.
+  parent.postMessage({type:"knol-desk-draft",draft:false},story);
   main.textContent = "우리 반 기록을 불러오고 있어요.";
   void update(classView);
 }
